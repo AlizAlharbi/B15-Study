@@ -7,6 +7,10 @@ export const typeColor = (t) => TYPE_COLOR[t] || '#64748B';
 
 export async function block() { return D.data('block'); }
 export async function questions() { return (await D.data('questions')) || []; }
+/** AI practice questions (aiq.json): written from the lecture slides in the doctors' style. Not past-paper questions. */
+export async function aiQuestions() { return (await D.data('aiq').catch(() => null)) || []; }
+/** The bank and the AI practice questions together: for pages that look a question up by its number. */
+export async function allQuestions() { const [a, b] = await Promise.all([questions(), aiQuestions()]); return [...a, ...b]; }
 
 /** Topics that have bank questions, in schedule order, with counts. */
 export async function topics() {
@@ -20,7 +24,7 @@ export async function topics() {
   const rank = (c) => order.has(c) ? order.get(c) : (c.startsWith('Case') ? 500 + parseInt(c.slice(5)) : c === 'APP' ? 900 : 800);
   return [...m.values()].sort((a, b) => rank(a.code) - rank(b.code));
 }
-export const flagPills = (q) => html`${q.flags.includes('ai') ? html`<span class="pill info" title="The bank kept only the answer; the other choices were written in the bank's style">◆ AI-written choices</span>` : ''}${q.flags.includes('wrong') ? html`<span class="pill bad" title="The bank's printed key disagrees with the slides/textbook">⚠ Bank key corrected</span>` : ''}${q.flags.includes('disputed') ? html`<span class="pill warn">⚑ Disputed — read the explanation</span>` : ''}${q.flags.includes('nokey') ? html`<span class="pill">No key in bank — answered from the lecture</span>` : ''}${q.own ? html`<span class="pill block">Our midterm B15/11</span>` : ''}`;
+export const flagPills = (q) => html`${q.ai ? html`<span class="pill aiq" title="Written by AI from the lecture slides, in the doctors' style. Not a past exam question.">✦ AI practice question</span>` : ''}${q.flags.includes('ai') ? html`<span class="pill info" title="The bank kept only the answer; the other choices were written in the bank's style">◆ AI-written choices</span>` : ''}${q.flags.includes('wrong') ? html`<span class="pill bad" title="The bank's printed key disagrees with the slides/textbook">⚠ Bank key corrected</span>` : ''}${q.flags.includes('disputed') ? html`<span class="pill warn">⚑ Disputed — read the explanation</span>` : ''}${q.flags.includes('nokey') ? html`<span class="pill">No key in bank — answered from the lecture</span>` : ''}${q.own ? html`<span class="pill block">Our midterm B15/11</span>` : ''}`;
 export const tierOf = (n) => (n >= 4 ? ['×' + n, 'bad'] : n === 3 ? ['×3', 'warn'] : n === 2 ? ['×2', 'info'] : ['×1', '']);
 export function emptyState(title, body) { return html`<div class="empty"><h3>${title}</h3><p>${body}</p></div>`; }
 
@@ -34,11 +38,11 @@ export const qFoot = (q) => html`<div class="qfoot"><button class="btn sm" data-
  */
 async function moreHTML(q) {
   const [ex, notes] = await Promise.all([D.data('explain').catch(() => null), D.data('notes').catch(() => null)]);
-  const e = ex?.[q.id]; const codes = q.lec.split(' + ');
+  const e = q.ai ? q.src : ex?.[q.id]; const codes = q.lec.split(' + ');
   const ans = q.short ? q.key : `${q.key[0]}. ${(q.ch.find((c) => c[0] === q.key[0]) || [, ''])[1]}`;
-  const slide = e?.s ? codes.map((c) => notes?.[c]?.slides.find((s) => s.s === e.s)).find(Boolean) : null;
+  const slide = e?.s && !q.ai ? codes.map((c) => notes?.[c]?.slides.find((s) => s.s === e.s)).find(Boolean) : null;
   const pblN = /^Case (\d+)$/.exec(q.lec)?.[1];
-  const where = e?.s ? html`<p style="margin:0 0 8px"><b>${q.lec} ${q.lecture}</b> · slide <b>${e.s}</b>${e.of ? ` of ${e.of}` : ''} <span class="pill">page ${e.s} of the lecture file</span>${e.how === 'near' ? html` <span class="pill warn" title="This question is not printed beside a slide in the annotated lecture, so the slide was found by matching the answer to the slide text">closest slide, matched by text</span>` : ''}</p>
+  const where = e?.s ? html`<p style="margin:0 0 8px"><b>${q.lec} ${q.lecture}</b> · slide <b>${e.s}</b>${e.of ? ` of ${e.of}` : ''} <span class="pill">page ${e.s} of the lecture file</span>${q.ai ? html` <span class="pill aiq" title="This question was written from this slide">written from this slide</span>` : ''}${e.how === 'near' ? html` <span class="pill warn" title="This question is not printed beside a slide in the annotated lecture, so the slide was found by matching the answer to the slide text">closest slide, matched by text</span>` : ''}</p>
       <p style="margin:0 0 10px"><button class="btn sm" data-openslide="${q.id}">${icon('eye')} Open the lecture at slide ${e.s}</button></p>
       ${e.img ? html`<button class="slidepic" data-slidepic="${q.id}" aria-label="Open slide ${e.s} full screen"><img data-img="${e.img}" alt="Slide ${e.s} of ${q.lecture}"><span>${icon('zoom')} Slide ${e.s}</span></button>` : ''}
       ${slide ? html`<div class="slidenote rich"><p style="margin:0 0 6px"><b>Slide ${slide.s} · ${rich(slide.t)}</b></p>
@@ -54,6 +58,7 @@ async function moreHTML(q) {
   const others = e ? q.ch.filter((c) => c[0] !== q.key[0] && e.others?.[c[0]]) : [];
   return html`<h4>Why the answer is ${ans}</h4>
     <p style="margin:0">${q.why ? rich(q.why) : 'The bank gives no explanation for this question.'}</p>
+    ${q.ai && q.wrong ? html`<h4>Why the other choices are wrong</h4><ul class="others">${q.ch.filter((c) => c[0] !== q.key[0] && q.wrong[c[0]]).map((c) => html`<li><b>${c[0]}. ${c[1]}</b><br><span class="oq">${rich(q.wrong[c[0]])}</span></li>`)}</ul>` : ''}
     ${q.flags?.includes('wrong') ? html`<p class="small" style="margin:8px 0 0"><b>About the key:</b> the bank's printed key is different and is most likely wrong. The answer shown here follows the lecture.</p>` : ''}
     <h4>Where it is in the slides</h4>${where}
     ${others.length ? html`<h4>The other choices, in the lecture's words</h4>
@@ -65,15 +70,15 @@ if (typeof document !== 'undefined' && !window.b15More) {
   window.b15More = true;
   document.addEventListener('click', async (ev) => {
     const b = ev.target.closest?.('[data-more], [data-openslide], [data-slidepic]'); if (!b) return;
-    const qid = b.dataset.more || b.dataset.openslide || b.dataset.slidepic; const q = (await questions()).find((x) => x.id === qid); if (!q) return;
+    const qid = b.dataset.more || b.dataset.openslide || b.dataset.slidepic; const q = (await allQuestions()).find((x) => x.id === qid); if (!q) return;
     if (b.dataset.slidepic) {
-      const e = (await D.data('explain').catch(() => null))?.[qid]; if (!e?.img) return;
+      const e = q.ai ? q.src : (await D.data('explain').catch(() => null))?.[qid]; if (!e?.img) return;
       const { openViewer } = await import('./viewer.js');
       openViewer([{ src: D.imgURL(e.img), cap: `${q.lec} ${q.lecture} · slide ${e.s}`, alt: `Slide ${e.s} of ${q.lecture}` }], { title: `Slide ${e.s}` });
       return;
     }
     if (b.dataset.openslide) {
-      const e = (await D.data('explain').catch(() => null))?.[qid]; if (!e) return;
+      const e = q.ai ? q.src : (await D.data('explain').catch(() => null))?.[qid]; if (!e) return;
       const f = D.files().find((x) => x.name === e.file && x.order.startsWith('10_')) || D.files().find((x) => x.name === e.file);
       if (!f) return toast('That lecture file is not on the site.');
       const { preview } = await import('./files.js'); preview(f, null, { page: e.s || null });

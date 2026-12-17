@@ -2,7 +2,7 @@
 // the exams and the re-tests). They stay until the flag is taken off, here or in a quiz. Saved in store.js (flagged).
 import * as store from '../store.js';
 import { html, mount, icon, on, fmtDay, confirmBox, toast } from '../ui.js';
-import { block, questions, qFoot, reportMistake, emptyState, tierOf } from './common.js';
+import { block, allQuestions as questions, qFoot, reportMistake, emptyState, tierOf } from './common.js';
 import { runQuiz } from './quiz.js';
 
 export async function render(el) {
@@ -29,7 +29,7 @@ export async function render(el) {
           <button class="btn ghost" data-clear>${icon('x')} Take every flag off</button></div>
         ${[...groups.values()].sort((x, y) => y.items.length - x.items.length).map((g) => html`<section class="section"><div class="spread"><h2 style="font-size:1.15rem;margin:0">${g.lec.startsWith('Case') || g.lec === 'APP' ? '' : g.lec + ' '}${g.title} <span class="count-pill">${g.items.length}</span></h2>${g.items.length > 1 ? html`<button class="btn sm" data-lec="${g.lec}">${icon('quiz')} Practise these ${g.items.length}</button>` : ''}</div>
           <div class="stack" style="gap:10px;margin-top:10px">${g.items.map((x) => { const q = x.q;
-            return html`<details class="card mis"><summary><span class="mis-s">${q.stem}</span><span class="row small" style="margin-top:8px"><span class="pill warn">${icon('flag')} flagged${x.at ? ` ${fmtDay(x.at, { day: 'numeric', month: 'short' })}` : ''}</span><span class="pill ${tierOf(q.n)[1]}">asked ${q.n}× in exams</span></span></summary>
+            return html`<details class="card mis"><summary><span class="mis-s">${q.stem}</span><span class="row small" style="margin-top:8px"><span class="pill warn">${icon('flag')} flagged${x.at ? ` ${fmtDay(x.at, { day: 'numeric', month: 'short' })}` : ''}</span>${q.ai ? html`<span class="pill aiq">✦ AI practice</span>` : html`<span class="pill ${tierOf(q.n)[1]}">asked ${q.n}× in exams</span>`}</span></summary>
               <div style="margin-top:12px">${q.ch.map((c) => html`<div class="${c[0] === q.key[0] && !q.short ? 'pill ok' : ''}" style="margin:4px 0;${c[0] === q.key[0] && !q.short ? 'display:block;border-radius:10px;padding:8px 10px' : 'padding:2px 10px'}"><b>${c[0]}.</b> ${c[1]}</div>`)}${q.short ? html`<p><b>Answer:</b> ${q.key}</p>` : ''}
                 <p class="small"><b>Why:</b> ${q.why || '—'}</p><p class="muted small">${q.papers.join(' · ')}</p>
                 ${qFoot(q)}<p style="margin:10px 0 0"><button class="btn ghost sm" data-unflag="${q.id}">${icon('x')} Take the flag off</button></p></div></details>`; })}</div></section>`)}`

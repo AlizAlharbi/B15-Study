@@ -29,6 +29,7 @@ const NAV = [
   { r: '3d', t: '3D models', i: 'cube' },
   { sep: 'Test yourself', cat: 'test' },
   { r: 'practice', t: 'Question bank', i: 'quiz', tab: 'Questions' },
+  { r: 'aiq', t: 'AI practice questions', i: 'spark' },
   { r: 'exam', t: 'Exam simulator', i: 'clock' },
   { r: 'mistakes', t: 'My mistakes', i: 'redo' },
   { r: 'flagged', t: 'Flagged questions', i: 'flag' },
@@ -67,7 +68,7 @@ async function newsDot() { try { const n = await (await import('./views/news.js'
 document.addEventListener('b15:news-seen', () => { for (const a of document.querySelectorAll('[data-r="news"]')) a.removeAttribute('data-dot'); });
 const VIEWS = {
   home: () => import('./views/home.js'), search: () => import('./views/search.js'), ai: () => import('./views/ai.js'), news: () => import('./views/news.js'), pbl: () => import('./views/pbl.js'), mistakes: () => import('./views/mistakes.js'), flagged: () => import('./views/flagged.js'), highyield: () => import('./views/highyield.js'), plan: () => import('./views/plan.js'), schedule: () => import('./views/schedule.js'), lectures: () => import('./views/lectures.js'),
-  lecture: () => import('./views/lectures.js'), checklist: () => import('./views/checklist.js'), practice: () => import('./views/practice.js'), exam: () => import('./views/exam.js'),
+  lecture: () => import('./views/lectures.js'), checklist: () => import('./views/checklist.js'), practice: () => import('./views/practice.js'), aiq: () => import('./views/aiq.js'), exam: () => import('./views/exam.js'),
   flashcards: () => import('./views/flashcards.js'), ospe: () => import('./views/ospe.js'), atlas: () => import('./views/atlas.js'),
   slides: () => import('./views/slides.js'), osce: () => import('./views/osce.js'), cds: () => import('./views/cds.js'), cre: () => import('./views/cre.js'), '3d': () => import('./views/lab3d.js'),
   grades: () => import('./views/grades.js'), 'my-notes': () => import('./views/mynotes.js'), progress: () => import('./views/progress.js'),
