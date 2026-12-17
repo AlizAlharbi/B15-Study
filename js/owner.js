@@ -115,8 +115,8 @@ function draw() {
   const list = rows.filter((r) => (filter === 'all' || stateOf(r) === filter) && words.every((w) => `${r.label} ${r.code} ${r.acct?.name || ''} ${r.acct?.badge || ''}`.toLowerCase().includes(w)));
   const stale = rows.filter((r) => !r.missing && r.kv !== kv);
   mount(app, html`<div class="ownerpage">
-    <div class="seg" role="group" style="margin-bottom:12px"><button data-page="codes" aria-pressed="${page === 'codes'}">Codes and students</button><button data-page="batch" aria-pressed="${page === 'batch'}">Batch</button></div>
-    ${page === 'batch' ? html`<div id="batchbox"></div>` : html`
+    <div class="seg" role="group" style="margin-bottom:12px"><button data-page="codes" aria-pressed="${page === 'codes'}">Codes and students</button><button data-page="batch" aria-pressed="${page === 'batch'}">Batch</button><button data-page="files" aria-pressed="${page === 'files'}">Publish files</button></div>
+    ${page === 'batch' ? html`<div id="batchbox"></div>` : page === 'files' ? html`<div id="filesbox"></div>` : html`
     <header class="spread"><div><h1 style="margin:0">Codes and students</h1><p class="muted small" style="margin:4px 0 0">Signed in as ${sess.email || 'owner'}</p></div><div class="row"><button class="btn" id="reload">${icon('refresh')} Refresh</button><button class="btn" id="csv">${icon('dl')} Export list</button><button class="btn ghost" id="bye">Sign out</button></div></header>
     ${!dek ? html`<div class="note bad section">The content key is not in the database yet, so codes cannot be made.</div>` : ''}
     ${stale.length && dek ? html`<div class="note warn section"><b>The content was locked with a new key.</b> ${stale.length} code${stale.length > 1 ? 's' : ''} still carry the old one, so those students cannot open the site until you press this. <button class="btn sm primary" id="rekey" style="margin-left:8px">Give everyone the new key</button> <span id="rkmsg" class="small"></span></div>` : ''}
@@ -141,6 +141,7 @@ function draw() {
     </section>
     <p class="small muted section">Students open ${HOME}. A code makes one account; the student's work is locked with their own password and cannot be read here. “Reset password” opens the code again: the student types the same code and makes a new password.</p>`}
   </div>`);
+  if (page === 'files') import('./owner3.js').then((m) => m.render($('#filesbox'), { dek }));
   if (page === 'batch') import('./owner2.js').then((m) => m.render($('#batchbox'), db, rows, { siteURL: './', saveSale: (cid, o) => db.patch(`adm/${cid}`, o, { only: Object.keys(o) }).then(() => { const r = rows.find((x) => x.cid === cid); if (r) Object.assign(r, o); }) }));
 }
 const lines = (list) => list.map((f) => `${f.label ? f.label + ': ' : ''}${X.prettyCode(f.code)}`).join('\n');

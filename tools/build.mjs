@@ -19,7 +19,7 @@
 // free key too, so paying students open the same free files. IVs are derived from the plaintext with HMAC, so
 // unchanged files produce byte-identical output and git history stays small.
 import { webcrypto as crypto, createHash } from 'node:crypto';
-import { gzipSync } from 'node:zlib';
+import { gzipSync, gunzipSync } from 'node:zlib';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -88,6 +88,48 @@ async function freeEntry(prev) {
   const ct = new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv }, kek, FREE.bytes));
   // codeHash is an HMAC under the secret free key: it lets the build keep the salt stable and reveals nothing.
   return { kdf: 'PBKDF2-SHA256', iter: ITER, salt: b64(salt), wrapped: b64(iv) + '.' + b64(ct), codeHash: tag };
+}
+
+// ---- files the owner published from the owner page ("Publish files", js/owner3.js) live only in the published
+// content until a build: copy them into the source first, so this build keeps them, and set aside the files he
+// removed there (to <block>/files-removed/). Run `git pull` before a build so ./content is the live site.
+async function pullOwnerFiles() {
+  const kp = path.join(OUT, 'key.json'); if (!fs.existsSync(kp)) return;
+  const key = JSON.parse(fs.readFileSync(kp)); const bin = (id) => path.join(OUT, id.slice(0, 2), id + '.bin');
+  const open = async (id, K, gz) => { const d = fs.readFileSync(bin(id)); const p = Buffer.from(await subtle.decrypt({ name: 'AES-GCM', iv: d.subarray(0, 12) }, K.dk, d.subarray(12))); return gz ? gunzipSync(p) : p; };
+  for (const K of [PAID, FREE]) K.dk ||= await subtle.importKey('raw', K.bytes, 'AES-GCM', false, ['decrypt']);
+  if (!key.index || !fs.existsSync(bin(key.index))) return;
+  let index; try { index = JSON.parse(await open(key.index, PAID, true)); } catch { console.log('owner files: the published index does not open with this key; skipped'); return; }
+  let pulled = 0; let removed = 0;
+  for (const [bid, B] of Object.entries(index.blocks || {})) {
+    const fdir = path.join(SRC, bid, 'files'); if (!fs.existsSync(path.join(SRC, bid))) continue;
+    const metaP = path.join(fdir, 'files.meta.json'); const ledP = path.join(fdir, 'added.json');
+    const tdir = path.join(SRC, bid, 'thumbs'); const tjP = path.join(tdir, 'thumbs.json');
+    const meta = fs.existsSync(metaP) ? JSON.parse(fs.readFileSync(metaP)) : {}; const led = fs.existsSync(ledP) ? JSON.parse(fs.readFileSync(ledP)) : {};
+    const tj = fs.existsSync(tjP) ? JSON.parse(fs.readFileSync(tjP)) : {};
+    for (const g of B.gone || []) {
+      const from = path.join(fdir, g); if (!fs.existsSync(from) || (B.files || []).some((f) => `${f.order}/${f.name}` === g)) continue;
+      const to = path.join(SRC, bid, 'files-removed', g); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.renameSync(from, to);
+      const tp = path.join(tdir, g.replace('/', '__') + '.webp'); if (fs.existsSync(tp)) fs.unlinkSync(tp);
+      delete meta[g]; delete led[g]; delete tj[g]; removed++;
+    }
+    for (const f of (B.files || []).filter((x) => x.own)) {
+      const lk = `${f.order}/${f.name}`; const dest = path.join(fdir, lk);
+      const have = fs.existsSync(dest) ? createHash('sha256').update(fs.readFileSync(dest)).digest('hex').slice(0, 12) : null;
+      if (have === f.h || (have && f.own <= (led[lk]?.upd || led[lk]?.at || ''))) continue;
+      const K = f.free ? FREE : PAID;
+      fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.writeFileSync(dest, await open(f.id, K, f.gz));
+      if (f.thumb && fs.existsSync(bin(f.thumb))) { fs.mkdirSync(tdir, { recursive: true }); fs.writeFileSync(path.join(tdir, `${f.order}__${f.name}.webp`), await open(f.thumb, K, false)); }
+      if (f.pages) tj[lk] = { pages: f.pages };
+      const m = { ...(f.lec ? { lec: f.lec } : {}), ...(f.note ? { note: f.note } : {}), ...(f.week && !f.lec ? { week: f.week } : {}) }; if (Object.keys(m).length) meta[lk] = m; else delete meta[lk];
+      led[lk] = { at: f.added, h: f.h, ...(f.updated ? { upd: f.updated } : {}) }; pulled++;
+    }
+    if (pulled || removed) {
+      fs.writeFileSync(metaP, JSON.stringify(meta, null, 1)); fs.writeFileSync(ledP, JSON.stringify(led, null, 1));
+      if (fs.existsSync(tdir)) fs.writeFileSync(tjP, JSON.stringify(tj));
+    }
+  }
+  if (pulled || removed) console.log(`owner files: ${pulled} copied into the source, ${removed} set aside as removed`);
 }
 
 const MIME = { '.pdf': 'application/pdf', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.mp4': 'video/mp4', '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation', '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', '.html': 'text/html', '.md': 'text/markdown', '.txt': 'text/plain' };
@@ -180,6 +222,7 @@ async function buildBlock(blockId, freeCats) {
 }
 
 fs.mkdirSync(OUT, { recursive: true });
+await pullOwnerFiles();
 const site = JSON.parse(fs.readFileSync(path.join(SRC, 'site.json')));
 // What a locked device may know: where the database is (project + the public web key). Nothing here is secret.
 // (--fb-host and --auth-host point a test build at the local emulators.)
