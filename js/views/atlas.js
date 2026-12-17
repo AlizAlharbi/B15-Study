@@ -1,0 +1,24 @@
+// Lab model atlas: the labelled anatomy-lab model photos, grouped by region, with label covers for self-testing.
+import * as D from '../data.js';
+import { html, mount, icon, on, shuffle } from '../ui.js';
+import { openViewer } from './viewer.js';
+
+export async function render(el) {
+  const atlas = await D.data('atlas');
+  const regions = [...new Set(atlas.map((a) => a.region))];
+  let reg = '';
+  function draw() {
+    const list = atlas.filter((a) => !reg || a.region === reg);
+    const models = [...new Set(list.map((a) => a.model + ' ' + a.part))];
+    mount(el, html`<div class="spread"><h1>Lab model atlas</h1><button class="btn primary" data-rand>${icon('shuffle')} Spot test (labels hidden)</button></div>
+      <p class="muted">${atlas.length} labelled photos of the anatomy-lab models. Open any photo, zoom with two fingers, and use <b>Hide labels</b> to cover the label columns and quiz yourself — tap a cover to peek. Region names are a guide; the labels on each photo are the reference.</p>
+      <div class="chips" style="margin:12px 0"><button class="chip" data-reg="" aria-pressed="${!reg}">All regions</button>${regions.map((r) => html`<button class="chip" data-reg="${r}" aria-pressed="${reg === r}">${r}</button>`)}</div>
+      ${models.map((m) => { const ph = list.filter((a) => a.model + ' ' + a.part === m); return html`<section class="section"><h2>Model ${ph[0].model} · part ${ph[0].part} <span class="pill">${ph[0].region}</span></h2><div class="thumbs">${ph.map((a) => html`<button class="thumb" data-i="${atlas.indexOf(a)}" aria-label="${a.model} ${a.view}"><img data-img="t_${a.img}" alt="${a.region}, ${a.view}"><span>${a.view}</span></button>`)}</div></section>`; })}`);
+    D.hydrate(el);
+  }
+  const items = (arr) => arr.map((a) => ({ src: D.imgURL(a.img), cap: `Model ${a.model} (${a.part}) · ${a.view} · ${a.region}`, alt: `${a.region}, ${a.view}` }));
+  draw();
+  on(el, 'click', '[data-reg]', (e, t) => { reg = t.dataset.reg; draw(); });
+  on(el, 'click', '[data-i]', (e, t) => { const list = atlas.filter((a) => !reg || a.region === reg); openViewer(items(list), { start: list.indexOf(atlas[+t.dataset.i]), covers: true, title: 'Lab model atlas' }); });
+  on(el, 'click', '[data-rand]', () => { const list = shuffle(atlas.filter((a) => !reg || a.region === reg)); const close = openViewer(items(list), { covers: true, title: 'Spot test' }); setTimeout(() => document.querySelector('.viewer [data-cover]')?.click(), 50); return close; });
+}

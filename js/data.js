@@ -1,0 +1,63 @@
+// Content access: the decrypted index, per-block data files, images and files.
+import { fetchJSON, blobURL, keyFile, setVersions, mode, useFreeKey } from './crypto.js';
+import * as store from './store.js';
+
+let index = null;
+export async function loadIndex() {
+  const k = await keyFile();
+  // a device that holds only the free key gets the free index: the free files and nothing else
+  index = await fetchJSON(mode() === 'paid' ? k.index : k.free.index);
+  setVersions(index.ver);
+  if (mode() === 'paid' && index.site.freeKey) {
+    const ids = []; for (const b of Object.values(index.blocks)) for (const f of b.files || []) if (f.free) { ids.push(f.id); if (f.thumb) ids.push(f.thumb); }
+    await useFreeKey(index.site.freeKey, ids);
+  }
+  return index;
+}
+/** True on a device opened with the free code: only the Files page, with the free files. */
+export const isFree = () => !!index?.free;
+export const site = () => index.site;
+export const blocks = () => index.site.blocks.filter((b) => index.blocks[b.id]);
+export const built = () => index.built;
+export function currentBlockId() {
+  const want = store.settings().block;
+  return index.blocks[want] ? want : blocks()[0]?.id;
+}
+export const manifest = (bid = currentBlockId()) => index.blocks[bid];
+export const blockMeta = (bid = currentBlockId()) => index.site.blocks.find((b) => b.id === bid);
+
+/** Loads one of a block's data files (block, questions, notes, ospe_labs, past, osce, atlas). */
+export async function data(name, bid = currentBlockId()) {
+  const id = manifest(bid)?.data[name];
+  if (!id) return null;
+  return fetchJSON(id);
+}
+/** Like data(), for a file the page cannot work without: a clear message instead of a crash. */
+export async function need(name, bid = currentBlockId()) {
+  const d = await data(name, bid);
+  if (d == null) throw new Error('This page needs the newest content. Reload the page (pull down to refresh, or Ctrl+Shift+R).');
+  return d;
+}
+export async function imgURL(name, bid = currentBlockId()) {
+  const id = manifest(bid)?.img[name];
+  if (!id) throw new Error('missing image ' + name);
+  return blobURL(id, 'image/webp');
+}
+export const files = (bid = currentBlockId()) => manifest(bid)?.files || [];
+export const fileURL = (f, onProgress) => blobURL(f.id, f.mime, { gz: f.gz, onProgress });
+
+// Lazy, decrypted images: <img data-img="name.webp" alt="..."> inside a container -> hydrate(container)
+let io = null;
+export function hydrate(root, bid = currentBlockId()) {
+  if (!io) {
+    io = new IntersectionObserver((ents) => {
+      for (const e of ents) {
+        if (!e.isIntersecting) continue;
+        const el = e.target; io.unobserve(el);
+        imgURL(el.dataset.img, el.dataset.block).then((u) => { el.src = u; el.classList.remove('ph'); el.decode?.().catch(() => {}); })
+          .catch(() => { el.alt = 'Image could not be loaded'; el.classList.remove('ph'); });
+      }
+    }, { rootMargin: '300px' });
+  }
+  for (const el of root.querySelectorAll('img[data-img]:not([src])')) { el.dataset.block ||= bid; el.classList.add('ph'); io.observe(el); }
+}

@@ -1,0 +1,107 @@
+// Shared helpers for the views.
+import * as D from '../data.js';
+import { html, icon, dialog, shareOrCopy, toast, rich, mount } from '../ui.js';
+
+export const TYPE_COLOR = { Lecture: '#0E7C86', PBL: '#7C3AED', BCS: '#D9622B', CS: '#C2410C', CDS: '#B45309', Tutorial: '#475569', Physiology: '#2563EB', EBM: '#0369A1', PPD: '#BE185D', CDT: '#15803D', Intro: '#64748B', Exam: '#E11D48', Other: '#64748B', SDL: '#64748B', Mine: '#9333EA' };
+export const typeColor = (t) => TYPE_COLOR[t] || '#64748B';
+
+export async function block() { return D.data('block'); }
+export async function questions() { return (await D.data('questions')) || []; }
+
+/** Topics that have bank questions, in schedule order, with counts. */
+export async function topics() {
+  const [b, qs] = await Promise.all([block(), questions()]);
+  const order = new Map(b.lectures.map((l, i) => [l.code, i]));
+  const m = new Map();
+  for (const q of qs) {
+    const t = m.get(q.lec) || { code: q.lec, title: q.lecture, n: 0, occ: 0 };
+    t.n++; t.occ += q.n; m.set(q.lec, t);
+  }
+  const rank = (c) => order.has(c) ? order.get(c) : (c.startsWith('Case') ? 500 + parseInt(c.slice(5)) : c === 'APP' ? 900 : 800);
+  return [...m.values()].sort((a, b) => rank(a.code) - rank(b.code));
+}
+export const flagPills = (q) => html`${q.flags.includes('ai') ? html`<span class="pill info" title="The bank kept only the answer; the other choices were written in the bank's style">◆ AI-written choices</span>` : ''}${q.flags.includes('wrong') ? html`<span class="pill bad" title="The bank's printed key disagrees with the slides/textbook">⚠ Bank key corrected</span>` : ''}${q.flags.includes('disputed') ? html`<span class="pill warn">⚑ Disputed — read the explanation</span>` : ''}${q.flags.includes('nokey') ? html`<span class="pill">No key in bank — answered from the lecture</span>` : ''}${q.own ? html`<span class="pill block">Our midterm B15/11</span>` : ''}`;
+export const tierOf = (n) => (n >= 4 ? ['×' + n, 'bad'] : n === 3 ? ['×3', 'warn'] : n === 2 ? ['×2', 'info'] : ['×1', '']);
+export function emptyState(title, body) { return html`<div class="empty"><h3>${title}</h3><p>${body}</p></div>`; }
+
+/** The number shown under every question, and the button that opens the report form. */
+export const qFoot = (q) => html`<div class="qfoot"><button class="btn sm" data-more="${q.id}" aria-expanded="false">${icon('book')} More explanation</button><span class="qfoot-r"><span class="muted small">Question ${q.id}</span><button class="btn ghost sm" data-report="${q.id}">${icon('flag')} Report a mistake</button></span></div><div class="more" id="more-${q.id}" hidden></div>`;
+
+/**
+ * "More explanation": why the answer is right, where it is in the lecture (slide number = page of the lecture file),
+ * the full study note of that slide, and what the lecture says about each of the other choices.
+ * Everything comes from the lecture (explain.json is built from the annotated lecture files), nothing is made up here.
+ */
+async function moreHTML(q) {
+  const [ex, notes] = await Promise.all([D.data('explain').catch(() => null), D.data('notes').catch(() => null)]);
+  const e = ex?.[q.id]; const codes = q.lec.split(' + ');
+  const ans = q.short ? q.key : `${q.key[0]}. ${(q.ch.find((c) => c[0] === q.key[0]) || [, ''])[1]}`;
+  const slide = e?.s ? codes.map((c) => notes?.[c]?.slides.find((s) => s.s === e.s)).find(Boolean) : null;
+  const pblN = /^Case (\d+)$/.exec(q.lec)?.[1];
+  const where = e?.s ? html`<p style="margin:0 0 8px"><b>${q.lec} ${q.lecture}</b> · slide <b>${e.s}</b>${e.of ? ` of ${e.of}` : ''} <span class="pill">page ${e.s} of the lecture file</span>${e.how === 'near' ? html` <span class="pill warn" title="This question is not printed beside a slide in the annotated lecture, so the slide was found by matching the answer to the slide text">closest slide, matched by text</span>` : ''}</p>
+      <p style="margin:0 0 10px"><button class="btn sm" data-openslide="${q.id}">${icon('eye')} Open the lecture at slide ${e.s}</button></p>
+      ${e.img ? html`<button class="slidepic" data-slidepic="${q.id}" aria-label="Open slide ${e.s} full screen"><img data-img="${e.img}" alt="Slide ${e.s} of ${q.lecture}"><span>${icon('zoom')} Slide ${e.s}</span></button>` : ''}
+      ${slide ? html`<div class="slidenote rich"><p style="margin:0 0 6px"><b>Slide ${slide.s} · ${rich(slide.t)}</b></p>
+        <ul>${slide.b.map((x) => html`<li>${rich(x.replace(/^[•–]\s*/, ''))}</li>`)}</ul>
+        ${slide.table ? html`<div class="scroll"><table><thead><tr>${slide.table[0].map((c) => html`<th>${rich(c)}</th>`)}</tr></thead><tbody>${slide.table[1].map((r) => html`<tr>${r.map((c) => html`<td>${rich(c)}</td>`)}</tr>`)}</tbody></table></div>` : ''}
+        ${slide.one ? html`<p class="small"><b>In one line:</b> ${rich(slide.one)}</p>` : ''}
+        ${slide.hack ? html`<div class="hack small"><b>Memory hack:</b> ${rich(slide.hack)}</div>` : ''}
+        ${slide.clin ? html`<div class="clin small" style="margin-top:8px"><b>Clinical link:</b> ${rich(slide.clin)}</div>` : ''}</div>` : ''}`
+    : e ? html`<p style="margin:0 0 8px">This question could not be tied to one slide of <b>${q.lec} ${q.lecture}</b>. The whole lecture is here:</p><p style="margin:0"><button class="btn sm" data-openslide="${q.id}">${icon('eye')} Open the lecture file</button> <a class="btn sm" href="#/lecture/${encodeURIComponent(codes[0])}">${icon('book')} Lecture page</a></p>`
+    : pblN ? html`<p style="margin:0">This is a PBL question, so it has no lecture slide. Its case summary is on the <a href="#/pbl/${pblN}">PBL case ${pblN} page</a>.</p>`
+    : q.lec === 'APP' ? html`<p style="margin:0">This question is from older papers outside this year's lectures, so there is no slide to point to.</p>`
+    : html`<p style="margin:0">The lecture file for <b>${q.lecture}</b> is not on the site yet. The slide number will show here as soon as the file is added.</p>`;
+  const others = e ? q.ch.filter((c) => c[0] !== q.key[0] && e.others?.[c[0]]) : [];
+  return html`<h4>Why the answer is ${ans}</h4>
+    <p style="margin:0">${q.why ? rich(q.why) : 'The bank gives no explanation for this question.'}</p>
+    ${q.flags?.includes('wrong') ? html`<p class="small" style="margin:8px 0 0"><b>About the key:</b> the bank's printed key is different and is most likely wrong. The answer shown here follows the lecture.</p>` : ''}
+    <h4>Where it is in the slides</h4>${where}
+    ${others.length ? html`<h4>The other choices, in the lecture's words</h4>
+      <ul class="others">${others.map((c) => { const o = e.others[c[0]]; return html`<li><b>${c[0]}. ${c[1]}</b> <span class="muted small">· slide ${o.s}</span>${o.x ? html`<br><span class="oq">${rich(o.x)}</span>` : html`<br><span class="muted small">Named on that slide. Open it to see what it is.</span>`}</li>`; })}</ul>
+      <p class="small muted" style="margin:6px 0 0">These lines are quoted from the lecture so you can see what each other choice really is.</p>` : ''}`;
+}
+// One listener for every page that shows questions: the button opens the panel under its question.
+if (typeof document !== 'undefined' && !window.b15More) {
+  window.b15More = true;
+  document.addEventListener('click', async (ev) => {
+    const b = ev.target.closest?.('[data-more], [data-openslide], [data-slidepic]'); if (!b) return;
+    const qid = b.dataset.more || b.dataset.openslide || b.dataset.slidepic; const q = (await questions()).find((x) => x.id === qid); if (!q) return;
+    if (b.dataset.slidepic) {
+      const e = (await D.data('explain').catch(() => null))?.[qid]; if (!e?.img) return;
+      const { openViewer } = await import('./viewer.js');
+      openViewer([{ src: D.imgURL(e.img), cap: `${q.lec} ${q.lecture} · slide ${e.s}`, alt: `Slide ${e.s} of ${q.lecture}` }], { title: `Slide ${e.s}` });
+      return;
+    }
+    if (b.dataset.openslide) {
+      const e = (await D.data('explain').catch(() => null))?.[qid]; if (!e) return;
+      const f = D.files().find((x) => x.name === e.file && x.order.startsWith('10_')) || D.files().find((x) => x.name === e.file);
+      if (!f) return toast('That lecture file is not on the site.');
+      const { preview } = await import('./files.js'); preview(f, null, { page: e.s || null });
+      return;
+    }
+    const box = b.closest('.qfoot')?.nextElementSibling; if (!box?.classList.contains('more')) return;
+    const open = box.hidden; b.setAttribute('aria-expanded', String(open));
+    if (!open) { box.hidden = true; return; }
+    if (!box.dataset.done) { mount(box, html`<p class="muted small" style="margin:0">Loading…</p>`); box.hidden = false; mount(box, await moreHTML(q)); D.hydrate(box); box.dataset.done = '1'; }
+    box.hidden = false;
+  });
+}
+/** "Report a mistake": writes a ready-to-send message for the site owner with the question, its number and the correction. Nothing is sent by the site. */
+export function reportMistake(q) {
+  const key = q.short ? q.key : `${q.key[0]}. ${(q.ch.find((c) => c[0] === q.key[0]) || [, ''])[1]}`;
+  const d = dialog(html`<div class="spread"><h2 style="margin:0">Report a mistake</h2><button class="btn ghost icon-btn" data-x aria-label="Close">${icon('x')}</button></div>
+    <p class="small muted" style="margin:0">Question <b>${q.id}</b> · ${q.lec} · ${q.lecture}</p>
+    <p class="small" style="margin:0;padding:10px 12px;border-radius:10px;background:var(--soft)">${q.stem}<br><b>Answer on the site:</b> ${key}</p>
+    <form class="stack" id="rf">
+      <label class="field">What is wrong, and what is right?<textarea name="what" maxlength="1200" required placeholder="e.g. The answer should be B, not D."></textarea></label>
+      <label class="field">Proof (slide number, or book and page)<input name="proof" maxlength="200" placeholder="e.g. Hand lecture, slide 14"></label>
+      <p class="small muted" style="margin:0">This writes a message you send to the site owner yourself, in the batch group or privately. The site sends nothing.</p>
+      <div class="row end"><button type="button" class="btn" data-x>Cancel</button><button class="btn primary">${icon('share')} Copy or share the report</button></div></form>`, { className: 'fdlg' });
+  d.querySelectorAll('[data-x]').forEach((b) => b.addEventListener('click', () => d.close()));
+  d.querySelector('#rf').addEventListener('submit', async (e) => {
+    e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
+    if (!f.what.trim()) return toast('Write what is wrong first');
+    await shareOrCopy({ title: 'B15 Study · mistake report', copied: 'Report copied. Paste it to the site owner or in the batch group.', text: `B15 Study · mistake report\nQuestion ${q.id} · ${q.lec} · ${q.lecture}\n“${q.stem}”\nAnswer on the site: ${key}\n\nWhat is wrong: ${f.what.trim()}${f.proof.trim() ? `\nProof: ${f.proof.trim()}` : ''}` });
+    d.close();
+  });
+}

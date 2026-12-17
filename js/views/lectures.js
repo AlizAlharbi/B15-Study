@@ -1,0 +1,76 @@
+import * as D from '../data.js';
+import * as store from '../store.js';
+import { html, mount, icon, rich, on, localISO, fmtDay, $ } from '../ui.js';
+import { block, questions, topics, tierOf, qFoot, reportMistake } from './common.js';
+import { noteEditor } from './mynotes.js';
+import { preview } from './files.js';
+
+export const codesMatch = (bankCode, code) => bankCode.split(' + ').includes(code);
+
+export async function render(el, params, ctx) {
+  if (ctx.view === 'lecture' && params[0]) return lecture(el, params[0]);
+  const [b, tps] = await Promise.all([block(), topics()]);
+  const today = localISO(); const qst = store.qstat(b.block.id); const qs = await questions(); const ck = store.get(`check:${b.block.id}`, {});
+  const byWeek = new Map();
+  for (const l of b.lectures.filter((l) => l.date)) (byWeek.get(l.week) || byWeek.set(l.week, []).get(l.week)).push(l);
+  const extra = tps.filter((t) => !b.lectures.some((l) => l.date && codesMatch(t.code, l.code)));
+  const mset = new Set(D.files().filter((f) => /margins/i.test(f.cat)).flatMap((f) => (f.lec || '').split(',')).filter(Boolean));
+  const count = (code) => qs.filter((q) => codesMatch(q.lec, code)).length;
+  const done = (code) => qs.filter((q) => codesMatch(q.lec, code) && qst[q.id]?.a).length;
+  let query = '';
+  function draw() {
+    const m = (l) => !query || (l.title + ' ' + l.code + ' ' + (l.who || '')).toLowerCase().includes(query);
+    mount($('#list', el), html`${[...byWeek.entries()].map(([w, ls]) => { const f = ls.filter(m); return f.length ? html`<section class="section"><h2>Week ${w}</h2><div class="grid wide">${f.map((l) => { const n = count(l.code); return html`<a class="card link" href="#/lecture/${encodeURIComponent(l.code)}">
+        <div class="spread"><span class="pill block">${l.code}</span><span class="small muted">${fmtDay(l.date)}</span></div>
+        <h3 style="margin-top:8px">${l.title}</h3><p class="muted small">${l.who || ''}</p>
+        <div class="row small">${ck[l.code]?.r ? html`<span class="pill info">✓ Revised</span>` : ck[l.code]?.s ? html`<span class="pill ok">✓ Studied</span>` : ''}${l.date > today ? html`<span class="pill">Upcoming</span>` : ''}${l.notes ? html`<span class="pill ok">Study notes</span>` : ''}${mset.has(l.code) ? html`<span class="pill block">Margins</span>` : ''}${n ? html`<span class="pill">${n} Qs · ${done(l.code)} done</span>` : html`<span class="pill">No past Qs</span>`}</div></a>`; })}</div></section>` : ''; })}
+      ${extra.filter(m).length ? html`<section class="section"><h2>PBL, theme sessions & older papers</h2><div class="grid wide">${extra.filter(m).map((t) => html`<a class="card link" href="#/practice/${encodeURIComponent(t.code)}"><span class="pill block">${t.code}</span><h3 style="margin-top:8px">${t.title}</h3><span class="pill">${t.n} Qs</span></a>`)}</div></section>` : ''}`);
+  }
+  mount(el, html`<h1>Lectures & notes</h1><p class="muted">Every ${b.block.short} session by week. Open one for its study notes, your doctor’s notes and its past questions.</p>
+    <label class="field" style="max-width:420px"><span class="sr">Search lectures</span><input type="search" id="q" placeholder="Search lecture, code or doctor…"></label> <a class="btn sm" href="#/checklist" style="margin-top:12px">${icon('check')} Lecture checklist</a><div id="list"></div>`);
+  draw();
+  $('#q', el).addEventListener('input', (e) => { query = e.target.value.trim().toLowerCase(); draw(); });
+}
+
+async function lecture(el, code) {
+  const [b, qs, notes] = await Promise.all([block(), questions(), D.data('notes')]);
+  const l = b.lectures.find((x) => x.code === code) || { code, title: code };
+  const n = notes?.[code];
+  const lq = qs.filter((q) => codesMatch(q.lec, code)).sort((a, b2) => b2.n - a.n);
+  const qst = store.qstat(b.block.id); const qnt = store.qnotes(b.block.id);
+  const events = b.events.filter((e) => e.code === code);
+  const ckKey = `check:${b.block.id}`; const ck = store.get(ckKey, {})[code] || {};
+  const margins = D.files().filter((f) => (f.lec || '').split(',').includes(code));
+  mount(el, html`<p><a href="#/lectures">${icon('left')} All lectures</a></p>
+    <span class="pill block">${code}</span>
+    <h1 style="margin-top:8px">${l.title}</h1>
+    <p class="muted">${[l.who, events[0] ? fmtDay(events[0].date, { weekday: 'long', day: 'numeric', month: 'long' }) + ' · ' + events[0].start : ''].filter(Boolean).join(' · ')}</p>
+    <div class="row"><a class="btn primary" href="#/practice/${encodeURIComponent(code)}" ${lq.length ? '' : 'aria-disabled="true"'}>${icon('quiz')} Practise ${lq.length} past questions</a><a class="btn" href="#/flashcards/${encodeURIComponent(code)}">${icon('cards')} Flashcards</a><a class="btn" href="#/highyield/${encodeURIComponent(code)}">${icon('star')} High-yield</a><a class="btn" href="#my">${icon('note')} My doctor’s notes</a></div>
+    ${margins.length ? html`<div class="note info" style="margin-top:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1 1 260px"><b>Files for this lecture</b>${margins.some((f) => /margins/i.test(f.cat)) ? html` · the margins version has every past bank question beside its slide, with explanations and high-yield points.` : ''}</span>${margins.sort((x, y) => (/margins/i.test(y.cat) ? 1 : 0) - (/margins/i.test(x.cat) ? 1 : 0)).map((f) => html`<button class="btn ${/margins/i.test(f.cat) ? 'primary' : ''} sm" data-mf="${f.id}">${icon('eye')} ${/margins/i.test(f.cat) ? 'Margins' : /slides/i.test(f.cat) ? 'Original slides' : f.cat}${/\((text|graphic) version\)/.test(f.note || '') ? ' · ' + f.note.match(/\((text|graphic)/)[1] : ''}</button>`)}</div>` : ''}
+    <div class="row" style="margin-top:14px"><span class="small muted">My checklist:</span><button class="tick" data-t="s" aria-pressed="${String(!!ck.s)}">${icon('check')} Studied</button><button class="tick rev" data-t="r" aria-pressed="${String(!!ck.r)}">${icon('check')} Revised</button></div>
+
+    <section class="section" id="my"><h2>${icon('note')} Doctor’s notes</h2><p class="muted small">What the doctor stressed in class — saved on this device. Use “Share” to send them to your group, or to the site owner to publish for everyone.</p><div id="ne"></div></section>
+
+    ${n ? html`<section class="section"><h2>${icon('book')} Study notes (slide by slide)</h2><p class="muted small">From the annotated lecture “${n.source.replace(/_/g, ' ')}” (slides first; tags show anything added from textbooks).</p>
+      <div class="stack">${n.slides.map((s) => html`<details class="card slide-note" ${s.s <= 2 ? 'open' : ''}><summary><b>Slide ${s.s} · ${rich(s.t)}</b></summary><div class="rich" style="margin-top:10px">
+        <ul>${s.b.map((x) => html`<li>${rich(x)}</li>`)}</ul>
+        ${s.table ? html`<div class="scroll"><table><thead><tr>${s.table[0].map((c) => html`<th>${rich(c)}</th>`)}</tr></thead><tbody>${s.table[1].map((r) => html`<tr>${r.map((c) => html`<td>${rich(c)}</td>`)}</tr>`)}</tbody></table></div>` : ''}
+        ${s.one ? html`<p class="small"><b>In one line:</b> ${rich(s.one)}</p>` : ''}
+        ${s.hack ? html`<div class="hack small"><b>Memory hack:</b> ${rich(s.hack)}</div>` : ''}
+        ${s.clin ? html`<div class="clin small" style="margin-top:8px"><b>Clinical link:</b> ${rich(s.clin)}</div>` : ''}
+        ${s.self.length ? html`<div style="margin-top:8px">${s.self.map(([q, a]) => html`<details class="small"><summary>Self-test: ${rich(q)}</summary><p>${rich(a)}</p></details>`)}</div>` : ''}
+      </div></details>`)}</div></section>` : html`<section class="section"><div class="note">Slide-by-slide study notes for this lecture aren’t published yet. Its past questions and your own notes are below.</div></section>`}
+
+    <section class="section"><h2>${icon('quiz')} Past questions (${lq.length})</h2>
+      ${lq.length ? html`<div class="stack">${lq.map((q, i) => { const [t, c] = tierOf(q.n); const st = qst[q.id]; return html`<details class="card"><summary><span class="pill ${c}">${t}</span> ${st?.a ? html`<span class="pill ${st.wrongLast ? 'bad' : 'ok'}">${st.wrongLast ? 'missed last time' : 'got it'}</span>` : ''} <b>${i + 1}.</b> ${q.stem}</summary>
+        <div style="margin-top:10px">${q.ch.map((c2) => html`<div class="${c2[0] === q.key[0] ? 'pill ok' : ''}" style="margin:4px 0;${c2[0] === q.key[0] ? 'display:block;border-radius:10px;padding:8px 10px' : 'padding:2px 10px'}"><b>${c2[0]}.</b> ${c2[1]}</div>`)}
+        ${q.short ? html`<p><b>Answer:</b> ${q.key}</p>` : ''}<p class="small"><b>Why:</b> ${q.why || '—'}</p>${qnt[q.id] ? html`<div class="mynote small"><b>My note:</b> ${qnt[q.id]}</div>` : ''}<p class="muted small">${q.papers.join(' · ')}</p>${qFoot(q)}</div></details>`; })}</div>` : html`<p class="muted">No past bank questions are tagged to this lecture.</p>`}</section>`);
+  on(el, 'click', '[data-report]', (e, t) => { const q = lq.find((x) => x.id === t.dataset.report); if (q) reportMistake(q); });
+  const ne = $('#ne', el);
+  noteEditor(ne, b.block.id, code, l.title);
+  on(el, 'click', '[data-mf]', (e, t) => preview(D.files().find((f) => f.id === t.dataset.mf)));
+  on(el, 'click', '.tick[data-t]', (e, t) => {
+    const m = store.tickLecture(b.block.id, code, t.dataset.t);
+    for (const x of el.querySelectorAll('.tick[data-t]')) x.setAttribute('aria-pressed', String(!!m[code][x.dataset.t]));
+  });
+}

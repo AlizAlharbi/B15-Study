@@ -1,0 +1,7 @@
+# Plaintext content and secrets never go in this public repo.
+source/
+.secret/
+*.secret
+*.b64
+node_modules/
+.DS_Store

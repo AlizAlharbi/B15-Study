@@ -1,0 +1,10 @@
+The bone meshes in this folder (*.bin) are derived from BodyParts3D.
+
+  BodyParts3D, (c) The Database Center for Life Science licensed under CC Attribution 4.0 International
+  https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html
+  https://creativecommons.org/licenses/by/4.0/
+
+Source: release 4.0, polygon data "isa_BP3D_4.0_obj_99" (polygon reduction rate 99%).
+Changes made: each bone was moved, turned and scaled into the coordinates of one teaching model, cut to the
+region that model shows, simplified in places and stored as 16-bit points. Some models show the lumbar
+vertebrae set upright one above the other, without the natural curve of the spine.

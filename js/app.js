@@ -1,0 +1,384 @@
+// B15 Study — app entry: unlock, shell, hash router.
+import { unlockFree, useRawKey, useFreeKey, isUnlocked, lockNow, keyFile, mode } from './crypto.js';
+import * as updater from './updater.js';
+import * as sync from './sync.js';
+import { mountPrayer } from './praybar.js';
+import * as store from './store.js';
+import * as D from './data.js';
+import { html, raw, mount, icon, toast, dialog, $, esc } from './ui.js';
+
+const app = document.getElementById('app');
+
+// The side menu, in groups. Each group has its own colour (data-cat) and can be folded away; the top one has no title.
+const NAV = [
+  { sep: '', cat: 'start' },
+  { r: 'home', t: 'Home', i: 'home', tab: 'Home' },
+  { r: 'news', t: 'News', i: 'bell' },
+  { r: 'search', t: 'Search', i: 'search' },
+  { sep: 'Plan', cat: 'plan' },
+  { r: 'plan', t: 'Study plan', i: 'flag' },
+  { r: 'schedule', t: 'Schedule', i: 'cal', tab: 'Schedule' },
+  { r: 'checklist', t: 'Lecture checklist', i: 'check' },
+  { sep: 'Learn', cat: 'learn' },
+  { r: 'lectures', t: 'Lectures & notes', i: 'book' },
+  { r: 'files', t: 'Files', i: 'folder' },
+  { r: 'highyield', t: 'High-yield', i: 'star' },
+  { r: 'pbl', t: 'PBL cases', i: 'users' },
+  { r: 'flashcards', t: 'Flashcards', i: 'cards', tab: 'Cards' },
+  { r: '3d', t: '3D models', i: 'cube' },
+  { sep: 'Test yourself', cat: 'test' },
+  { r: 'practice', t: 'Question bank', i: 'quiz', tab: 'Questions' },
+  { r: 'exam', t: 'Exam simulator', i: 'clock' },
+  { r: 'mistakes', t: 'My mistakes', i: 'redo' },
+  { sep: 'OSPE', cat: 'ospe' },
+  { r: 'ospe', t: 'OSPE anatomy', i: 'bone' },
+  { r: 'atlas', t: 'Lab model atlas', i: 'pin' },
+  { r: 'slides', t: 'OSPE slides gallery', i: 'image' },
+  { sep: 'OSCE & CRE', cat: 'osce' },
+  { r: 'osce', t: 'OSCE trainer', i: 'steth' },
+  { r: 'cds', t: 'Clinical skills slides', i: 'present' },
+  { r: 'cre', t: 'CRE past papers', i: 'note' },
+  { sep: 'My stuff', cat: 'me' },
+  { r: 'progress', t: 'My progress', i: 'chart' },
+  { r: 'grades', t: 'Grade calculator', i: 'calc' },
+  { r: 'my-notes', t: "Doctor's notes", i: 'note' },
+  { sep: 'App', cat: 'app' },
+  { r: 'sync', t: 'My account', i: 'users' },
+  { r: 'settings', t: 'Settings', i: 'gear' },
+  { r: 'privacy', t: 'Privacy & security', i: 'shield' },
+  { r: 'about', t: 'About', i: 'info' },
+];
+{ let c = 'start'; for (const n of NAV) { if ('sep' in n) c = n.cat; else n.cat = c; } }
+const GROUPS = NAV.filter((n) => 'sep' in n).map((g) => ({ ...g, items: NAV.filter((n) => n.r && n.cat === g.cat) }));
+export const CATS = { start: 'B15 Study', plan: 'Plan', learn: 'Learn', test: 'Test yourself', ospe: 'OSPE', osce: 'OSCE & CRE', me: 'My stuff', app: 'App' };
+// Folded groups are remembered on this device. The group of the page you are on always shows.
+const navClosed = () => { const a = store.get('ui:navClosed', []); return new Set(Array.isArray(a) ? a : []); };
+function paintNav() {
+  const closed = navClosed();
+  for (const g of document.querySelectorAll('.navg[data-g]')) {
+    const shut = closed.has(g.dataset.g) && !g.querySelector('a[aria-current="page"]');
+    g.classList.toggle('shut', shut); g.querySelector('.sep')?.setAttribute('aria-expanded', String(!shut));
+  }
+}
+// a dot beside "News" in the side menu while something there is unseen
+async function newsDot() { try { const n = await (await import('./views/news.js')).unseen(); for (const a of document.querySelectorAll('[data-r="news"]')) a.toggleAttribute('data-dot', n > 0); } catch { /* not unlocked yet */ } }
+document.addEventListener('b15:news-seen', () => { for (const a of document.querySelectorAll('[data-r="news"]')) a.removeAttribute('data-dot'); });
+const VIEWS = {
+  home: () => import('./views/home.js'), search: () => import('./views/search.js'), news: () => import('./views/news.js'), pbl: () => import('./views/pbl.js'), mistakes: () => import('./views/mistakes.js'), highyield: () => import('./views/highyield.js'), plan: () => import('./views/plan.js'), schedule: () => import('./views/schedule.js'), lectures: () => import('./views/lectures.js'),
+  lecture: () => import('./views/lectures.js'), checklist: () => import('./views/checklist.js'), practice: () => import('./views/practice.js'), exam: () => import('./views/exam.js'),
+  flashcards: () => import('./views/flashcards.js'), ospe: () => import('./views/ospe.js'), atlas: () => import('./views/atlas.js'),
+  slides: () => import('./views/slides.js'), osce: () => import('./views/osce.js'), cds: () => import('./views/cds.js'), cre: () => import('./views/cre.js'), '3d': () => import('./views/lab3d.js'),
+  grades: () => import('./views/grades.js'), 'my-notes': () => import('./views/mynotes.js'), progress: () => import('./views/progress.js'),
+  files: () => import('./views/files.js'), settings: () => import('./views/settings.js'), sync: () => import('./views/sync.js'), privacy: () => import('./views/privacy.js'), about: () => import('./views/about.js'),
+};
+
+// ---------------- the first screen: log in, or use a code
+// Two ways in. "Log in": badge number + password (any device after the first). "I have a code": a personal code is
+// used once and leads straight to making the account; the free code opens only the free files.
+const ARABIC = 'هذه التجميعات خاصة بالطلبة فقط، الرجاء عدم مشاركتها او مشاركة جزء منها مع الدكاترة او منسوبي الجامعة';
+function throttled() { const wait = store.get('lockwait', 0); return Date.now() < wait ? `Too many tries. Wait ${Math.ceil((wait - Date.now()) / 1000)} s.` : ''; }
+function missed() { const fails = store.get('fails', 0) + 1; store.set('fails', fails); if (fails >= 5) store.set('lockwait', Date.now() + Math.min(300, 15 * 2 ** (fails - 5)) * 1000); }
+function showLock(note, tab = 'in') {
+  let step = null; // { code } once a personal code was accepted and the account is being made
+  const draw = (msg, bad) => {
+    const body = step ? html`
+        <p class="muted" style="margin-bottom:4px"><b>Your code is right.</b> Now make your account. The code works once: after this you log in on any device with your badge number and password.</p>
+        <label class="field" for="nm">Your name<input id="nm" autocomplete="name" maxlength="40" required></label>
+        <label class="field" for="bd">Badge number<input id="bd" inputmode="numeric" autocomplete="username" placeholder="e.g. 961999" maxlength="14" required></label>
+        <label class="field" for="pw">Password <small>8 characters or more, with at least one letter</small><input id="pw" type="password" autocomplete="new-password" maxlength="64" required></label>
+        <label class="field" for="pw2">Password again<input id="pw2" type="password" autocomplete="new-password" maxlength="64" required></label>
+        <button class="btn primary" style="width:100%;margin-top:6px" id="go">${icon('check')} Create my account</button>
+        <button type="button" class="btn ghost sm" id="back" style="margin-top:8px">Use a different code</button>`
+      : tab === 'in' ? html`
+        <label class="field" for="bd">Badge number<input id="bd" inputmode="numeric" autocomplete="username" placeholder="e.g. 961999" maxlength="14" required></label>
+        <label class="field" for="pw">Password<input id="pw" type="password" autocomplete="current-password" maxlength="64" required></label>
+        <button class="btn primary" style="width:100%;margin-top:6px" id="go">${icon('lock')} Log in</button>`
+      : html`
+        <label class="field" for="code">Your code<input id="code" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" required></label>
+        <button class="btn primary" style="width:100%;margin-top:6px" id="go">${icon('right')} Continue</button>`;
+    mount(app, html`<main class="lock" id="main">
+      <form class="card fade-in" id="lockf" novalidate>
+        <img class="logo img" src="icons/logo-512.webp" alt="B15/11 College of Medicine emblem" width="120" height="120">
+        <h1 style="font-size:1.6rem">B15 Study</h1>
+        <p class="muted">For KSAU-HS College of Medicine Batch 15 students.</p>
+        ${step ? '' : html`<div class="seg lockseg" role="tablist"><button type="button" role="tab" data-tab="in" aria-selected="${tab === 'in'}">Log in</button><button type="button" role="tab" data-tab="code" aria-selected="${tab === 'code'}">I have a code</button></div>`}
+        ${body}
+        <p id="lockmsg" class="small ${bad ? 'err' : 'muted'}" style="margin-top:12px" role="alert">${msg || (step ? 'Your password never leaves this device: it locks your saved work before it is sent.' : tab === 'in' ? 'First time here? Choose “I have a code”.' : 'Type the code exactly as you received it.')}</p>
+        <p class="ar small muted" style="margin-top:8px">${ARABIC}</p>
+      </form></main>`);
+    $('#lockf input')?.focus();
+  };
+  draw(note, !!note);
+  app.onclick = (e) => {
+    const t = e.target.closest('[data-tab]'); if (t) { tab = t.dataset.tab; return draw(); }
+    if (e.target.closest('#back')) { step = null; tab = 'code'; draw(); }
+  };
+  app.onsubmit = async (e) => {
+    if (e.target.id !== 'lockf') return;
+    e.preventDefault();
+    const say = (m, bad = true) => { const p = $('#lockmsg'); p.textContent = m; p.className = 'small ' + (bad ? 'err' : 'muted'); };
+    const w = throttled(); if (w) return say(w);
+    const btn = $('#go'); const label = btn.innerHTML; const busy = (t) => { btn.disabled = true; btn.textContent = t; }; const idle = () => { btn.disabled = false; btn.innerHTML = label; };
+    try {
+      if (step) {
+        busy('Creating your account…');
+        const r = await sync.redeem({ code: step.code, name: $('#nm').value, badge: $('#bd').value, password: $('#pw').value, again: $('#pw2').value });
+        store.set('fails', 0); return enter(r.key);
+      }
+      if (tab === 'in') {
+        busy('Logging in…');
+        const r = await sync.login({ badge: $('#bd').value, password: $('#pw').value });
+        store.set('fails', 0); return enter(r.key);
+      }
+      const code = $('#code').value; if (!code.trim()) return;
+      busy('Checking…');
+      // the free code first (it is checked on this device), then the personal codes (in the database)
+      try { const fk = await unlockFree(code); store.saveFreeKey(fk); store.set('fails', 0); app.onclick = app.onsubmit = null; return await start(); } catch (ex) { if (ex.message !== 'wrong-code') throw ex; }
+      const c = await sync.lookupCode(code);
+      if (c.state === 'ok') { step = { code }; store.set('fails', 0); return draw(); }
+      if (c.state === 'used') { tab = 'in'; return draw('This code has already been used. Log in with your badge number and password.', true); }
+      missed(); idle(); say(c.state === 'cancelled' ? 'This code was cancelled. Ask the site owner.' : 'That code is not right. Check it and type it again.');
+    } catch (ex) {
+      idle();
+      if (ex.code === 'notfound' || ex.code === 'code') missed();
+      if (ex.code === 'used') { step = null; tab = 'in'; return draw(ex.message, true); }
+      say(ex.code ? ex.message : 'Could not do that: ' + ex.message);
+    }
+  };
+}
+async function enter(key) {
+  app.onclick = app.onsubmit = null;
+  store.forgetFreeKey(); store.saveKey(key, true);
+  await useRawKey(key);
+  await start();
+}
+/** The account can no longer be used on this device (cancelled, reset, or the password was changed elsewhere). */
+async function signedOut(why) {
+  endView(); await sync.logout({ send: false }); lockNow(); store.forgetKey(); location.hash = '';
+  showLock(sync.WHY[why] || sync.WHY.cancelled, why === 'reset' || why === 'gone' ? 'code' : 'in');
+}
+function askLogout() {
+  const d = dialog(html`<h2>Log out of this device?</h2>
+    <p class="muted">Your work is saved in your account. To come back you need your badge number and password.</p>
+    <label class="check small"><input type="checkbox" id="lowipe"> Also remove my saved work from this device (tick this on a shared device)</label>
+    <div class="row end" style="margin-top:14px"><button class="btn" data-v="0">Cancel</button><button class="btn primary" data-v="1">Log out</button></div>`);
+  d.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-v]'); if (!b) return;
+    if (b.dataset.v !== '1') return d.close();
+    b.disabled = true; b.textContent = 'Saving your work…';
+    const wipe = d.querySelector('#lowipe').checked;
+    const r = await sync.logout({ wipe });
+    d.close(); endView(); lockNow(); store.forgetKey(); location.hash = '';
+    showLock(wipe && !r.sent ? 'You are logged out. Your saved work was kept on this device because it could not be sent to your account just now.' : '');
+  });
+}
+document.addEventListener('b15:logout', askLogout);
+
+// ---------------- shell
+function shell() {
+  const blocks = D.blocks(); const cur = D.currentBlockId();
+  const navHTML = GROUPS.map((g) => html`<div class="navg" data-cat="${g.cat}" ${g.sep ? raw(`data-g="${g.cat}"`) : ''}>${g.sep ? html`<button type="button" class="sep" aria-expanded="true" aria-controls="ng-${g.cat}"><i></i><span>${g.sep}</span>${icon('right')}</button>` : ''}<div class="navitems" id="ng-${g.cat}">${g.items.map((n) => html`<a href="#/${n.r}" data-r="${n.r}" data-cat="${n.cat}">${icon(n.i)}<span>${n.t}</span></a>`)}</div></div>`);
+  mount(app, html`<div class="shell">
+    <aside class="side" id="side" aria-label="Main menu">
+      <a class="brand" href="#/home"><img class="logo img" src="icons/logo-192.webp" alt="" width="44" height="44"><span><b>B15 Study</b><small>KSAU-HS · Batch 15</small></span></a>
+      <label class="blockpick"><span class="sr">Block</span><select id="blocksel" aria-label="Block">${blocks.map((b) => html`<option value="${b.id}" ${b.id === cur ? 'selected' : ''}>${b.short} · ${b.code}</option>`)}</select></label>
+      <nav class="nav" aria-label="Sections">${navHTML}</nav>
+      <div class="foot">Made with <span class="heart" aria-label="love">♥</span> by A A<br><button class="btn ghost sm" id="lockbtn" style="padding:0;margin-top:6px">${icon('lock')} Log out</button></div>
+    </aside>
+    <div class="main-wrap" style="min-width:0">
+      <div class="main">
+        <header class="top"><button class="btn ghost icon-btn side-btn" id="sidebtn" aria-controls="side" aria-pressed="false" title="Hide or show the side menu">${icon('sidebar')}<span class="sr">Hide side menu</span></button><button class="btn ghost icon-btn menu-btn" id="menubtn" aria-label="Open menu" aria-controls="side" aria-expanded="false">${icon('menu')}</button><div class="title"><small id="pcat"></small><span id="ptitle"></span></div><div class="pray" id="pray" dir="rtl" lang="ar" hidden></div><a class="btn ghost icon-btn" href="#/search" id="searchbtn" aria-label="Search" title="Search everything (press /)">${icon('search')}</a><span class="pill block" id="bpill">${D.blockMeta().short}</span></header>
+        <main id="main" tabindex="-1"></main>
+        <footer class="site"><span>Made with <span class="heart" aria-label="love">♥</span> by A A · B15/11</span><span><a href="#/privacy">Privacy</a> · <a href="#/about">About</a> · <a href="#/settings">Settings</a></span></footer>
+      </div>
+    </div>
+    <nav class="tabbar" aria-label="Quick sections">${NAV.filter((n) => n.tab).map((n) => html`<a href="#/${n.r}" data-r="${n.r}" data-cat="${n.cat}">${icon(n.i)}<span>${n.tab}</span></a>`)}<button type="button" id="morebtn" aria-controls="side">${icon('menu')}<span>More</span></button></nav>
+  </div>`);
+  const side = $('#side'); const mb = $('#menubtn');
+  const close = () => { side.classList.remove('open'); mb.setAttribute('aria-expanded', 'false'); document.querySelector('.scrim')?.remove(); };
+  const open = () => {
+    side.classList.add('open'); mb.setAttribute('aria-expanded', 'true');
+    const s = document.createElement('div'); s.className = 'scrim'; s.addEventListener('click', close); document.body.append(s);
+    side.querySelector('a')?.focus();
+  };
+  mb.addEventListener('click', open); $('#morebtn').addEventListener('click', open);
+  // Wide screens: hide/show the sidebar to give the page the whole width (remembered on this device).
+  const sb = $('#sidebtn');
+  const setSide = (hidden) => { document.documentElement.classList.toggle('side-hidden', hidden); sb.setAttribute('aria-pressed', String(hidden)); sb.querySelector('.sr').textContent = hidden ? 'Show side menu' : 'Hide side menu'; sb.title = hidden ? 'Show the side menu' : 'Hide the side menu'; };
+  setSide(!!store.get('ui:sideHidden', false));
+  sb.addEventListener('click', () => { const h = !document.documentElement.classList.contains('side-hidden'); store.set('ui:sideHidden', h); setSide(h); });
+  side.addEventListener('click', (e) => { if (e.target.closest('a')) close(); });
+  side.addEventListener('click', (e) => {
+    const b = e.target.closest('button.sep'); if (!b) return;
+    const id = b.parentElement.dataset.g; const c = navClosed(); const open = b.getAttribute('aria-expanded') === 'true';
+    // the group of the page you are on keeps showing, so its link is never hidden
+    if (open && b.parentElement.querySelector('a[aria-current="page"]')) return toast('This group stays open while you are on one of its pages');
+    open ? c.add(id) : c.delete(id); store.set('ui:navClosed', [...c]); paintNav();
+  });
+  paintNav();
+  closeSide = close;
+  $('#blocksel').addEventListener('change', (e) => { store.saveSettings({ block: e.target.value }); shell(); route(); });
+  mountPrayer($('#pray'));
+  $('#lockbtn').addEventListener('click', askLogout);
+}
+// The free code: one page (Files, with the free files), no menu.
+function freeShell() {
+  mount(app, html`<div class="shell free">
+    <div class="main-wrap" style="min-width:0">
+      <div class="main">
+        <header class="top"><a class="brand" href="#/files"><img class="logo img" src="icons/logo-192.webp" alt="" width="40" height="40"></a><div class="title"><small id="pcat"></small><span id="ptitle"></span></div><button class="btn sm" id="tologin">${icon('lock')} Log in</button></header>
+        <main id="main" tabindex="-1"></main>
+        <footer class="site"><span>Made with <span class="heart" aria-label="love">♥</span> by A A · B15/11</span><span><button class="btn ghost sm" id="leave" style="padding:0">Leave</button></span></footer>
+      </div>
+    </div>
+  </div>`);
+  const out = () => { endView(); lockNow(); store.forgetFreeKey(); location.hash = ''; showLock(); };
+  $('#tologin').addEventListener('click', out); $('#leave').addEventListener('click', out);
+}
+let closeSide = null;
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeSide?.();
+  // "/" opens search from anywhere (unless you are typing, or a pop-up is open)
+  if (e.key === '/' && mode() === 'paid' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.target.closest?.('input,textarea,select,[contenteditable]') && !document.querySelector('dialog[open], .viewer')) {
+    e.preventDefault(); if (location.hash.startsWith('#/search')) document.getElementById('sq')?.focus(); else go('search');
+  }
+});
+
+// ---------------- router
+let cleanup = null; let seq = 0; let curView = '';
+// Pages that only show saved work: when another device's changes arrive they are drawn again, unless the student is in the middle of something.
+const CALM = new Set(['home', 'progress', 'checklist', 'plan', 'mistakes', 'grades', 'my-notes', 'schedule', 'lectures', 'news']);
+function syncArrived() { toast('Updated from your other device'); if (CALM.has(curView) && !updater.isTouched() && !document.querySelector('dialog[open], .viewer')) route(); }
+export function go(path) { location.hash = '#/' + path; }
+const dec = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
+function endView() { try { cleanup?.(); } catch { /* ignore */ } cleanup = null; }
+let started = false;
+const loadAllViews = () => Promise.all(Object.values(VIEWS).map((f) => f()));
+async function route() {
+  if (!isUnlocked()) return;
+  // "#my"-style hashes are jumps inside the page, not routes.
+  if (location.hash.length > 1 && !location.hash.startsWith('#/')) return;
+  const [name, ...rest] = (location.hash.replace(/^#\/?/, '') || 'home').split('/').map(dec);
+  const free = D.isFree();
+  const view = free ? 'files' : Object.hasOwn(VIEWS, name) ? name : 'home'; curView = view;
+  // A newer version is waiting: a page change is the moment to load it (the new page opens on the new version).
+  if (started && updater.dueAtNavigation()) { endView(); return updater.install(); }
+  started = true;
+  const my = ++seq;
+  endView(); updater.pageShown();
+  if (!free) newsDot();
+  for (const a of document.querySelectorAll('[data-r]')) {
+    if (a.dataset.r === view || (view === 'lecture' && a.dataset.r === 'lectures')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  }
+  paintNav();
+  const main = $('#main'); if (!main) return;
+  const navItem = NAV.find((n) => n.r === view);
+  const cat = navItem?.cat || 'learn';
+  $('#ptitle').textContent = navItem?.t || (view === 'lecture' ? 'Lecture' : '');
+  $('#pcat').textContent = free ? 'B15 Study' : CATS[cat];
+  document.documentElement.dataset.cat = cat;
+  document.title = (navItem?.t ? navItem.t + ' · ' : '') + 'B15 Study';
+  mount(main, html`<div class="empty"><div class="ph" style="height:180px;border-radius:16px"></div></div>`);
+  try {
+    const mod = await VIEWS[view]();
+    if (my !== seq) return;
+    // A fresh container per view, so delegated listeners from the last view die with it.
+    const box = document.createElement('div'); box.className = 'view';
+    main.replaceChildren(box);
+    const r = await mod.render(box, rest, { go, route, view, loadAllViews });
+    if (my !== seq) { if (typeof r === 'function') r(); return; }
+    cleanup = typeof r === 'function' ? r : null;
+    main.classList.remove('fade-in'); void main.offsetWidth; main.classList.add('fade-in');
+    countUp(box);
+    window.scrollTo({ top: 0 });
+    main.focus({ preventScroll: true });
+  } catch (e) {
+    console.error(e);
+    mount(main, html`<div class="note bad"><b>Something went wrong.</b> ${e.message}<br><a class="btn sm" href="./">Reload</a></div>`);
+  }
+}
+
+// Numbers in stat cards count up once when a page opens.
+function countUp(root) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'reduce') return;
+  for (const b of root.querySelectorAll('.stat b')) {
+    const m = b.textContent.match(/^(\d+)(.*)$/); if (!m || +m[1] < 2) continue;
+    const end = +m[1], rest = m[2], t0 = performance.now();
+    const step = (t) => { const k = Math.min(1, (t - t0) / 700); b.textContent = Math.round(end * (1 - (1 - k) ** 3)) + rest; if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
+}
+
+function showRetry(title, msg) {
+  mount(app, html`<main class="lock" id="main"><div class="card" style="text-align:center"><img class="logo img" src="icons/logo-512.webp" alt="" width="120" height="120"><h1 style="font-size:1.4rem">${title}</h1><p class="muted">${msg}</p><button class="btn primary" id="retry">${icon('refresh')} Try again</button></div></main>`);
+  $('#retry').addEventListener('click', () => location.reload());
+}
+let checked = 0;
+// Is the account still allowed in? Asked at start and every few hours; a device that is offline simply carries on.
+async function verify() {
+  if (mode() !== 'paid' || Date.now() - checked < 6 * 3600000) return;
+  checked = Date.now();
+  const r = await sync.checkAccess();
+  if (!r.ok) return signedOut(r.why);
+  if (r.key && r.key !== store.loadKey()) { store.saveKey(r.key, true); if (!updater.isTouched()) location.reload(); } // the content was locked with a new key
+}
+async function start() {
+  try { await D.loadIndex(); }
+  catch (e) {
+    // Only a decryption failure means the saved key is wrong. A dropped connection must not log the student out.
+    if (e?.name !== 'OperationError') return showRetry('Could not load the content', 'Check your internet connection, then try again. Your saved progress is safe on this device.');
+    if (mode() !== 'paid') { lockNow(); store.forgetFreeKey(); return showLock('That code no longer works. Enter your code again.', 'code'); }
+    // the content was locked with a new key: the account can fetch it
+    const r = await sync.checkAccess();
+    if (r.offline) return showRetry('Could not load the content', 'Check your internet connection, then try again. Your saved progress is safe on this device.');
+    if (!r.ok) return signedOut(r.why);
+    try { store.saveKey(r.key, true); await useRawKey(r.key); await D.loadIndex(); checked = Date.now(); }
+    catch { return showRetry('Could not load the content', 'The site is being updated. Try again in a few minutes. Your saved progress is safe.'); }
+  }
+  if (D.isFree()) { freeShell(); route(); updater.startUpdater({ loadAllViews: () => VIEWS.files(), beforeReload: endView }); return; }
+  shell(); route();
+  updater.startUpdater({ loadAllViews, beforeReload: endView });
+  sync.start({ onRemote: syncArrived, onSignedOut: signedOut });
+  verify();
+  if (!verifyTimer) { verifyTimer = setInterval(verify, 1800000); document.addEventListener('visibilitychange', () => { if (!document.hidden) verify(); }); }
+}
+let verifyTimer = 0;
+
+window.addEventListener('hashchange', route);
+// Tapping the menu link of the page you are on (e.g. from inside a quiz or simulator) brings you back to its start.
+document.addEventListener('click', (e) => {
+  const a = e.target.closest?.('a[href^="#"]'); if (!a || e.defaultPrevented) return;
+  const href = a.getAttribute('href');
+  if (href.startsWith('#/')) { if (href === location.hash) route(); return; }
+  // In-page jump (e.g. "My doctor's notes", "Skip to content"): scroll there without leaving the page.
+  e.preventDefault();
+  const t = document.getElementById(href.slice(1)); if (!t) return;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'reduce';
+  t.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+  if (!t.hasAttribute('tabindex')) t.setAttribute('tabindex', '-1');
+  t.focus({ preventScroll: true });
+});
+window.addEventListener('b15:storage-error', () => toast('This browser is not saving data (private mode?). Progress will be lost when you close the tab.', 5000));
+
+(async function init() {
+  if (!window.crypto?.subtle) return mount(app, html`<div class="lock"><div class="card"><h1>Secure context needed</h1><p>Open the site through its https:// address.</p></div></div>`);
+  let k;
+  try { k = await keyFile(); } catch (e) {
+    if (e instanceof TypeError) return showRetry('You are offline', 'B15 Study could not reach its content. Check your internet connection, then try again.');
+    return mount(app, html`<div class="lock"><div class="card"><h1>Content not published yet</h1><p class="muted">${e.message}</p></div></div>`);
+  }
+  // The site lives on its own address; the old github.io address sends people there.
+  if (k.home && location.hostname.endsWith('github.io')) return location.replace(k.home + location.hash);
+  sync.configure(k.fb);
+  const saved = store.loadKey();
+  if (saved && sync.account()) { try { await useRawKey(saved); return start(); } catch { /* fall through to the first screen */ } }
+  if (saved) store.forgetKey(); // a key from the old class code: it opens nothing now
+  const fk = store.loadFreeKey();
+  if (fk) { try { await useFreeKey(fk); return start(); } catch { store.forgetFreeKey(); } }
+  showLock();
+})();
+
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+// Browsers that can install the site as an app offer it here; Settings shows the button.
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.b15Install = e; });
+export { esc };
