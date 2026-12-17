@@ -134,6 +134,7 @@ export function runQuiz(el, opts) {
     const review = { avg: times.length ? Math.round(times.reduce((a, b) => a + b, 0) / times.length) : 0, slow: mcqs.filter((q) => (st.tq[q.id] || 0) > 120).length, chg, cf, neg: { n: mcqs.filter((q) => store.isNegative(q.stem)).length, r: mcqs.filter((q) => store.isNegative(q.stem) && st.ans[q.id] === letter(q)).length } };
     const res = { id: store.uid(), at: Date.now(), title: opts.title, mode, n: scored.length, right, secs: Math.round(spent()), weight: opts.weightPerQ || null, exam: opts.examName || null, byLec: Object.values(byLec), review };
     store.addResult(bid, res);
+    if (opts.onFinish) { opts.onFinish(res, { ...st.ans }); return; }
     results(res);
   }
 

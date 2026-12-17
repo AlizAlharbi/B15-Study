@@ -47,6 +47,8 @@ export async function render(el, params, ctx) {
       <section class="card section"><h2 style="margin-top:0">Look & accessibility</h2>
         ${SEGS.map(([k, label, opts]) => html`<div style="margin:12px 0"><div class="small" style="font-weight:650;margin-bottom:6px" id="lb-${k}">${label}</div><div class="seg" role="group" aria-labelledby="lb-${k}">${opts.map(([v, t]) => html`<button data-set="${k}" data-v="${v}" aria-pressed="${String(s[k] === v)}">${t}</button>`)}</div></div>`)}
         <label class="check" style="margin:14px 0 4px"><input type="checkbox" id="praytog" ${s.prayer !== false ? 'checked' : ''}> Show prayer times at the top (Jeddah, Umm al-Qura calendar)</label>
+        <label class="check" style="margin:8px 0 4px"><input type="checkbox" id="notitog" ${s.notify ? 'checked' : ''}> Notify me of new announcements (while the site or the installed app is open)</label>
+        <label class="check" style="margin:8px 0 4px"><input type="checkbox" id="bstog" ${s.batchShare !== false ? 'checked' : ''}> Add my first answers to the batch's “% right” (anonymous)</label>
         <p class="small muted">Everything on the site works with a keyboard, VoiceOver and Switch Control, and in landscape or portrait on iPad.</p>
       </section>
       <section class="card section"><h2 style="margin-top:0">You</h2>
@@ -125,6 +127,12 @@ export async function render(el, params, ctx) {
     $$(`[data-set="${t.dataset.set}"]`, el).forEach((b) => b.setAttribute('aria-pressed', String(b === t)));
   });
   on(el, 'change', '#goalq, #goalf', (e, t) => { const v = Math.max(0, Math.min(500, Math.round(Number(t.value) || 0))); t.value = v; store.saveSettings({ [t.id === 'goalq' ? 'goalQ' : 'goalF']: v }); toast('Goal saved'); });
+  on(el, 'change', '#notitog', async (e, t) => {
+    if (t.checked && 'Notification' in window && Notification.permission !== 'granted') { const p = await Notification.requestPermission().catch(() => 'denied'); if (p !== 'granted') { t.checked = false; toast('Notifications are blocked for this site in the browser settings.'); return; } }
+    if (t.checked && !('Notification' in window)) { t.checked = false; toast('This browser cannot show notifications. On iPhone, add the site to the Home Screen first.'); return; }
+    store.saveSettings({ notify: t.checked }); toast(t.checked ? 'You will be notified of new announcements' : 'Notifications off');
+  });
+  on(el, 'change', '#bstog', (e, t) => store.saveSettings({ batchShare: t.checked }));
   on(el, 'change', '#praytog', (e, t) => { store.saveSettings({ prayer: t.checked }); window.dispatchEvent(new Event('b15:settings')); });
   on(el, 'change', '#nm', (e, t) => { store.saveSettings({ name: t.value.trim().slice(0, 40) }); toast('Saved'); });
   on(el, 'click', '#exp', () => { download(store.exportAll(), `b15-study-backup-${localISO()}.json`, 'application/json'); toast('Backup downloaded'); });

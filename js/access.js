@@ -58,9 +58,9 @@ export const prettyCode = (c) => { const n = normCode(c); return n.length === 16
 
 // ----- the database (Firestore over plain HTTPS; students are never signed in, the owner sends a sign-in token)
 const enc = (v) => (typeof v === 'string' ? { stringValue: v } : typeof v === 'boolean' ? { booleanValue: v } : typeof v === 'number' ? { integerValue: String(Math.round(v)) }
-  : { mapValue: { fields: Object.fromEntries(Object.entries(v || {}).map(([k, x]) => [k, enc(x)])) } });
+  : Array.isArray(v) ? { arrayValue: { values: v.map(enc) } } : { mapValue: { fields: Object.fromEntries(Object.entries(v || {}).map(([k, x]) => [k, enc(x)])) } });
 const dec = (v) => ('stringValue' in v ? v.stringValue : 'booleanValue' in v ? v.booleanValue : 'integerValue' in v ? Number(v.integerValue) : 'doubleValue' in v ? v.doubleValue
-  : 'mapValue' in v ? Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, dec(x)])) : null);
+  : 'arrayValue' in v ? (v.arrayValue.values || []).map(dec) : 'nullValue' in v ? null : 'mapValue' in v ? Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, dec(x)])) : null);
 export const toFields = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, enc(v)]));
 export const fromDoc = (d) => (d?.fields ? Object.fromEntries(Object.entries(d.fields).map(([k, v]) => [k, dec(v)])) : {});
 
@@ -96,7 +96,16 @@ export function database(conf, token = () => null) {
     /** Several writes that happen together or not at all. Each: { path, set, only?, pre? } or { path, del: true }. */
     commit(writes) {
       return call('POST', ':commit', JSON.stringify({ writes: writes.map((w) => (w.del ? { delete: `${dbp}/${w.path}` } : {
-        update: { name: `${dbp}/${w.path}`, fields: toFields(w.set) }, ...(w.only ? { updateMask: { fieldPaths: w.only } } : {}), ...(w.pre ? { currentDocument: w.pre } : {}) })) }));
+        update: { name: `${dbp}/${w.path}`, fields: toFields(w.set) }, ...(w.only ? { updateMask: { fieldPaths: w.only } } : {}), ...(w.pre ? { currentDocument: w.pre } : {}),
+        // inc: { 'field.path': n } is added by the server in the same write
+        ...(w.inc ? { updateTransforms: Object.entries(w.inc).map(([f, n]) => ({ fieldPath: f, increment: { integerValue: String(n) } })) } : {}) })) }));
+    },
+    /** Documents of one collection (under parent, a document path or '') where field == value. */
+    async query(parent, coll, where, { limit = 200, order } = {}) {
+      const sq = { from: [{ collectionId: coll }], limit, ...(where ? { where: { fieldFilter: { field: { fieldPath: where[0] }, op: 'EQUAL', value: enc(where[1]) } } } : {}),
+        ...(order ? { orderBy: [{ field: { fieldPath: order[0] }, direction: order[1] || 'DESCENDING' }] } : {}) };
+      const r = await call('POST', `${parent ? '/' + parent : ''}:runQuery`, JSON.stringify({ structuredQuery: sq }));
+      return (r || []).filter((x) => x.document).map((x) => ({ id: x.document.name.split('/').pop(), ...fromDoc(x.document), _ut: x.document.updateTime }));
     },
     /** Adds to number fields of one document, creating it if needed: { 'k1a2b.t': 1, ... } (the server does the adding). */
     bump(path, incs) {

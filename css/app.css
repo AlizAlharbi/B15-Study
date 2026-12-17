@@ -1114,3 +1114,26 @@ a.src { display: inline-block; font-size: .78rem; font-weight: 600; padding: 2px
 .listen-card h2 { font-size: 1.35rem; }
 @media print { .booklet { border: 0; padding: 0; } .bk-lec { break-before: page; } .bk-lec:first-of-type { break-before: auto; } .booklet table { break-inside: avoid; } .reader .rbar, .reader .rpane { display: none !important; } }
 .rpane h1 { font-size: 1.5rem; } .rpane .phead { margin-bottom: 8px; }
+
+/* ---- the batch */
+.pollbar { position: relative; display: flex; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: var(--radius-s); background: var(--soft); overflow: hidden; }
+.pollbar i { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--c, var(--block)) 22%, transparent); }
+.pollbar span, .pollbar b { position: relative; }
+.pollbar.me { outline: 2px solid var(--c, var(--block)); }
+.calrow { display: flex; gap: 14px; align-items: flex-start; }
+.caldate { flex: none; width: 56px; text-align: center; border-radius: 12px; background: var(--soft); padding: 6px 0; }
+.caldate b { display: block; font-size: 1.4rem; line-height: 1.1; }
+.caldate span { font-size: .75rem; text-transform: uppercase; color: var(--muted); }
+.bignum { font-size: clamp(2.6rem, 10vw, 4.5rem); font-weight: 800; letter-spacing: .12em; margin: 8px 0 16px; font-variant-numeric: tabular-nums; }
+.liveboard { list-style: none; padding: 0; margin: 0; counter-reset: lb; display: grid; gap: 6px; }
+.liveboard li { counter-increment: lb; display: flex; justify-content: space-between; padding: 10px 14px; border-radius: var(--radius-s); background: var(--paper); border: 1px solid var(--line); }
+.liveboard li::before { content: counter(lb) "."; width: 28px; color: var(--muted); font-weight: 700; }
+.liveboard li span { flex: 1; }
+.liveboard li.me { border-color: var(--c, var(--block)); }
+.opt.sel { border-color: var(--c, var(--block)); background: color-mix(in srgb, var(--c, var(--block)) 12%, var(--paper)); }
+.batchcard .row-btn { display: flex; gap: 10px; align-items: center; text-decoration: none; color: inherit; }
+.pill.batch { background: color-mix(in srgb, var(--me) 18%, transparent); }
+.usebars { display: grid; grid-template-columns: repeat(14, 1fr); gap: 6px; align-items: end; height: 160px; margin-top: 12px; }
+.usebars div { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; gap: 2px; font-size: .7rem; }
+.usebars i { width: 100%; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--block); }
+.usebars span { color: var(--muted); }

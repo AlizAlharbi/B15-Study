@@ -133,10 +133,12 @@ export async function render(el) {
   // extra cards: question of the day (and, as they arrive, reminders and the weekly report)
   (async () => { const box = el.querySelector('#homeextra'); if (!box) return; const parts = [];
     try { const m = await import('./reminders.js'); parts.push(m.card(b, qs)); } catch { /* none */ }
+    try { parts.unshift((await import('../net.js')).homeCard()); } catch { /* none */ }
     try { parts.push((await import('./qotd.js')).card(b.block.id)); } catch { /* none */ }
     if (new Date().getDay() === 5) { try { const w = (await import('./report.js')).weekStats(b.block.id); parts.push(Promise.resolve(html`<a class="card link" href="#/report"><span class="pill me">${icon('note')} Your week</span><p style="margin:8px 0 0"><b>${w.q}</b> questions${w.acc != null ? `, ${w.acc}% right` : ''} · <b>${w.f}</b> flashcards · studied on <b>${w.active}</b> of 7 days</p><span class="small muted">Open your weekly report</span></a>`)); } catch { /* none */ } }
     import('./badges.js').then((m) => m.check(b)).catch(() => {});
     const h = (await Promise.all(parts)).filter((x) => x && String(x)).join(''); if (h) box.innerHTML = h; else box.remove(); })();
+  on(el, 'click', '[data-annok]', (e, t) => { store.set('ui:annOk', [...store.get('ui:annOk', []), t.dataset.annok].slice(-200)); t.closest('.newsitem')?.remove(); });
   on(el, 'click', '[data-newsok]', (e, t) => { store.set('news:seen', { ...annSeen(), [t.dataset.newsok]: 1 }); t.closest('.newsitem')?.remove(); if (!el.querySelector('.newsitem')) el.querySelector('#news')?.remove(); });
   // keep "Coming up" true to the clock: sessions end, the next one moves up, "Now" appears
   let upSig = '';

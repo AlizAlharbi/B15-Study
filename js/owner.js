@@ -7,7 +7,7 @@ import { html, mount, icon, on, $, toast, confirmBox, download, debounce } from 
 const app = document.getElementById('app');
 const HOME = 'https://b15study.com';
 let fb = null; let sess = null; let db = null;
-let rows = []; let dek = null; let kv = ''; let filter = 'all'; let q = ''; let fresh = [];
+let rows = []; let dek = null; let kv = ''; let filter = 'all'; let q = ''; let fresh = []; let page = sessionStorage.getItem('b15:otab') || 'codes';
 
 // ----- sign-in (Firebase email + password, over plain HTTPS)
 const authURL = (svc, path) => `${fb.authHost ? `${fb.authHost}/${svc}` : `https://${svc}`}/v1/${path}?key=${encodeURIComponent(fb.apiKey || 'none')}`;
@@ -42,7 +42,7 @@ async function load() {
   for (const a of accts) if (!a.moved) am.set(a.c, a);
   const all = new Map(); for (const a of accts) (all.get(a.c) || all.set(a.c, []).get(a.c)).push(a.id);
   rows = adm.map((m) => { const c = cm.get(m.id) || {}; const a = am.get(m.id);
-    return { cid: m.id, code: m.code, z: m.z, label: m.n || '', made: m.t || 0, missing: !cm.has(m.id), used: !!c.u, cancelled: !!c.x, usedAt: c.ut || 0, kv: c.kv || '',
+    return { cid: m.id, code: m.code, z: m.z, label: m.n || '', made: m.t || 0, price: m.price || '', via: m.via || '', missing: !cm.has(m.id), used: !!c.u, cancelled: !!c.x, usedAt: c.ut || 0, kv: c.kv || '',
       acct: a ? { name: a.n, badge: a.b, last: a.t, devices: Object.values(a.dv || {}).filter((t) => t > Date.now() - 30 * 86400000).length } : null, acctIds: all.get(m.id) || [] }; })
     .sort((x, y) => y.made - x.made || x.label.localeCompare(y.label));
 }
@@ -65,7 +65,12 @@ async function makeCodes(labels) {
   }
   return made;
 }
-const setCancelled = (r, x) => db.patch(`codes/${r.cid}`, { x }, { only: ['x'] });
+// cancelling also removes the student's batch membership (polls, live quiz, batch stats); it is made again on return
+async function setCancelled(r, x) {
+  const { memOf } = await import('./owner2.js');
+  const mems = x ? await Promise.all(r.acctIds.map(memOf)) : [];
+  await db.commit([{ path: `codes/${r.cid}`, set: { x }, only: ['x'] }, ...mems.map((h) => ({ path: `mem/${h}`, del: true }))]);
+}
 // a forgotten password: the code is opened again and its account removed; the student redeems the same code again
 async function reopen(r) {
   await db.commit([{ path: `codes/${r.cid}`, set: { u: false, a: '', ut: 0, z: r.z, w: await X.wrap(await X.codeKey(r.code), dek, r.cid), kv }, only: ['u', 'a', 'ut', 'z', 'w', 'kv'] }, ...r.acctIds.map((id) => ({ path: `acct/${id}`, del: true }))]);
@@ -110,6 +115,8 @@ function draw() {
   const list = rows.filter((r) => (filter === 'all' || stateOf(r) === filter) && words.every((w) => `${r.label} ${r.code} ${r.acct?.name || ''} ${r.acct?.badge || ''}`.toLowerCase().includes(w)));
   const stale = rows.filter((r) => !r.missing && r.kv !== kv);
   mount(app, html`<div class="ownerpage">
+    <div class="seg" role="group" style="margin-bottom:12px"><button data-page="codes" aria-pressed="${page === 'codes'}">Codes and students</button><button data-page="batch" aria-pressed="${page === 'batch'}">Batch</button></div>
+    ${page === 'batch' ? html`<div id="batchbox"></div>` : html`
     <header class="spread"><div><h1 style="margin:0">Codes and students</h1><p class="muted small" style="margin:4px 0 0">Signed in as ${sess.email || 'owner'}</p></div><div class="row"><button class="btn" id="reload">${icon('refresh')} Refresh</button><button class="btn" id="csv">${icon('dl')} Export list</button><button class="btn ghost" id="bye">Sign out</button></div></header>
     ${!dek ? html`<div class="note bad section">The content key is not in the database yet, so codes cannot be made.</div>` : ''}
     ${stale.length && dek ? html`<div class="note warn section"><b>The content was locked with a new key.</b> ${stale.length} code${stale.length > 1 ? 's' : ''} still carry the old one, so those students cannot open the site until you press this. <button class="btn sm primary" id="rekey" style="margin-left:8px">Give everyone the new key</button> <span id="rkmsg" class="small"></span></div>` : ''}
@@ -132,11 +139,13 @@ function draw() {
           ${s === 'cancelled' ? html`<button class="btn sm" data-a="restore">Give access back</button><button class="btn sm ghost" data-a="del">Delete</button>` : ''}</div>
       </article>`; }) : html`<p class="muted" style="margin-top:20px">${rows.length ? 'Nothing matches.' : 'No codes yet. Make the first ones above.'}</p>`}</div>
     </section>
-    <p class="small muted section">Students open ${HOME}. A code makes one account; the student's work is locked with their own password and cannot be read here. “Reset password” opens the code again: the student types the same code and makes a new password.</p>
+    <p class="small muted section">Students open ${HOME}. A code makes one account; the student's work is locked with their own password and cannot be read here. “Reset password” opens the code again: the student types the same code and makes a new password.</p>`}
   </div>`);
+  if (page === 'batch') import('./owner2.js').then((m) => m.render($('#batchbox'), db, rows, { siteURL: './', saveSale: (cid, o) => db.patch(`adm/${cid}`, o, { only: Object.keys(o) }).then(() => { const r = rows.find((x) => x.cid === cid); if (r) Object.assign(r, o); }) }));
 }
 const lines = (list) => list.map((f) => `${f.label ? f.label + ': ' : ''}${X.prettyCode(f.code)}`).join('\n');
 async function act(fn, done) { try { await fn(); await load(); draw(); if (done) toast(done); } catch (ex) { toast(ex.code === 'denied' ? 'Not allowed. Sign in again.' : 'That did not work: ' + (ex.code || ex.message), 5000); } }
+on(app, 'click', '[data-page]', (e, t) => { page = t.dataset.page; sessionStorage.setItem('b15:otab', page); draw(); });
 on(app, 'click', '#reload', () => act(async () => {}, 'Up to date'));
 on(app, 'click', '#bye', () => { keep(null); showSignIn(''); });
 on(app, 'click', '[data-f]', (e, t) => { filter = t.dataset.f; draw(); });

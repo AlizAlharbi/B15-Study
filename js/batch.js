@@ -16,7 +16,8 @@ export async function sendAnswer(bid, qid, ok) {
   const d = db(); if (!d || store.settings().batchShare === false) return;
   const sent = store.getMap('bsent', bid); if (sent[qid]) return;
   const k = await keyOf(qid);
-  try { await d.bump(`bs/${k[1]}`, { [`${k}.t`]: 1, [`${k}.r`]: ok ? 1 : 0 }); store.setIn('bsent', bid, qid, 1); mem = null; } catch { /* offline or not allowed yet: try again next time */ }
+  const { member } = await import('./net.js'); const m = await member(); if (!m) return;
+  try { await d.commit([{ path: `bs/${k[1]}`, set: { m, q: k }, only: ['m', 'q'], inc: { [`${k}.t`]: 1, [`${k}.r`]: ok ? 1 : 0 } }]); store.setIn('bsent', bid, qid, 1); mem = null; } catch { /* offline or not allowed yet: try again next time */ }
 }
 let mem = null;
 /** qid -> { t: answers, r: right }, for the questions of this block. Cached for half an hour. */

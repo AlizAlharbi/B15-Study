@@ -67,6 +67,12 @@ const NAV = [
   { r: 'osce', t: 'OSCE trainer', i: 'steth' },
   { r: 'cds', t: 'Clinical skills slides', i: 'present' },
   { r: 'cre', t: 'CRE past papers', i: 'note' },
+  { sep: 'The batch', cat: 'batch' },
+  { r: 'live', t: 'Live quiz', i: 'trophy' },
+  { r: 'challenge', t: 'Challenge a friend', i: 'bolt' },
+  { r: 'polls', t: 'Polls', i: 'vote' },
+  { r: 'calendar', t: 'Batch calendar', i: 'cal' },
+  { r: 'suggest', t: 'Suggest a question', i: 'send' },
   { sep: 'My stuff', cat: 'me' },
   { r: 'progress', t: 'My progress', i: 'chart' },
   { r: 'report', t: 'Weekly report', i: 'note' },
@@ -78,6 +84,7 @@ const NAV = [
   { r: 'sync', t: 'My account', i: 'users' },
   { r: 'settings', t: 'Settings', i: 'gear' },
   { r: 'privacy', t: 'Privacy & security', i: 'shield' },
+  { r: 'health', t: 'Content status', i: 'check' },
   { r: 'about', t: 'About', i: 'info' },
 ];
 { let c = 'start'; for (const n of NAV) { if ('sep' in n) c = n.cat; else n.cat = c; } }
@@ -97,7 +104,7 @@ function paintNav() {
 async function newsDot() { try { const n = await (await import('./views/news.js')).unseen(); for (const a of document.querySelectorAll('[data-r="news"]')) a.toggleAttribute('data-dot', n > 0); } catch { /* not unlocked yet */ } }
 document.addEventListener('b15:news-seen', () => { for (const a of document.querySelectorAll('[data-r="news"]')) a.removeAttribute('data-dot'); });
 const VIEWS = {
-  home: () => import('./views/home.js'), read: () => import('./views/reader.js'), highlights: () => import('./views/reading.js'), booklet: () => import('./views/reading.js'), listen: () => import('./views/reading.js'), changes: () => import('./views/reading.js'), xray: () => import('./views/practicals.js'), picards: () => import('./views/practicals.js'), bones: () => import('./views/practicals.js'), ospeday: () => import('./views/practicals.js'), cases: () => import('./views/practicals.js'), imgsearch: () => import('./views/practicals.js'), nerves: () => import('./views/learntools.js'), muscles: () => import('./views/learntools.js'), dermatomes: () => import('./views/learntools.js'), labvalues: () => import('./views/learntools.js'), pathways: () => import('./views/learntools.js'), compare: () => import('./views/learntools.js'), mindmap: () => import('./views/learntools.js'), tools: () => import('./views/tools.js'), examday: () => import('./views/examday.js'), report: () => import('./views/report.js'), badges: () => import('./views/badges.js'), qotd: () => import('./views/qotd.js'), adaptive: () => import('./views/adaptive.js'), rapid: () => import('./views/games.js'), cloze: () => import('./views/games.js'), odd: () => import('./views/games.js'), patterns: () => import('./views/patterns.js'), search: () => import('./views/search.js'), ai: () => import('./views/ai.js'), news: () => import('./views/news.js'), pbl: () => import('./views/pbl.js'), mistakes: () => import('./views/mistakes.js'), flagged: () => import('./views/flagged.js'), highyield: () => import('./views/highyield.js'), plan: () => import('./views/plan.js'), schedule: () => import('./views/schedule.js'), lectures: () => import('./views/lectures.js'),
+  home: () => import('./views/home.js'), polls: () => import('./views/batchnet.js'), calendar: () => import('./views/batchnet.js'), suggest: () => import('./views/batchnet.js'), challenge: () => import('./views/batchnet.js'), live: () => import('./views/batchnet.js'), health: () => import('./views/batchnet.js'), read: () => import('./views/reader.js'), highlights: () => import('./views/reading.js'), booklet: () => import('./views/reading.js'), listen: () => import('./views/reading.js'), changes: () => import('./views/reading.js'), xray: () => import('./views/practicals.js'), picards: () => import('./views/practicals.js'), bones: () => import('./views/practicals.js'), ospeday: () => import('./views/practicals.js'), cases: () => import('./views/practicals.js'), imgsearch: () => import('./views/practicals.js'), nerves: () => import('./views/learntools.js'), muscles: () => import('./views/learntools.js'), dermatomes: () => import('./views/learntools.js'), labvalues: () => import('./views/learntools.js'), pathways: () => import('./views/learntools.js'), compare: () => import('./views/learntools.js'), mindmap: () => import('./views/learntools.js'), tools: () => import('./views/tools.js'), examday: () => import('./views/examday.js'), report: () => import('./views/report.js'), badges: () => import('./views/badges.js'), qotd: () => import('./views/qotd.js'), adaptive: () => import('./views/adaptive.js'), rapid: () => import('./views/games.js'), cloze: () => import('./views/games.js'), odd: () => import('./views/games.js'), patterns: () => import('./views/patterns.js'), search: () => import('./views/search.js'), ai: () => import('./views/ai.js'), news: () => import('./views/news.js'), pbl: () => import('./views/pbl.js'), mistakes: () => import('./views/mistakes.js'), flagged: () => import('./views/flagged.js'), highyield: () => import('./views/highyield.js'), plan: () => import('./views/plan.js'), schedule: () => import('./views/schedule.js'), lectures: () => import('./views/lectures.js'),
   lecture: () => import('./views/lectures.js'), checklist: () => import('./views/checklist.js'), practice: () => import('./views/practice.js'), aiq: () => import('./views/aiq.js'), exam: () => import('./views/exam.js'),
   flashcards: () => import('./views/flashcards.js'), ospe: () => import('./views/ospe.js'), atlas: () => import('./views/atlas.js'),
   slides: () => import('./views/slides.js'), osce: () => import('./views/osce.js'), cds: () => import('./views/cds.js'), cre: () => import('./views/cre.js'), '3d': () => import('./views/lab3d.js'),
@@ -375,6 +382,7 @@ async function start() {
   updater.startUpdater({ loadAllViews, beforeReload: endView });
   sync.start({ onRemote: syncArrived, onSignedOut: signedOut });
   verify();
+  if (sync.enabled()) import('./net.js').then((m) => { m.pingUse().catch(() => {}); m.watchFeed(); }).catch(() => {});
   if (!verifyTimer) { verifyTimer = setInterval(verify, 1800000); document.addEventListener('visibilitychange', () => { if (!document.hidden) verify(); }); }
 }
 let verifyTimer = 0;
