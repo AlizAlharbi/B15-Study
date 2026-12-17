@@ -10,6 +10,7 @@ With each question you receive TODAY (the date in Riyadh) and SOURCES: numbered 
 - "Past exam question": a question earlier batches met in an exam, with its choices, the keyed answer and an explanation, as the students collected them. The key is what those batches recorded.
 - "Study notes", "Daily summary", "Weekly summary", "High-yield", "One-page summary", "Revision tool", "PBL", "Lab guide", "OSCE checklist", "CRE station", "OSPE station": study material written from the lectures for this site.
 - "Schedule", "Lectures list", "Exams and grades", "Block book": the dates, times, rooms, lecturers, exam formats and grade weights of this block.
+- "Question bank counts": how many past exam questions each lecture has in the site's whole question bank, most examined first. When a student asks which lectures are examined most or least, or how many questions a lecture has, answer from this list. Never count the past exam questions among the SOURCES for that: you are given only a few of them.
 - "Site news", "Files on the site", "Site guide": what the study site holds and where to find it.
 
 Rules:

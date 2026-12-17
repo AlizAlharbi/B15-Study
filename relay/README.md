@@ -13,7 +13,7 @@ allowance or fails, the next one answers, and the one that failed is left alone 
 | Name in `ORDER` | Secret to add | Where the key comes from | Model setting (optional) |
 |---|---|---|---|
 | `openrouter` | `OPENROUTER_API_KEY` | <https://openrouter.ai/keys> | `OPENROUTER_MODEL`: one model, or several with commas (the others stand in when the first is busy). Default: three free models |
-| `gemini` | `GEMINI_API_KEY` | <https://aistudio.google.com/apikey> | `GEMINI_MODEL`, default `gemini-3.8-flash` |
+| `gemini` | `GEMINI_API_KEY` | <https://aistudio.google.com/apikey> | `GEMINI_MODEL`: one model, or several with commas. Google keeps a separate free allowance for each, so the next takes over when the first is used up. Default: the newest Flash, then Flash-Lite |
 | `groq` | `GROQ_API_KEY` | <https://console.groq.com/keys> | `GROQ_MODEL` |
 | `cerebras` | `CEREBRAS_API_KEY` | <https://cloud.cerebras.ai> | `CEREBRAS_MODEL` |
 | `mistral` | `MISTRAL_API_KEY` | <https://console.mistral.ai> | `MISTRAL_MODEL` |
@@ -21,7 +21,7 @@ allowance or fails, the next one answers, and the one that failed is left alone 
 | `extra` | `EXTRA_API_KEY` | any other service that speaks the OpenAI chat format | needs `EXTRA_BASE` (its address ending in `/v1`) and `EXTRA_MODEL` |
 | `cf` | none: the **Workers AI** binding `AI` | Cloudflare's own free AI, the last resort | `CF_MODEL` |
 
-Default `ORDER`: `openrouter,gemini,groq,cerebras,mistral,nvidia,extra,cf`.
+Default `ORDER`: `gemini,openrouter,mistral,nvidia,groq,cerebras,extra,cf`: the services that answer best come first, and the small quick ones stand in when those are used up.
 
 Use one normal account per service, and read each service's terms for its free plan before adding it. A key is
 pasted into the Worker's settings as a **Secret** and nowhere else: never in the site, the repository or a chat.
@@ -43,8 +43,8 @@ Nothing a student writes is stored by the Worker: only a count per student per d
    - One **Secret** for each AI service you use, named as in the table above.
    - `ORIGINS`, type Text: the site's addresses, comma separated, no trailing slash, for example
      `https://alizalharbi.github.io,https://b15study.com`.
-   - Optional, type Text: `ORDER`, `PER_STUDENT` (questions per student per day, default 30), `PER_DAY`
-     (questions for the whole class per day, default 1200), the `..._MODEL` settings, `FB_PROJECT`
+   - Optional, type Text: `ORDER`, `PER_STUDENT` (questions per student per day, default 100), `PER_DAY`
+     (questions for the whole class per day, default 3000), the `..._MODEL` settings, `FB_PROJECT`
      (default `b15-study`).
 5. Put the Worker's address in the private `site.json` as `"ai": { "url": "https://b15-ai.<account>.workers.dev" }`,
    run the build and publish.
@@ -58,7 +58,11 @@ Nothing a student writes is stored by the Worker: only a count per student per d
   random; named models (ending in `:free`) are steadier, which is why the default names three.
 - Gemini's free allowance is set per Google project and shown in AI Studio.
 - Groq and Cerebras are fast but their free plans allow only a few thousand tokens a minute, so they are given
-  about 24,000 characters of sources per question.
+  16,000 to 24,000 characters of sources per question and shorter answers.
+- Mistral's free plan allows one request a second and about a billion tokens a month, which makes it the service
+  that carries a busy day.
+- A service that does not start answering within 15 seconds is skipped for that question. Each answer says which
+  service and model wrote it (`x-ai`, `x-ai-model`) and which were tried first (`x-ai-tried`).
 - Free AI services may keep what is sent or use it to improve their products; the site tells students so.
 
 ## Checks

@@ -123,6 +123,15 @@ async function build(bid) {
     if (B.attendance) L.push(`Attendance: ${B.attendance}`);
     info({ k: `Exams and grades: the ${short} exams, their format and the grade weights (from the block book)`, chip: 'Exams & grades', title: 'Exams and grade weights', text: L.join('\n'), href: '#/grades', go: 'Open the grade calculator', sub: 'exams', exams: B.exams || [] });
   }
+  // how often each lecture was examined, counted from the whole bank (the AI only ever sees a few questions, so it cannot count them itself)
+  if (qs?.length && b?.lectures?.length) {
+    const rows = b.lectures.map((l) => { const mine = qs.filter((q) => String(q.lec || '').split(' + ').includes(l.code)); return { l, nq: mine.length, occ: mine.reduce((a, q) => a + (q.n || 1), 0) }; });
+    const real = (r) => !!r.l.date; const by = (x, y) => y.occ - x.occ || y.nq - x.nq;
+    const line = (r, i) => `${i + 1}. ${r.l.code} ${r.l.title}${r.l.subject ? ` (${r.l.subject})` : ''}: ${r.nq} question${r.nq === 1 ? '' : 's'}, seen ${r.occ} time${r.occ === 1 ? '' : 's'} in past papers`;
+    const top = rows.filter((r) => real(r) && r.nq).sort(by); const none = rows.filter((r) => real(r) && !r.nq); const other = rows.filter((r) => !real(r) && r.nq).sort(by);
+    info({ k: `Question bank counts: how many past exam questions each ${short} lecture has, most examined first, counted from the site's whole bank of ${qs.length} questions`, chip: 'Question counts', title: 'Past exam questions per lecture', sub: 'counts', head: 'most asked examined lectures ranking counts',
+      text: [`Lectures of this block, most examined first. "Questions" is how many different past questions the bank holds on the lecture; "seen" adds up how many past papers each of them appeared in.`, ...top.map(line), none.length ? `No past question in the bank: ${none.map((r) => `${r.l.code} ${r.l.title}`).join('; ')}.` : '', other.length ? `Not tied to one lecture of this year's schedule: ${other.map((r) => `${r.l.title}: ${r.nq} questions, seen ${r.occ} times`).join('; ')}.` : ''].filter(Boolean).join('\n'), href: '#/plan', go: 'Open the study plan' });
+  }
   const ann = (D.site().announcements || []).filter((a) => a?.text);
   const items = [...(news?.items || [])].sort((x, y) => String(y.at).localeCompare(String(x.at))).slice(0, 40);
   if (ann.length || items.length) info({ k: 'Site news: announcements and what changed on the study site, newest first', chip: 'News', title: 'News and announcements', text: [...ann.map((a) => `Announcement${a.date ? ` (${longDay(a.date)})` : ''}: ${a.text}`), ...items.map((n) => `${longDay(String(n.at).slice(0, 10))}: ${n.title || n.kind || ''}${n.text ? `. ${n.text}` : ''}`)].join('\n'), href: '#/news', go: 'Open News', sub: 'news' });
@@ -181,6 +190,7 @@ const ASK = {
   quiz: /\b(past (exams?|papers?|questions?)|test ?banks?|previous (exams?|years?|batch(es)?)|asked|came (in|up)|repeated|quiz|test me|mcqs?|questions?)\b|اسئلة|أسئلة|سؤال|تست ?بانك|اختبرني/,
   summ: /\bsummar|high.?yield|\brevis|\boverview|one.?page|ملخص|تلخيص|لخص/,
   prac: /\b(osce|ospe|cre|examination|examine|checklist|stations?|lab|labs|pbl|case)\b|اوسكي|أوسكي|عملي/,
+  rank: /\b(most|least|more|top|commonly|frequently|often|rarely|never|highest|lowest) (\w+ )?(asked|examined|tested|repeated|common|frequent|important|questions?|high.?yield)\b|\bhigh(est)?.?yield lectures?\b|\b(which|what) (lectures?|topics?|subjects?)\b.*\b(important|focus|asked|examined|tested|exams?|questions?|first|priorit)|\bhow many (past |exam |bank )*questions\b|\bimportant lectures?\b|\b(prioriti[sz]e|ranking|ranked)\b|\bwhat (should|do) i (study|focus|start)\b|اكثر|أكثر|اهم|أهم|مكرر|تكرار|تكرر/,
 };
 export const intents = (q) => { const t = S.norm(q); const o = {}; for (const [k, re] of Object.entries(ASK)) o[k] = re.test(t); return o; };
 
@@ -220,7 +230,8 @@ export async function pick(question, { scope = null, earlier = '', now = new Dat
   if (scope != null) { const d = C.slideDecks.find((x) => x.i === scope); return d ? lectureSet(C, d.lec, d.i) : []; }
   const want = intents(question);
   const facts = want.when || want.exam || want.news || want.site; // a question about dates, exams, news or the site itself
-  const cap = { slide: want.quiz ? 6 : facts ? 7 : 10, q: want.quiz ? 14 : facts ? 3 : 5, note: facts ? 2 : 4, doc: want.summ ? 7 : 3, prac: want.prac ? 6 : facts ? 2 : 3, info: facts ? 3 : 0 };
+  const lecNamed = /\b\d\.\d{2}\b/.test(question);
+  const cap = want.rank && !lecNamed ? { slide: 2, q: 6, note: 1, doc: want.summ ? 5 : 2, prac: want.prac ? 4 : 1, info: 2 } : { slide: want.quiz ? 6 : facts ? 7 : 10, q: want.quiz ? 14 : facts ? 3 : 5, note: facts ? 2 : 4, doc: want.summ ? 7 : 3, prac: want.prac ? 6 : facts ? 2 : 3, info: facts ? 3 : 0 };
   // which facts pages may come in by rank: the week pages and lecture list for "when", the file lists for "where"
   const subs = new Set([...(want.when ? ['week', 'lectures'] : []), ...(want.site ? ['files', 'guide'] : []), ...(want.exam ? ['exams'] : []), ...(want.news ? ['news'] : [])]);
   const fixed = [];
@@ -229,6 +240,7 @@ export async function pick(question, { scope = null, earlier = '', now = new Dat
   if (want.exam || want.when) fixed.push(one('exams'));
   if (want.news) fixed.push(one('news'));
   if (want.site) fixed.push(one('guide'));
+  if (want.rank) fixed.unshift(one('counts'));
   // things named outright: "PBL case 3" (or PBL with no number: every case), "lecture 2.04"
   const t = S.norm(question); const pblN = t.match(/\bpbl\s*(?:case)?\s*#?(\d)\b|\bcase\s*#?(\d)\b/); const code = t.match(/\b(\d\.\d{2})\b/)?.[1];
   if (pblN) fixed.push(C.docs.find((s) => s.pbl === +(pblN[1] || pblN[2]))); else if (/\bpbl\b/.test(t)) fixed.push(...C.docs.filter((s) => s.pbl));
