@@ -1056,3 +1056,6 @@ a.src { display: inline-block; font-size: .78rem; font-weight: 600; padding: 2px
 .mtable td { vertical-align: top; }
 .nerve h3 { font-size: 1.15rem; }
 @media print { .mm-br details > *:not(summary) { display: block; } .path li { opacity: 1; } .labv.hid { color: inherit; background: none; } }
+.picard .qimg { display: block; width: 100%; border: 0; padding: 0; background: var(--soft); border-radius: var(--radius-s); overflow: hidden; cursor: zoom-in; }
+.picard .qimg img { width: 100%; max-height: 60vh; object-fit: contain; display: block; }
+.ans-cap { margin: 14px 0 10px; font-size: 1.05rem; }

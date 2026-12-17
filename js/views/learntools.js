@@ -11,7 +11,7 @@ import { html, mount, icon, on, shuffle, rich, esc, pct, raw } from '../ui.js';
 import { block } from './common.js';
 import * as D from '../data.js';
 
-const src = (lec, s, title) => html`<a class="src" href="#/lecture/${encodeURIComponent(lec)}/${s}" title="${title || ''}">${lec} · slide ${s}</a>`;
+export const src = (lec, s, title) => html`<a class="src" href="#/lecture/${encodeURIComponent(lec)}/${s}" title="${title || ''}">${lec} · slide ${s}</a>`;
 const srcs = (refs) => html`<span class="srcs">${refs.map((r) => src(r.lec, r.s))}</span>`;
 const plain = (s) => String(s || '').replace(/\*\*/g, '');
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -61,7 +61,7 @@ function nerves(el, N, bid) {
 }
 
 // a tiny multiple-choice runner for the Learn quizzes
-function runMini(el, name, qs, explain, back, onDone) {
+export function runMini(el, name, qs, explain, back, onDone) {
   let i = 0, right = 0; const miss = [];
   const step = () => {
     if (i >= qs.length) { onDone?.(right, qs.length); mount(el, html`<div class="card" style="text-align:center"><div class="ring" style="--p:${pct(right, qs.length)};margin:8px auto 14px"><div>${pct(right, qs.length)}%</div></div><h1 style="font-size:1.5rem">${right} / ${qs.length}</h1><div class="row" style="justify-content:center"><button class="btn primary" data-again>${icon('refresh')} Again</button><button class="btn" data-back>Back</button></div></div>${miss.length ? html`<section class="section"><h2>Missed</h2><div class="stack">${miss.map((x) => html`<div class="card small"><b>${x.q}</b><br>Answer: ${x.a}</div>`)}</div></section>` : ''}`); return; }

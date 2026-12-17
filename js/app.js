@@ -16,6 +16,7 @@ const NAV = [
   { r: 'tools', t: 'All tools', i: 'grid' },
   { r: 'news', t: 'News', i: 'bell' },
   { r: 'search', t: 'Search', i: 'search' },
+  { r: 'imgsearch', t: 'Picture search', i: 'image' },
   { r: 'ai', t: 'B15 AI', i: 'spark', when: () => D.aiShown() },
   { sep: 'Plan', cat: 'plan' },
   { r: 'plan', t: 'Study plan', i: 'flag' },
@@ -36,6 +37,7 @@ const NAV = [
   { r: 'nerves', t: 'Nerve injuries', i: 'nerve' },
   { r: 'muscles', t: 'Muscle drill', i: 'muscle' },
   { r: 'dermatomes', t: 'Dermatomes & myotomes', i: 'map' },
+  { r: 'bones', t: 'Bone builder', i: 'bone' },
   { r: '3d', t: '3D models', i: 'cube' },
   { sep: 'Test yourself', cat: 'test' },
   { r: 'practice', t: 'Question bank', i: 'quiz', tab: 'Questions' },
@@ -46,6 +48,7 @@ const NAV = [
   { r: 'rapid', t: 'Rapid fire', i: 'bolt' },
   { r: 'cloze', t: 'Fill in the blanks', i: 'pen' },
   { r: 'odd', t: 'Odd one out', i: 'shuffle' },
+  { r: 'cases', t: 'Patient cases', i: 'case' },
   { sep: 'Fix my mistakes', cat: 'review' },
   { r: 'mistakes', t: 'My mistakes', i: 'redo' },
   { r: 'flagged', t: 'Flagged questions', i: 'flag' },
@@ -54,6 +57,9 @@ const NAV = [
   { r: 'ospe', t: 'OSPE anatomy', i: 'bone' },
   { r: 'atlas', t: 'Lab model atlas', i: 'pin' },
   { r: 'slides', t: 'OSPE slides gallery', i: 'image' },
+  { r: 'ospeday', t: 'OSPE mock day', i: 'clock' },
+  { r: 'picards', t: 'Picture cards', i: 'layers' },
+  { r: 'xray', t: 'X-ray & imaging', i: 'xray' },
   { sep: 'OSCE & CRE', cat: 'osce' },
   { r: 'osce', t: 'OSCE trainer', i: 'steth' },
   { r: 'cds', t: 'Clinical skills slides', i: 'present' },
@@ -87,7 +93,7 @@ function paintNav() {
 async function newsDot() { try { const n = await (await import('./views/news.js')).unseen(); for (const a of document.querySelectorAll('[data-r="news"]')) a.toggleAttribute('data-dot', n > 0); } catch { /* not unlocked yet */ } }
 document.addEventListener('b15:news-seen', () => { for (const a of document.querySelectorAll('[data-r="news"]')) a.removeAttribute('data-dot'); });
 const VIEWS = {
-  home: () => import('./views/home.js'), nerves: () => import('./views/learntools.js'), muscles: () => import('./views/learntools.js'), dermatomes: () => import('./views/learntools.js'), labvalues: () => import('./views/learntools.js'), pathways: () => import('./views/learntools.js'), compare: () => import('./views/learntools.js'), mindmap: () => import('./views/learntools.js'), tools: () => import('./views/tools.js'), examday: () => import('./views/examday.js'), report: () => import('./views/report.js'), badges: () => import('./views/badges.js'), qotd: () => import('./views/qotd.js'), adaptive: () => import('./views/adaptive.js'), rapid: () => import('./views/games.js'), cloze: () => import('./views/games.js'), odd: () => import('./views/games.js'), patterns: () => import('./views/patterns.js'), search: () => import('./views/search.js'), ai: () => import('./views/ai.js'), news: () => import('./views/news.js'), pbl: () => import('./views/pbl.js'), mistakes: () => import('./views/mistakes.js'), flagged: () => import('./views/flagged.js'), highyield: () => import('./views/highyield.js'), plan: () => import('./views/plan.js'), schedule: () => import('./views/schedule.js'), lectures: () => import('./views/lectures.js'),
+  home: () => import('./views/home.js'), xray: () => import('./views/practicals.js'), picards: () => import('./views/practicals.js'), bones: () => import('./views/practicals.js'), ospeday: () => import('./views/practicals.js'), cases: () => import('./views/practicals.js'), imgsearch: () => import('./views/practicals.js'), nerves: () => import('./views/learntools.js'), muscles: () => import('./views/learntools.js'), dermatomes: () => import('./views/learntools.js'), labvalues: () => import('./views/learntools.js'), pathways: () => import('./views/learntools.js'), compare: () => import('./views/learntools.js'), mindmap: () => import('./views/learntools.js'), tools: () => import('./views/tools.js'), examday: () => import('./views/examday.js'), report: () => import('./views/report.js'), badges: () => import('./views/badges.js'), qotd: () => import('./views/qotd.js'), adaptive: () => import('./views/adaptive.js'), rapid: () => import('./views/games.js'), cloze: () => import('./views/games.js'), odd: () => import('./views/games.js'), patterns: () => import('./views/patterns.js'), search: () => import('./views/search.js'), ai: () => import('./views/ai.js'), news: () => import('./views/news.js'), pbl: () => import('./views/pbl.js'), mistakes: () => import('./views/mistakes.js'), flagged: () => import('./views/flagged.js'), highyield: () => import('./views/highyield.js'), plan: () => import('./views/plan.js'), schedule: () => import('./views/schedule.js'), lectures: () => import('./views/lectures.js'),
   lecture: () => import('./views/lectures.js'), checklist: () => import('./views/checklist.js'), practice: () => import('./views/practice.js'), aiq: () => import('./views/aiq.js'), exam: () => import('./views/exam.js'),
   flashcards: () => import('./views/flashcards.js'), ospe: () => import('./views/ospe.js'), atlas: () => import('./views/atlas.js'),
   slides: () => import('./views/slides.js'), osce: () => import('./views/osce.js'), cds: () => import('./views/cds.js'), cre: () => import('./views/cre.js'), '3d': () => import('./views/lab3d.js'),
