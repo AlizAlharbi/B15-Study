@@ -21,6 +21,5 @@ export async function render(el) {
         <p>On a shared or university computer, press Log out when you finish and tick “Also remove my saved work from this device”.</p>
         <p class="small muted">Your account is for you only. An account that is shared can be cancelled.</p></section>
     </div>
-    <div class="note warn section"><b>Please keep it in the batch.</b> Don’t share the code, files or screenshots outside B15.
-      <p class="ar" style="margin:8px 0 0">هذه التجميعات خاصة بالطلبة فقط، الرجاء عدم مشاركتها او مشاركة جزء منها مع الدكاترة او منسوبي الجامعة</p></div>`);
+    <div class="note warn section"><b>Please keep it in the batch.</b> Don’t share your account, files or screenshots outside B15.</div>`);
 }

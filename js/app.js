@@ -75,7 +75,6 @@ const VIEWS = {
 // ---------------- the first screen: log in, or use a code
 // Two ways in. "Log in": badge number + password (any device after the first). "I have a code": a personal code is
 // used once and leads straight to making the account; the free code opens only the free files.
-const ARABIC = 'هذه التجميعات خاصة بالطلبة فقط، الرجاء عدم مشاركتها او مشاركة جزء منها مع الدكاترة او منسوبي الجامعة';
 function throttled() { const wait = store.get('lockwait', 0); return Date.now() < wait ? `Too many tries. Wait ${Math.ceil((wait - Date.now()) / 1000)} s.` : ''; }
 function missed() { const fails = store.get('fails', 0) + 1; store.set('fails', fails); if (fails >= 5) store.set('lockwait', Date.now() + Math.min(300, 15 * 2 ** (fails - 5)) * 1000); }
 function showLock(note, tab = 'in') {
@@ -104,7 +103,6 @@ function showLock(note, tab = 'in') {
         ${step ? '' : html`<div class="seg lockseg" role="tablist"><button type="button" role="tab" data-tab="in" aria-selected="${tab === 'in'}">Log in</button><button type="button" role="tab" data-tab="code" aria-selected="${tab === 'code'}">I have a code</button></div>`}
         ${body}
         <p id="lockmsg" class="small ${bad ? 'err' : 'muted'}" style="margin-top:12px" role="alert">${msg || (step ? 'Your password never leaves this device: it locks your saved work before it is sent.' : tab === 'in' ? 'First time here? Choose “I have a code”.' : 'Type the code exactly as you received it.')}</p>
-        <p class="ar small muted" style="margin-top:8px">${ARABIC}</p>
       </form></main>`);
     $('#lockf input')?.focus();
   };

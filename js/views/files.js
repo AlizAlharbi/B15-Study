@@ -28,8 +28,7 @@ export async function render(el, params = []) {
     <div class="chips" id="cats" style="margin-top:14px"><button class="chip" aria-pressed="${!cat}" data-c="">All</button>${fresh.size ? html`<button class="chip" aria-pressed="${cat === '__new'}" data-c="__new">New since your last visit <span class="muted small">${fresh.size}</span></button>` : ''}${cats.map(([o, c]) => html`<button class="chip" aria-pressed="false" data-c="${o}">${c.replace(/_/g, ' ')}</button>`)}</div>
     <div class="chips sub" id="wks" role="group" aria-label="Week" hidden></div>
     <div id="list"></div>
-    <div class="zipbar" id="zipbar" hidden><span><b id="zn">0</b> selected · <span id="zs"></span></span><span class="row"><button class="btn ghost sm" id="zclear">Clear</button><button class="btn primary" id="zgo">${icon('dl')} Download as ZIP</button></span></div>
-    <p class="ar small muted" style="margin-top:40px">هذه التجميعات خاصة بالطلبة فقط، الرجاء عدم مشاركتها او مشاركة جزء منها مع الدكاترة او منسوبي الجامعة</p>`);
+    <div class="zipbar" id="zipbar" hidden><span><b id="zn">0</b> selected · <span id="zs"></span></span><span class="row"><button class="btn ghost sm" id="zclear">Clear</button><button class="btn primary" id="zgo">${icon('dl')} Download as ZIP</button></span></div>`);
   const list = $('#list', el);
   const io = new IntersectionObserver((ents) => {
     for (const e of ents) {
