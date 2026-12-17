@@ -1,14 +1,33 @@
 # B15 AI relay
 
-`worker.js` is a Cloudflare Worker. It stands between the study site and the AI service so that the AI key is
-never inside the website. The site sends a question with the lecture slides it picked; the Worker checks the
-student's account, counts the question against a daily limit, adds the fixed instructions, asks the AI and
-passes the answer back as it is written.
+`worker.js` is a Cloudflare Worker. It stands between the study site and the AI services so that no AI key is
+ever inside the website. The site sends a question with the pieces of the site it picked (slides, past questions,
+notes, dates); the Worker checks the student's account, counts the question against a daily limit, adds the fixed
+instructions, asks an AI service and passes the answer back as it is written.
 
-AI services, in order:
+## The chain of AI services
 
-1. **Google Gemini** (free tier), with the key from Google AI Studio.
-2. **Cloudflare Workers AI** as the backup, used when Gemini is out of its daily allowance or fails.
+Each service is used only if its key is set. They are tried in the order of `ORDER`. When one is out of its free
+allowance or fails, the next one answers, and the one that failed is left alone for a few minutes.
+
+| Name in `ORDER` | Secret to add | Where the key comes from | Model setting (optional) |
+|---|---|---|---|
+| `openrouter` | `OPENROUTER_API_KEY` | <https://openrouter.ai/keys> | `OPENROUTER_MODEL`, default `openrouter/free` |
+| `gemini` | `GEMINI_API_KEY` | <https://aistudio.google.com/apikey> | `GEMINI_MODEL`, default `gemini-3.8-flash` |
+| `groq` | `GROQ_API_KEY` | <https://console.groq.com/keys> | `GROQ_MODEL` |
+| `cerebras` | `CEREBRAS_API_KEY` | <https://cloud.cerebras.ai> | `CEREBRAS_MODEL` |
+| `mistral` | `MISTRAL_API_KEY` | <https://console.mistral.ai> | `MISTRAL_MODEL` |
+| `nvidia` | `NVIDIA_API_KEY` | <https://build.nvidia.com> | `NVIDIA_MODEL` |
+| `extra` | `EXTRA_API_KEY` | any other service that speaks the OpenAI chat format | needs `EXTRA_BASE` (its address ending in `/v1`) and `EXTRA_MODEL` |
+| `cf` | none: the **Workers AI** binding `AI` | Cloudflare's own free AI, the last resort | `CF_MODEL` |
+
+Default `ORDER`: `openrouter,gemini,groq,cerebras,mistral,nvidia,extra,cf`.
+
+Use one normal account per service, and read each service's terms for its free plan before adding it. A key is
+pasted into the Worker's settings as a **Secret** and nowhere else: never in the site, the repository or a chat.
+
+If a service drops the default model name, the Worker picks one from that service's own list. To choose a model
+yourself, set its `..._MODEL`. No code change is needed.
 
 Nothing a student writes is stored by the Worker: only a count per student per day.
 
@@ -21,25 +40,29 @@ Nothing a student writes is stored by the Worker: only a count per student per d
    - **D1 database**: variable name `DB`, database `b15-ai`.
    - **Workers AI**: variable name `AI`.
 4. In the Worker: **Settings → Variables and Secrets → Add**
-   - `GEMINI_API_KEY`, type **Secret**: the key from <https://aistudio.google.com/apikey>. Paste it here and
-     nowhere else.
+   - One **Secret** for each AI service you use, named as in the table above.
    - `ORIGINS`, type Text: the site's addresses, comma separated, no trailing slash, for example
      `https://alizalharbi.github.io,https://b15study.com`.
-   - Optional, type Text: `PER_STUDENT` (questions per student per day, default 30), `PER_DAY` (questions for the
-     whole class per day, default 1200), `GEMINI_MODEL` (default `gemini-3.8-flash`), `CF_MODEL`
-     (default `@cf/google/gemma-4-26b-a4b-it`), `FB_PROJECT` (default `b15-study`).
+   - Optional, type Text: `ORDER`, `PER_STUDENT` (questions per student per day, default 30), `PER_DAY`
+     (questions for the whole class per day, default 1200), the `..._MODEL` settings, `FB_PROJECT`
+     (default `b15-study`).
 5. Put the Worker's address in the private `site.json` as `"ai": { "url": "https://b15-ai.<account>.workers.dev" }`,
-   run the build and publish. The **B15 AI** page appears in the menu once that address is set.
+   run the build and publish.
 
 ## Limits worth knowing
 
 - Cloudflare Workers free plan: 100,000 requests a day. Workers AI free allowance: 10,000 neurons a day, which is
-  why the backup reads at most about 40,000 characters of slides per question.
-- Gemini's free allowance is set per Google project and shown in AI Studio. Google may use what is sent through
-  the free tier to improve its products; the site tells students so.
-- To change the AI model, change `GEMINI_MODEL` or `CF_MODEL`. No code change is needed.
+  why the backup reads at most about 40,000 characters of sources per question.
+- OpenRouter free models: 20 questions a minute and 50 a day per account, or 1,000 a day once the account has
+  bought 10 dollars of credit (free models do not spend it). `openrouter/free` lets OpenRouter pick a free model;
+  a named model (for example one ending in `:free`) is steadier.
+- Gemini's free allowance is set per Google project and shown in AI Studio.
+- Groq and Cerebras are fast but their free plans allow only a few thousand tokens a minute, so they are given
+  about 24,000 characters of sources per question.
+- Free AI services may keep what is sent or use it to improve their products; the site tells students so.
 
 ## Checks
 
-`build/tests/relay_test.mjs` (34 checks) and `build/tests/ai_e2e_test.py` (41 checks) run against a local copy of
-this Worker with a stand-in AI. They live with the private build tools, not in this repository.
+`build/tests/relay_test.mjs`, `build/tests/ai_e2e_test.py`, `build/tests/ai2_e2e_test.py` and
+`build/tests/or_e2e_test.py` run against a local copy of this Worker with stand-in AI services. They live with the
+private build tools, not in this repository.

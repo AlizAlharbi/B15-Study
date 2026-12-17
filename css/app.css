@@ -969,5 +969,6 @@ input.pincode { -webkit-text-security: disc; text-security: disc; letter-spacing
 
 /* B15 AI: the own-key form and the "what it read" dialog */
 .aikeyform { display: grid; gap: 12px; margin: 14px 0 6px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); color: var(--ink); max-width: 560px; }
+.aikeyform .korow { display: grid; gap: 8px; justify-items: start; padding-bottom: 12px; border-bottom: 1px dashed var(--line); } .aikeyform .korow[hidden] { display: none; }
 .aikeyform .field { margin: 0; } .aikeyform .row { align-items: center; gap: 10px; flex-wrap: wrap; }
 dialog.aidlg .slidetext { max-height: 52vh; overflow: auto; }

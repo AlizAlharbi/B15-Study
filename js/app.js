@@ -334,8 +334,12 @@ async function start() {
     try { store.saveKey(r.key, true); await useRawKey(r.key); await D.loadIndex(); checked = Date.now(); }
     catch { return showRetry('Could not load the content', 'The site is being updated. Try again in a few minutes. Your saved progress is safe.'); }
   }
+  // the way back from OpenRouter's sign-in page ("Connect OpenRouter" on the B15 AI page): take the one-time code out of the address
+  let orBack = null;
+  if (new URLSearchParams(location.search).has('code')) { try { const K = await import('./aikey.js'); orBack = await K.finishConnect({ allow: !D.isFree() && sync.enabled() }); } catch { orBack = null; } if (orBack) location.hash = orBack.ok ? '#/ai' : '#/ai/key'; }
   if (D.isFree()) { freeShell(); route(); updater.startUpdater({ loadAllViews: () => VIEWS.files(), beforeReload: endView }); return; }
   shell(); route();
+  if (orBack) toast(orBack.ok ? 'OpenRouter is connected. B15 AI is ready.' : orBack.why);
   updater.startUpdater({ loadAllViews, beforeReload: endView });
   sync.start({ onRemote: syncArrived, onSignedOut: signedOut });
   verify();

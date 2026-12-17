@@ -60,7 +60,8 @@ async function readStream(r, onText, signal) {
       if (c.finishReason) stop = c.finishReason;
     } else if (o.promptFeedback?.blockReason) blocked = true;
     else if (typeof o.response === 'string') add = o.response; // Cloudflare
-    else if (o.choices) { add = o.choices[0]?.delta?.content || ''; if (o.choices[0]?.finish_reason) stop = o.choices[0].finish_reason; }
+    else if (o.error) stop = 'error'; // OpenRouter reports a failure after the start inside the stream
+    else if (o.choices) { add = o.choices[0]?.delta?.content || ''; if (o.choices[0]?.finish_reason && stop !== 'error') stop = o.choices[0].finish_reason; }
     else if (o.error) stop = 'ERROR';
     if (add) { text += add; onText?.(text); }
   };
@@ -86,10 +87,10 @@ export async function ask({ question, hist = [], scope = null, onText, onSources
   const src = sources.map((h) => ({ k: h.k, t: h.text, ...(h.ocr ? { p: true } : {}) }));
   if (mine) {
     while (turns.length && turns[0].r !== 'u') turns.shift();
-    const p = prompt(src, q, 120000);
+    const p = prompt(src, q, K.room());
     const res = await K.ask({ system: SYSTEM, turns, text: p.text, onText, signal });
     const note = res.stop === 'refused' ? 'The AI service declined to answer this one. Try wording it differently.' : res.stop === 'length' ? 'The answer was cut short because it got too long. Ask for the rest, or ask something narrower.' : !res.text.trim() ? 'No answer came back. Try again.' : '';
-    return { text: res.text, sources: sources.slice(0, p.n), via: res.via, model: res.model, left: null, cut: sources.length - p.n, note, empty: !res.text.trim() };
+    return { text: res.text, sources: sources.slice(0, p.n), via: res.via, own: true, model: res.model, left: null, cut: sources.length - p.n, note, empty: !res.text.trim() };
   }
   const r = await post('/ask', { c: a.cid, q, hist: turns, src }, signal);
   const cut = +(r.headers.get('x-ai-cut') || 0) || 0; const lf = r.headers.get('x-ai-left');
@@ -97,6 +98,7 @@ export async function ask({ question, hist = [], scope = null, onText, onSources
   let note = '';
   if (res.blocked || /SAFETY|BLOCK|PROHIBITED/i.test(res.stop)) note = 'The AI service refused to answer this one. Try wording it differently.';
   else if (/MAX_TOKENS|length/i.test(res.stop)) note = 'The answer was cut short because it got too long. Ask for the rest, or ask something narrower.';
+  else if (res.stop === 'error') note = res.text.trim() ? 'The AI service stopped before it finished. Ask again for the rest.' : 'The AI service could not answer just now. Try again in a moment.';
   else if (!res.text.trim()) note = 'No answer came back. Try again.';
   return { text: res.text, sources: cut ? sources.slice(0, cut) : sources, via: res.via, left: lf == null ? null : +lf, cut: cut ? sources.length - cut : 0, note, empty: !res.text.trim() };
 }

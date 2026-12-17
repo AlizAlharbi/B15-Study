@@ -68,8 +68,8 @@ export async function render(el, params, ctx) {
         <a class="btn" href="#/sync">${icon('users')} Account, password and sync</a>
       </section>` : ''}
       ${sync.enabled() ? html`<section class="card section" id="ai"><h2 style="margin-top:0">B15 AI</h2>
-        <p class="small muted" style="margin-top:0">Optional: if you have your own key for Google Gemini, ChatGPT or Claude, B15 AI can use it for stronger models and no daily limit. The key stays on this device.</p>
-        <a class="btn" href="#/ai/key">${icon('spark')} Use my own AI key</a>
+        <p class="small muted" style="margin-top:0">Optional: connect your own free OpenRouter account, or use your own key for Google Gemini, ChatGPT or Claude. B15 AI then asks that service from this device. The key stays on this device.</p>
+        <a class="btn" href="#/ai/key">${icon('spark')} Use my own AI account</a>
       </section>` : ''}
       <section class="card section" id="updates"><h2 style="margin-top:0">Updates</h2>
         <p class="muted small" style="max-width:70ch">When new files, questions or fixes are published, this device gets them by itself: the site checks each time you open or come back to it, and loads the new version when you change page, so nothing you are doing is interrupted. Your progress and notes are never touched${offline.saved() ? ', and your offline copy is refreshed with only what changed' : ''}.</p>
