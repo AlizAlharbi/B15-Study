@@ -175,7 +175,7 @@ export async function render(el, params = []) {
     if (!kk.value.trim() && !(mine && mine.p === kp.value)) { kstate.textContent = 'Paste your key first.'; kk.focus(); return; }
     if (kk.value.trim() || !km.value.trim()) { if (!(await check())) return; }
     if (!km.value.trim()) { kstate.textContent = 'Choose a model.'; km.focus(); return; }
-    try { K.save({ p: kp.value, k: kk.value, m: km.value, ctx: models.find((m) => m.id === km.value.trim())?.ctx }); } catch (err) { kstate.textContent = err.message; return; }
+    try { K.save({ p: kp.value, k: kk.value, m: km.value, ctx: models.find((m) => m.id === km.value.trim())?.ctx, ...(models.length ? { list: models } : {}) }); } catch (err) { kstate.textContent = err.message; return; }
     kk.value = ''; toast('Saved. B15 AI now uses your own key.'); chat.left = null; again();
   });
   $('#ktoggle', el)?.addEventListener('click', () => { K.setOn(!mine.on); toast(mine.on ? 'Your key is off. B15 AI uses the class service.' : 'Your key is on.'); chat.left = null; again(); });

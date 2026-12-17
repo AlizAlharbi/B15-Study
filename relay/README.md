@@ -12,7 +12,7 @@ allowance or fails, the next one answers, and the one that failed is left alone 
 
 | Name in `ORDER` | Secret to add | Where the key comes from | Model setting (optional) |
 |---|---|---|---|
-| `openrouter` | `OPENROUTER_API_KEY` | <https://openrouter.ai/keys> | `OPENROUTER_MODEL`, default `openrouter/free` |
+| `openrouter` | `OPENROUTER_API_KEY` | <https://openrouter.ai/keys> | `OPENROUTER_MODEL`: one model, or several with commas (the others stand in when the first is busy). Default: three free models |
 | `gemini` | `GEMINI_API_KEY` | <https://aistudio.google.com/apikey> | `GEMINI_MODEL`, default `gemini-3.8-flash` |
 | `groq` | `GROQ_API_KEY` | <https://console.groq.com/keys> | `GROQ_MODEL` |
 | `cerebras` | `CEREBRAS_API_KEY` | <https://cloud.cerebras.ai> | `CEREBRAS_MODEL` |
@@ -54,8 +54,8 @@ Nothing a student writes is stored by the Worker: only a count per student per d
 - Cloudflare Workers free plan: 100,000 requests a day. Workers AI free allowance: 10,000 neurons a day, which is
   why the backup reads at most about 40,000 characters of sources per question.
 - OpenRouter free models: 20 questions a minute and 50 a day per account, or 1,000 a day once the account has
-  bought 10 dollars of credit (free models do not spend it). `openrouter/free` lets OpenRouter pick a free model;
-  a named model (for example one ending in `:free`) is steadier.
+  bought 10 dollars of credit (free models do not spend it). `openrouter/free` lets OpenRouter pick a free model at
+  random; named models (ending in `:free`) are steadier, which is why the default names three.
 - Gemini's free allowance is set per Google project and shown in AI Studio.
 - Groq and Cerebras are fast but their free plans allow only a few thousand tokens a minute, so they are given
   about 24,000 characters of sources per question.

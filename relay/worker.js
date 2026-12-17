@@ -11,7 +11,7 @@
 // Which model each uses is a setting, not code.
 //
 // Settings (Worker > Settings > Variables and Secrets, and Bindings). See README.md in this folder.
-//   OPENROUTER_API_KEY  secret   openrouter.ai/keys            model: OPENROUTER_MODEL, default openrouter/free
+//   OPENROUTER_API_KEY  secret   openrouter.ai/keys            model: OPENROUTER_MODEL (one, or several with commas: the others stand in)
 //   GEMINI_API_KEY      secret   aistudio.google.com/apikey    model: GEMINI_MODEL, default gemini-3.8-flash
 //   GROQ_API_KEY        secret   console.groq.com/keys         model: GROQ_MODEL
 //   CEREBRAS_API_KEY    secret   cloud.cerebras.ai             model: CEREBRAS_MODEL
@@ -152,7 +152,8 @@ async function gemini(env, ask) {
  *  plans of the fast ones allow only a few thousand tokens a minute. `prefer` picks a model from the service's own
  *  list when the default name is not known there any more. */
 const CHAT = {
-  openrouter: { base: 'https://openrouter.ai/api/v1', model: 'openrouter/free', cap: MAX.backup, wide: true },
+  // OpenRouter takes a list: the first model answers, the others stand in when it is busy (all free; checked 17 Dec 2026)
+  openrouter: { base: 'https://openrouter.ai/api/v1', model: 'nvidia/nemotron-3-ultra-550b-a55b:free,z-ai/glm-5.3:free,google/gemma-4-31b-it:free', cap: MAX.all, prefer: [/nemotron-3-ultra.*:free$/, /glm-[\d.]+:free$/, /gemma-4-31b.*:free$/, /^openrouter\/free$/] },
   groq: { base: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile', cap: 24000, prefer: [/gpt-oss-120b/, /llama-3\.3-70b/, /70b/] },
   cerebras: { base: 'https://api.cerebras.ai/v1', model: 'llama-3.3-70b', cap: 24000, prefer: [/gpt-oss-120b/, /llama-?3\.3-70b/, /qwen-?3/, /70b/] },
   mistral: { base: 'https://api.mistral.ai/v1', model: 'mistral-small-latest', cap: MAX.backup, prefer: [/^mistral-small-latest$/, /^mistral-medium-latest$/, /small/] },
@@ -166,13 +167,13 @@ async function chat(env, ask, name) {
   const base = str(env[U + '_BASE'] || P.base).replace(/\/+$/, ''); const key = env[U + '_API_KEY'];
   let model = str(env[U + '_MODEL']) || picked.get(name) || P.model;
   if (!base || !model) throw failed(name, 'not set up');
-  // a model the student's question was sized for: the free router may pick a small one, a named model on a wide service reads everything
-  const cap = +env[U + '_CAP'] || (P.wide && model !== P.model ? MAX.all : P.cap);
+  // OpenRouter's free router picks a free model at random, perhaps a small one, so it is given less to read
+  const cap = +env[U + '_CAP'] || (model === 'openrouter/free' ? MAX.backup : P.cap);
   const p = prompt(ask, cap);
-  const post = (m) => fetch(`${base}/chat/completions`, {
+  const post = (m) => { const [first, ...others] = m.split(',').map((x) => x.trim()).filter(Boolean); return fetch(`${base}/chat/completions`, {
     method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-    body: JSON.stringify({ model: m, stream: true, max_tokens: MAX.out, messages: [{ role: 'system', content: SYSTEM }, ...ask.turns.map((t) => ({ role: t.r === 'u' ? 'user' : 'assistant', content: t.t })), { role: 'user', content: p.text }] }),
-  });
+    body: JSON.stringify({ model: first, ...(others.length ? { models: others } : {}), stream: true, max_tokens: MAX.out, messages: [{ role: 'system', content: SYSTEM }, ...ask.turns.map((t) => ({ role: t.r === 'u' ? 'user' : 'assistant', content: t.t })), { role: 'user', content: p.text }] }),
+  }); };
   let r = await post(model);
   if ((r.status === 404 || r.status === 400) && !env[U + '_MODEL'] && P.prefer) { // the default model name is gone: choose from the service's list, once
     await r.body?.cancel();

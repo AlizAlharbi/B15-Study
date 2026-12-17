@@ -21,7 +21,7 @@ export function saved() { const j = read(); return j ? { p: j.p, m: j.m || '', o
 /** How much text (characters) one question may carry for the saved key: a small free model cannot read as much as a big one. */
 export function room() { const j = read(); if (!j || j.p !== 'openrouter') return 120000; if (j.m === 'openrouter/free' || !(j.ctx > 0)) return 48000; return Math.max(8000, Math.min(120000, j.ctx * 3 - 24000)); }
 export const active = () => { const j = read(); return !!j && j.on !== false && !!j.m; };
-export function save({ p, k, m, ctx }) { const old = read(); const key = (k || '').trim() || (old && old.p === p ? old.k : ''); if (!PROVIDERS[p] || !key) throw new KeyError('key-bad'); const model = String(m || '').trim(); const c = ctx > 0 ? ctx : old && old.p === p && old.m === model ? old.ctx : 0; localStorage.setItem(SLOT, JSON.stringify({ p, k: key, m: model, on: true, ...(c > 0 ? { ctx: c } : {}) })); window.dispatchEvent(new CustomEvent('b15:aikey')); }
+export function save({ p, k, m, ctx, list }) { const old = read(); const key = (k || '').trim() || (old && old.p === p ? old.k : ''); if (!PROVIDERS[p] || !key) throw new KeyError('key-bad'); const model = String(m || '').trim(); const same = old && old.p === p && old.m === model; const c = ctx > 0 ? ctx : same ? old.ctx : 0; const fb = p === 'openrouter' ? (Array.isArray(list) ? spares(list, model) : same ? old.fb || [] : []) : []; localStorage.setItem(SLOT, JSON.stringify({ p, k: key, m: model, on: true, ...(c > 0 ? { ctx: c } : {}), ...(fb.length ? { fb } : {}) })); window.dispatchEvent(new CustomEvent('b15:aikey')); }
 export function setOn(on) { const j = read(); if (!j) return; j.on = !!on; localStorage.setItem(SLOT, JSON.stringify(j)); window.dispatchEvent(new CustomEvent('b15:aikey')); }
 export function forget() { try { localStorage.removeItem(SLOT); } catch { /* nothing saved */ } window.dispatchEvent(new CustomEvent('b15:aikey')); }
 
@@ -93,18 +93,22 @@ export async function models(p, k) {
 }
 
 /** OpenRouter's text models: the free ones first (best guess of the strongest first), then the paid ones, newest first. */
-const FREE_FIRST = [/gpt-oss-120b/, /deepseek/, /qwen3(?!-coder)/, /llama-3\.3-70b/, /gemini|gemma/, /kimi|moonshot/, /glm/, /mistral/];
+// (the list on 17 Dec 2026: the big reasoning models first; models that only call tools, or tiny ones, last)
+const FREE_FIRST = [/nemotron-3-ultra/, /glm/, /nemotron-[\d.]+-super/, /gemma-4-31b/, /gemma/, /gpt-oss-120b/, /deepseek/, /qwen/, /llama-3\.3-70b/, /mistral/];
+const FREE_LAST = /toolcall|lfm|nano|lightning|flint|coder|-\d(\.\d)?b\b/;
 async function openRouterModels() {
   const j = await (await orCall('/models', {})).json();
   const txt = (m) => { const a = m.architecture || {}; const o = a.output_modalities || String(a.modality || 'text->text').split('->')[1]?.split('+') || ['text']; const i = a.input_modalities || ['text']; return o.includes('text') && o.length === 1 && i.includes('text'); };
   const isFree = (m) => /:free$/.test(m.id) || m.id === 'openrouter/free';
-  const rank = (m) => { if (m.id === 'openrouter/free') return 99; if ((m.context_length || 0) < 60000) return 50; const i = FREE_FIRST.findIndex((re) => re.test(m.id)); return i < 0 ? 20 : i; };
+  const rank = (m) => { if (m.id === 'openrouter/free') return 40; if ((m.context_length || 0) < 60000 || FREE_LAST.test(m.id)) return 60; const i = FREE_FIRST.findIndex((re) => re.test(m.id)); return i < 0 ? 20 : i; };
   const all = (j.data || []).filter((m) => m && typeof m.id === 'string' && txt(m));
   const free = all.filter(isFree).sort((a, b) => rank(a) - rank(b) || (b.context_length || 0) - (a.context_length || 0) || (b.created || 0) - (a.created || 0));
   const paid = all.filter((m) => !isFree(m)).sort((a, b) => (b.created || 0) - (a.created || 0));
   const k = (n) => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(n || '?'));
-  return [...free, ...paid].map((m) => ({ id: m.id, name: `${String(m.name || '').replace(/\s*\(free\)\s*$/i, '')}${isFree(m) ? ' · free' : ''} · reads ${k(m.context_length)} tokens`, ctx: m.context_length || 0, free: isFree(m) }));
+  return [...free, ...paid].map((m) => ({ id: m.id, name: `${String(m.name || '').replace(/\s*\(free\)\s*$/i, '')}${isFree(m) ? ' · free' : ''} · reads ${k(m.context_length)} tokens`, ctx: m.context_length || 0, free: isFree(m), good: isFree(m) && rank(m) < 40 }));
 }
+/** Up to two other good free models, for OpenRouter to fall back on when the chosen free one is busy (never a paid one). */
+const spares = (list, id) => (list.find((x) => x.id === id)?.free ? list.filter((x) => x.good && x.id !== id).slice(0, 2).map((x) => x.id) : []);
 
 // ---- "Connect OpenRouter": OpenRouter's own sign-in page hands this device a key (OAuth with PKCE), so nothing is copied or pasted
 const PKCE = 'b15dev:orpkce';
@@ -132,9 +136,9 @@ export async function finishConnect({ allow = true } = {}) {
   try {
     const j = await (await orCall('/auth/keys', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, code_verifier: st.v, code_challenge_method: 'S256' }) })).json();
     if (!j || typeof j.key !== 'string' || !j.key) throw new KeyError('or-connect');
-    let m = { id: PROVIDERS.openrouter.model, ctx: 0 };
-    try { const list = await openRouterModels(); m = list.find((x) => x.free && x.id !== 'openrouter/free' && x.ctx >= 60000) || m; } catch { /* the list is a nicety: the free router works without it */ }
-    save({ p: 'openrouter', k: j.key, m: m.id, ctx: m.ctx });
+    let m = { id: PROVIDERS.openrouter.model, ctx: 0 }; let list = null;
+    try { list = await openRouterModels(); m = list.find((x) => x.good) || m; } catch { /* the list is a nicety: the free router works without it */ }
+    save({ p: 'openrouter', k: j.key, m: m.id, ctx: m.ctx, list });
     return { ok: true, model: m.id };
   } catch (e) { return { ok: false, why: e instanceof KeyError && e.code !== 'key-fail' && e.code !== 'key-bad' ? e.message : WHY['or-connect'] }; }
 }
@@ -159,7 +163,7 @@ export async function ask({ system, turns = [], text, onText, signal }) {
   let out = ''; let stop = ''; const add = (s) => { if (s) { out += s; onText?.(out); } };
   let model = j.m;
   if (j.p === 'openrouter') {
-    const r = await orCall('/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${j.k}` }, body: JSON.stringify({ model: j.m, stream: true, messages: [{ role: 'system', content: system }, ...turns.map((t) => ({ role: t.r === 'u' ? 'user' : 'assistant', content: t.t })), { role: 'user', content: text }] }), signal });
+    const r = await orCall('/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${j.k}` }, body: JSON.stringify({ model: j.m, ...(j.fb?.length ? { models: j.fb } : {}), stream: true, messages: [{ role: 'system', content: system }, ...turns.map((t) => ({ role: t.r === 'u' ? 'user' : 'assistant', content: t.t })), { role: 'user', content: text }] }), signal });
     // a failure after the answer has started arrives inside the stream, as a line with "error"
     await sse(r, (o) => { if (o.error) throw orError(+o.error.code || 0, String(o.error.message || '')); if (typeof o.model === 'string' && o.model) model = o.model; const c = o.choices?.[0]; add(c?.delta?.content || ''); if (c?.finish_reason === 'length') stop = 'length'; if (c?.finish_reason === 'content_filter') stop = 'refused'; }, signal);
   } else if (j.p === 'gemini') {
