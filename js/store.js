@@ -39,7 +39,7 @@ export function keys() {
 }
 
 // ----- settings
-export const DEFAULT_SETTINGS = { theme: 'auto', font: 'default', size: 'm', contrast: 'normal', motion: 'auto', spacing: 'normal', links: 'plain', targets: 'normal', remember: true, name: '', block: 'msk', sound: false, tutorDefault: true, autoUpdate: true, prayer: true, goalQ: 40, goalF: 20 };
+export const DEFAULT_SETTINGS = { theme: 'auto', font: 'default', size: 'm', contrast: 'normal', motion: 'auto', spacing: 'normal', links: 'plain', targets: 'normal', remember: true, name: '', block: 'msk', sound: false, tutorDefault: true, autoUpdate: true, prayer: true, timer: 'full', goalQ: 40, goalF: 20 };
 export function settings() { return { ...DEFAULT_SETTINGS, ...get('settings', {}) }; }
 export function saveSettings(patch) {
   const s = { ...settings(), ...patch }; set('settings', s);

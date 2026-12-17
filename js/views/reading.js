@@ -112,17 +112,30 @@ async function listen(el, b, bid, pre) {
       : S.filter((s) => s.one || s.b?.length).map((s) => ({ s: s.s, show: plain(s.t), say: [`Slide ${s.s}. ${plain(s.t)}.`, plain(s.one || s.b.slice(0, 3).join('. ')) + (s.hack ? ` Memory hack: ${plain(s.hack)}` : '')], ans: plain(s.one || s.b.slice(0, 3).join(' · ')) }));
     i = Math.min(i, Math.max(0, items.length - 1));
   };
-  const voice = () => synth.getVoices().find((v) => /^en(-|_)(GB|US)/i.test(v.lang)) || synth.getVoices().find((v) => /^en/i.test(v.lang));
-  const speak = (t) => new Promise((res) => { const u = new SpeechSynthesisUtterance(t); u.rate = cfg.rate; u.lang = 'en-GB'; const v = voice(); if (v) u.voice = v; u.onend = res; u.onerror = res; synth.speak(u); });
+  // The clearest voice the device has: the natural / online voices first (Edge "Online (Natural)", Chrome "Google",
+  // Apple's enhanced ones), then any English one. The student can pick another; the choice is remembered.
+  const score = (v) => (/natural|neural|online|premium|enhanced/i.test(v.name) ? 40 : 0) + (/google/i.test(v.name) ? 25 : 0) + (/samantha|daniel|serena|karen|moira|aria|jenny|sonia|libby|ryan/i.test(v.name) ? 15 : 0) + (/^en(-|_)GB/i.test(v.lang) ? 6 : /^en(-|_)US/i.test(v.lang) ? 5 : 0) + (v.localService ? 0 : 3);
+  const voices = () => synth.getVoices().filter((v) => /^en/i.test(v.lang)).sort((a, b) => score(b) - score(a));
+  const voice = () => voices().find((v) => v.name === cfg.voice) || voices()[0];
+  // Read symbols and short forms as words, so the voice does not spell them out or stumble.
+  const SAY = [[/→|->|⇒/g, ' leads to '], [/←/g, ' from '], [/↑/g, ' increased '], [/↓/g, ' decreased '], [/\s\+\s/g, ' plus '], [/\s=\s/g, ' equals '], [/\s&\s/g, ' and '], [/\be\.g\./gi, 'for example'], [/\bi\.e\./gi, 'that is'], [/\bvs\.?\b/gi, 'versus'], [/\bw\/o\b/gi, 'without'], [/\bw\/\s/gi, 'with '], [/\s\/\s/g, ' or '], [/[*_#`•·]/g, ' '], [/\(\s*\)/g, ''], [/\s{2,}/g, ' ']];
+  const clean = (t) => SAY.reduce((x, [re, w]) => x.replace(re, w), String(t)).trim();
+  // Chrome stops long utterances after about 15 s, so the text goes sentence by sentence.
+  const chunks = (t) => clean(t).match(/[^.!?;:]+[.!?;:]*/g)?.map((x) => x.trim()).filter(Boolean) || [];
+  const say1 = (t) => new Promise((res) => { const u = new SpeechSynthesisUtterance(t); u.rate = cfg.rate; u.pitch = 1; const v = voice(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-GB'; u.onend = res; u.onerror = res; synth.speak(u); });
+  const speak = async (t) => { for (const c of chunks(t)) { if (!playing) return; await say1(c); } };
+  if (synth.onvoiceschanged !== undefined) synth.onvoiceschanged = () => { if (!playing) draw(); };
   let shown = false;
   const draw = () => {
     const it = items[i];
     mount(el, html`<div class="phead"><h1>Listen</h1><p class="muted">Audio cards: your device reads a lecture aloud, slide by slide, or asks its self-test questions and gives the answer after a pause. Good for the car or a walk.</p></div>
       <div class="row"><label class="field" style="max-width:340px;margin:0">Lecture<select id="ll">${lecs.map((l) => html`<option value="${l.code}" ${l.code === cfg.lec ? 'selected' : ''}>${l.code} ${l.title}</option>`)}</select></label>
         <div class="seg" role="group"><button data-mode="notes" aria-pressed="${cfg.mode === 'notes'}">Notes</button><button data-mode="self" aria-pressed="${cfg.mode === 'self'}">Self-test</button></div>
-        <label class="field" style="max-width:140px;margin:0">Speed<select id="lr">${[0.8, 1, 1.2, 1.4].map((r) => html`<option value="${r}" ${r === cfg.rate ? 'selected' : ''}>${r}×</option>`)}</select></label></div>
+        <label class="field" style="max-width:140px;margin:0">Speed<select id="lr">${[0.8, 0.9, 1, 1.1, 1.2, 1.4].map((r) => html`<option value="${r}" ${r === cfg.rate ? 'selected' : ''}>${r}×</option>`)}</select></label>
+        ${voices().length ? html`<label class="field" style="max-width:300px;margin:0">Voice<select id="lv">${voices().map((v) => html`<option value="${v.name}" ${v === voice() ? 'selected' : ''}>${v.name.replace(/^Microsoft |^Google /, '')}</option>`)}</select></label>` : ''}</div>
+      <p class="small muted" style="margin-top:8px">Tip: voices marked Natural or Online sound clearest (Edge and Chrome have them; on iPhone add an Enhanced voice in Settings › Accessibility › Spoken Content).</p>
       ${it ? html`<article class="card section listen-card"><span class="pill">${i + 1} / ${items.length} · slide ${it.s}</span><h2 style="margin:10px 0">${it.show}</h2>${cfg.mode === 'notes' || shown ? html`<p>${it.ans}</p>` : html`<p class="muted">Answer in your head…</p>`}
-        <div class="row" style="margin-top:12px"><button class="btn" data-prev aria-label="Back">${icon('left')}</button><button class="btn primary" data-play>${playing ? 'Pause' : `${icon('play')} Play`}</button><button class="btn" data-next aria-label="Next">${icon('right')}</button><a class="btn ghost" href="#/lecture/${encodeURIComponent(cfg.lec)}/${it.s}">Open the slide</a></div></article>`
+        <div class="row" style="margin-top:12px"><button class="btn" data-prev aria-label="Back">${icon('left')}</button><button class="btn primary" data-play>${playing ? 'Pause' : html`${icon('play')} Play`}</button><button class="btn" data-next aria-label="Next">${icon('right')}</button><a class="btn ghost" href="#/lecture/${encodeURIComponent(cfg.lec)}/${it.s}">Open the slide</a></div></article>`
         : html`<p class="note section">This lecture has no ${cfg.mode === 'self' ? 'self-test questions' : 'notes'} to read.</p>`}`);
   };
   const stop = () => { playing = false; clearTimeout(timer); synth.cancel(); };
@@ -141,6 +154,7 @@ async function listen(el, b, bid, pre) {
   const save = () => store.set('ui:listen', cfg);
   on(el, 'change', '#ll', (e) => { stop(); cfg.lec = e.target.value; i = 0; save(); build(); draw(); });
   on(el, 'change', '#lr', (e) => { cfg.rate = +e.target.value; save(); });
+  on(el, 'change', '#lv', (e) => { cfg.voice = e.target.value; save(); if (!playing) { playing = true; say1('This is the voice.').then(() => { playing = false; }); } });
   on(el, 'click', '[data-mode]', (e, t) => { stop(); cfg.mode = t.dataset.mode; i = 0; save(); build(); draw(); });
   on(el, 'click', '[data-play]', () => { if (playing) { stop(); draw(); } else { playing = true; draw(); run(); } });
   on(el, 'click', '[data-next]', () => { stop(); i = Math.min(items.length - 1, i + 1); shown = false; draw(); });

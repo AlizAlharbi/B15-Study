@@ -232,18 +232,27 @@ async function health(el, b) {
   const [notes, bank, ai, explain, slides] = await Promise.all([D.data('notes'), questions(), aiQuestions(), D.data('explain').catch(() => null), D.data('slides').catch(() => null)]);
   const files = D.files(); const today = localISO();
   const has = (code, test) => test(code);
-  const rows = b.lectures.map((l) => {
-    const c = l.code; const lf = files.filter((f) => String(f.lec || '').split(',').map((s) => s.trim()).includes(c));
-    const bq = bank.filter((q) => q.lec.split(' + ').includes(c)); const aq = ai.filter((q) => q.lec === c);
-    const ex = bq.filter((q) => explain?.[q.id]?.s).length;
-    return { l, notes: !!notes?.[c], slidesFile: lf.some((f) => f.order.startsWith('16')), margins: lf.some((f) => f.order.startsWith('10')), bank: bq.length, ai: aq.length, ex, past: l.date && l.date < today };
+  const rows = b.lectures.filter((l) => /^\d/.test(l.code)).map((l) => {
+    // A combined entry ("1.07 + 1.08") counts what its parts have; a part counts what the combined entry has.
+    const c = l.code; const parts = c.split('+').map((s) => s.trim()); const hit = (lec) => String(lec || '').split(/[,+]/).map((s) => s.trim()).some((x) => parts.includes(x));
+    const lf = files.filter((f) => hit(f.lec)); const inSlides = (slides?.files || []).some((f) => hit(f.lec));
+    const bq = bank.filter((q) => hit(q.lec)); const aq = ai.filter((q) => hit(q.lec));
+    const ex = bq.filter((q) => explain?.[q.id]?.s).length; const notesOk = parts.every((p) => !!notes?.[p]) || !!notes?.[c];
+    return { l, notes: notesOk, slidesFile: lf.some((f) => f.order.startsWith('16')) || inSlides, margins: lf.some((f) => f.order.startsWith('10')), bank: bq.length, ai: aq.length, ex, past: l.date && l.date < today };
   });
+  // EBM, CDT and PPD sessions: their slide files (named "EBM · …" in the file list) and their AI questions (EBM I, EBM II …)
+  const TH = /^(EBM|CDT|PPD)\b/; const theme = [];
+  for (const f of files.filter((x) => TH.test(x.note || ''))) theme.push({ title: f.note, file: true, ai: 0, key: f.note });
+  for (const [code, n] of ai.reduce((m, q) => (TH.test(q.lec) ? m.set(q.lec, (m.get(q.lec) || 0) + 1) : m), new Map())) {
+    const roman = code.split(' ')[1]; const t = theme.find((x) => roman && new RegExp(`\\b${roman}\\b`).test(x.title)); if (t) t.ai = n; else theme.push({ title: code, file: false, ai: n });
+  }
   const gaps = rows.filter((r) => r.past && (!r.notes || !r.slidesFile || !r.ai));
   const tick = (v) => (v ? html`<span class="pill ok">✓</span>` : html`<span class="pill bad">—</span>`);
   mount(el, html`<div class="phead"><h1>Content status</h1><p class="muted">What every lecture has on the site today. Lectures already given that still miss something are listed first.</p></div>
     <div class="grid stats section"><div class="card stat"><b>${rows.filter((r) => r.notes).length}/${rows.length}</b><span>with study notes</span></div><div class="card stat"><b>${rows.filter((r) => r.slidesFile).length}</b><span>with the slides file</span></div><div class="card stat"><b>${bank.length}</b><span>bank questions</span></div><div class="card stat"><b>${ai.length}</b><span>AI questions</span></div><div class="card stat"><b>${files.length}</b><span>files</span></div><div class="card stat"><b>${bank.filter((q) => q.flags.includes('disputed')).length}</b><span>disputed keys</span></div></div>
     ${gaps.length ? html`<div class="note warn section"><b>${gaps.length} lectures already given still miss something:</b> ${gaps.map((r) => r.l.code).join(', ')}</div>` : ''}
     <div class="scroll section"><table class="small"><thead><tr><th>Lecture</th><th>Date</th><th>Notes</th><th>Slides</th><th>Margins</th><th>Bank Qs</th><th>With slide no.</th><th>AI Qs</th></tr></thead><tbody>
-      ${[...gaps, ...rows.filter((r) => !gaps.includes(r))].map((r) => html`<tr><td><a href="#/lecture/${encodeURIComponent(r.l.code)}">${r.l.code}</a> ${r.l.title}</td><td>${r.l.date ? fmtDay(r.l.date, { day: 'numeric', month: 'short' }) : ''}</td><td>${tick(r.notes)}</td><td>${tick(r.slidesFile)}</td><td>${tick(r.margins)}</td><td>${r.bank}</td><td>${r.bank ? pct(r.ex, r.bank) + '%' : ''}</td><td>${r.ai || html`<span class="pill bad">0</span>`}</td></tr>`)}</tbody></table></div>`);
+      ${[...gaps, ...rows.filter((r) => !gaps.includes(r))].map((r) => html`<tr><td><a href="#/lecture/${encodeURIComponent(r.l.code)}">${r.l.code}</a> ${r.l.title}</td><td>${r.l.date ? fmtDay(r.l.date, { day: 'numeric', month: 'short' }) : ''}</td><td>${tick(r.notes)}</td><td>${tick(r.slidesFile)}</td><td>${tick(r.margins)}</td><td>${r.bank}</td><td>${r.bank ? pct(r.ex, r.bank) + '%' : ''}</td><td>${r.ai || html`<span class="pill bad">0</span>`}</td></tr>`)}</tbody></table></div>
+    ${theme.length ? html`<h2 class="section">EBM, CDT, PPD</h2><div class="scroll"><table class="small"><thead><tr><th>Session</th><th>Slides file</th><th>AI Qs</th></tr></thead><tbody>${theme.map((t) => html`<tr><td>${t.title}</td><td>${tick(t.file)}</td><td>${t.ai || html`<span class="pill bad">0</span>`}</td></tr>`)}</tbody></table></div>` : ''}`);
   void has; void slides;
 }

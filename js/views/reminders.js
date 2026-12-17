@@ -24,6 +24,6 @@ export async function card(b, qs) {
   const next = b.lectures.find((l) => l.date && l.date <= today && !ck[l.code]?.s);
   if (next) items.push(['book', `Study ${next.code} ${next.title}`, `#/lecture/${encodeURIComponent(next.code)}`]);
   if (!items.length) return '';
-  return html`<section class="card today-card" aria-label="Today"><div class="spread"><h2 style="margin:0">${icon('today')} Today</h2><a class="small" href="#/plan">Study plan</a></div>
+  return html`<section class="card today-card" aria-label="To do today"><div class="spread"><h2 style="margin:0">${icon('check')} To do</h2><a class="small" href="#/plan">Study plan</a></div>
     <div class="stack" style="gap:6px;margin-top:10px">${items.slice(0, 5).map(([i, t, h]) => html`<a class="row-btn" href="${h}"><span class="sres-i">${icon(i)}</span><span class="sres-t"><b>${t}</b></span></a>`)}</div></section>`;
 }

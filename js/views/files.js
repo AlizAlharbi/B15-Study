@@ -22,6 +22,8 @@ export async function render(el, params = []) {
   if (!all.length) return mount(el, emptyState('No files yet', 'Files for this block have not been published.'));
   const cats = [...new Map(all.map((f) => [f.order, f.cat])).entries()];
   let q = ''; let cat = params[0] === 'new' && fresh.size ? '__new' : ''; let wsel = 0; let selecting = false; const sel = new Set();
+  // EBM, CDT and PPD sessions are themes across the year: they get their own group, not a week.
+  const THEME = /^(EBM|CDT|PPD)\b/;
   const weekOf = (f) => { const w = f.week || Math.min(...(f.lec || '').split(',').map((c) => wk.get(c)).filter(Boolean)); return Number.isFinite(w) ? w : null; };
   mount(el, html`
     <header class="phead"><h1>Files</h1><p class="muted">${D.isFree() ? `${all.length} lecture and slide files. Tap one to preview it.` : `${all.length} study files: summaries, test banks, lab guides and the original papers. Tap one to preview it.`}</p></header>
@@ -67,9 +69,9 @@ export async function render(el, params = []) {
       </button>`;
     const body = (g) => {
       const byW = new Map(); let any = false;
-      for (const f of g) { const w = weekOf(f); if (Number.isFinite(w)) any = true; const k = Number.isFinite(w) ? w : 99; (byW.get(k) || byW.set(k, []).get(k)).push(f); }
+      for (const f of g) { const w = weekOf(f); if (Number.isFinite(w)) any = true; const k = THEME.test(f.note || f.name) ? 98 : Number.isFinite(w) ? w : 99; (byW.get(k) || byW.set(k, []).get(k)).push(f); }
       if (!any) return html`<div class="fgrid">${g.map(card)}</div>`;
-      return html`${[...byW].sort((x, y) => x[0] - y[0]).map(([w, fl]) => html`<div class="fweek"><h3>${w === 99 ? 'Other' : 'Week ' + w} <span class="muted small">${fl.length}</span>${selecting ? html` <button class="btn ghost sm" data-sw="${fl.map((f) => f.id).join(',')}">${fl.every((f) => sel.has(f.id)) ? 'Unselect week' : 'Select week'}</button>` : ''}</h3><div class="fgrid">${fl.sort((x, y) => (x.lec || x.name).localeCompare(y.lec || y.name, 'en', { numeric: true })).map(card)}</div></div>`)}`;
+      return html`${[...byW].sort((x, y) => x[0] - y[0]).map(([w, fl]) => html`<div class="fweek"><h3>${w === 99 ? 'Other' : w === 98 ? 'EBM, CDT, PPD' : 'Week ' + w} <span class="muted small">${fl.length}</span>${selecting ? html` <button class="btn ghost sm" data-sw="${fl.map((f) => f.id).join(',')}">${fl.every((f) => sel.has(f.id)) ? 'Unselect week' : 'Select week'}</button>` : ''}</h3><div class="fgrid">${fl.sort((x, y) => (x.lec || x.name).localeCompare(y.lec || y.name, 'en', { numeric: true })).map(card)}</div></div>`)}`;
     };
     mount(list, fs.length ? html`${[...groups].map(([, g]) => html`<section class="section"><div class="spread"><h2>${g[0].cat.replace(/_/g, ' ')} <span class="count-pill">${g.length}</span></h2>${selecting ? html`<button class="btn sm" data-sa="${g[0].order}">${g.every((f) => sel.has(f.id)) ? 'Unselect all' : 'Select all'}</button>` : ''}</div>
       ${body(g)}</section>`)}` : html`<p class="muted" style="margin-top:24px">No files match.</p>`);

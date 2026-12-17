@@ -8,12 +8,9 @@ import { buildPlan } from './plan.js';
 import { collect as newsList, iconOf as newsIcon } from './news.js';
 import { on } from '../ui.js';
 
-const HUB = [
-  ['learn', 'Learn', [['news', 'bell', 'News', 'New files and question changes'], ['search', 'search', 'Search', 'One box for everything'], ['plan', 'flag', 'Study plan', 'What to do each day until the final'], ['schedule', 'cal', 'Schedule', 'Week, month and what’s next'], ['lectures', 'book', 'Lectures & notes', 'Slide notes, your notes, past Qs'], ['pbl', 'users', 'PBL cases', 'Objectives, summaries, questions'], ['highyield', 'star', 'High-yield', 'The last-night view of each lecture'], ['flashcards', 'cards', 'Flashcards', 'Spaced repetition, a few minutes a day'], ['3d', 'cube', '3D models', 'Ten models to turn, build and quiz']]],
-  ['test', 'Test yourself', [['practice', 'quiz', 'Question bank', 'Every past question by lecture'], ['aiq', 'spark', 'AI practice questions', 'New questions from every lecture, in the doctors\' style'], ['exam', 'clock', 'Exam simulator', 'Timed like the real exam'], ['mistakes', 'redo', 'My mistakes', 'Wrong answers come back until you know them'], ['flagged', 'flag', 'Flagged questions', 'The questions you flagged, in one place']]],
-  ['prac', 'Practicals', [['ospe', 'bone', 'OSPE anatomy', 'Past stations, 2 minutes each'], ['atlas', 'pin', 'Lab model atlas', 'Hide labels and quiz yourself'], ['slides', 'image', 'OSPE slides gallery', 'Histology, pathology, physiology'], ['osce', 'steth', 'OSCE trainer', 'Animated steps and a 5-min station'], ['cds', 'present', 'Clinical skills slides', 'CDS and CS sessions, slide by slide'], ['cre', 'note', 'CRE past papers', 'Batches 6–13']]],
-  ['me', 'My stuff', [['progress', 'chart', 'My progress', 'Am I ready? Weak spots, history'], ['grades', 'calc', 'Grade calculator', 'Block book weights'], ['my-notes', 'note', 'Doctor’s notes', 'What the doctor stressed'], ['files', 'folder', 'Files', 'Summaries, banks, guides'], ['settings/offline', 'wifi', 'Use offline', 'Save it for days with no internet']]],
-];
+import { NAV_LIST, CATS } from '../app.js';
+// "Where to go": one tile per group of the menu, opening All tools at that group.
+const GO = [['learn', 'book', 'Learn', 'Lectures, notes, high-yield, flashcards'], ['test', 'quiz', 'Test yourself', 'Question bank, AI questions, exams'], ['review', 'redo', 'Fix my mistakes', 'Wrong and flagged questions'], ['anat', 'nerve', 'Anatomy tools', 'Nerves, dermatomes, 3D'], ['ospe', 'bone', 'OSPE', 'Stations, slides, atlas'], ['osce', 'steth', 'OSCE & CRE', 'Trainer, clinical skills, CRE'], ['plan', 'flag', 'Plan', 'Study plan, schedule, exam day'], ['batch', 'users', 'The batch', 'Challenge, live quiz, notes']];
 
 export async function render(el) {
   const [b, qs] = await Promise.all([block(), questions()]);
@@ -66,6 +63,7 @@ export async function render(el) {
   const exNext = exams.find((x) => !x.done && x.date && x.date >= today);
   const mon = (d) => fmtDay(d, { month: 'short' }); const dnum = (d) => String(parseDay(d).getDate());
   const winTxt = (w) => (w ? (mon(w[0]) === mon(w[1]) ? `${dnum(w[0])}–${dnum(w[1])} ${mon(w[1])}` : `${dnum(w[0])} ${mon(w[0])} – ${dnum(w[1])} ${mon(w[1])}`) : '');
+  const tm = s.timer || 'full';
   const hi = s.name ? `Hi ${s.name}` : 'Welcome back';
 
   mount(el, html`
@@ -74,10 +72,10 @@ export async function render(el) {
     <svg class="bones" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.2"><path d="M17 10c.7-.7 1.7-.6 2.4 0a2 2 0 1 0-1.4-3.4A2 2 0 1 0 14.6 5c.6.7.7 1.7 0 2.4l-7.2 7.2c-.7.7-1.7.6-2.4 0A2 2 0 1 0 6.4 18 2 2 0 1 0 9.4 19c-.6-.7-.7-1.7 0-2.4z"/></svg>
     <p class="eyebrow" style="margin:0 0 10px">${hi} · ${b.block.code}</p>
     <h1>${b.block.name}</h1>
-    ${fw ? html`<div class="cd" role="timer" aria-label="Time until the final written exam">
+    ${fw && tm !== 'off' ? html`<div class="cd ${tm === 'days' ? 'cd-days' : ''}" role="timer" aria-label="Time until the final written exam">
       <div class="cd-label">${fwPast ? 'Final written exam' : 'Final written exam in'}</div>
-      ${fwPast ? html`<div class="cd-done">${fwOver ? 'Done. Well done for getting through it.' : 'Today is the day. You’ve got this.'}</div>` : html`<div class="cd-boxes"><div><b id="cdD">–</b><span>days</span></div><div><b id="cdH">–</b><span>hours</span></div><div><b id="cdM">–</b><span>min</span></div><div><b id="cdS">–</b><span>sec</span></div></div>`}
-      <div class="cd-sub">${fmtDay(fw.date, { weekday: 'long', day: 'numeric', month: 'long' })} · time to be announced</div></div>` : ''}
+      ${fwPast ? html`<div class="cd-done">${fwOver ? 'Done. Well done for getting through it.' : 'Today is the day. You’ve got this.'}</div>` : html`<div class="cd-boxes"><div><b id="cdD">–</b><span>days</span></div>${tm === 'days' ? '' : html`<div><b id="cdH">–</b><span>hours</span></div><div><b id="cdM">–</b><span>min</span></div><div><b id="cdS">–</b><span>sec</span></div>`}</div>`}
+      <div class="cd-sub">${fmtDay(fw.date, { weekday: 'long', day: 'numeric', month: 'long' })} · time to be announced · <a href="#/settings" class="cd-hide">change or hide</a></div></div>` : ''}
     <div class="bar" style="background:rgba(255,255,255,.22);max-width:520px" aria-label="Block progress ${prog}%"><i style="width:${prog}%;background:#fff"></i></div>
     <p class="small" style="margin-top:6px">${prog}% of the block (${fmtDay(b.block.start, { day: 'numeric', month: 'short' })} – ${fmtDay(b.block.end, { day: 'numeric', month: 'short', year: 'numeric' })})</p>
     <div class="row" style="margin-top:14px">
@@ -88,6 +86,7 @@ export async function render(el) {
   </section>
 
   ${newsNew.length ? html`<a class="newsline" href="#/news">${icon('bell')}<span><b>${newsNew.length} new in News</b> · ${newsNew[0].title}</span>${icon('right')}</a>` : ''}
+  <h2 class="home-h">${icon('today')} Today</h2>
   ${goal.gq || goal.gf ? html`<section class="card goal" aria-label="Daily goal">
       <svg viewBox="0 0 80 80" width="76" height="76" aria-hidden="true"><g class="g-q">${ring(goal.q, goal.gq, 34)}</g><g class="g-f">${goal.gf ? ring(goal.f, goal.gf, 24) : ''}</g></svg>
       <div class="sres-t"><b>${goal.met ? 'Today’s goal is done' : 'Today’s goal'}${goal.streak ? html` <span class="pill ok">${goal.streak}-day streak</span>` : ''}</b>
@@ -97,14 +96,7 @@ export async function render(el) {
     </section>` : misDue ? html`<a class="card link plan-today" href="#/mistakes"><span class="sres-i">${icon('redo')}</span><span class="sres-t"><b>${misDue} ${misDue === 1 ? 'mistake is' : 'mistakes are'} due for a re-test</b><span class="small muted">Questions you got wrong come back until you know them.</span></span><span class="btn sm">Open</span></a>` : ''}
   ${pt ? html`<a class="card link plan-today" href="#/plan"><span class="sres-i">${icon('flag')}</span><span class="sres-t"><b>Today’s plan · ${pt.kind === 'rev' ? 'revise' : 'study'} ${pt.lecs.length + pt.done.length} ${pt.lecs.length + pt.done.length === 1 ? 'lecture' : 'lectures'}${pt.done.length ? ` · ${pt.done.length} done` : ''}</b><span class="small muted">${[...pt.done, ...pt.lecs].slice(0, 4).map((l) => `${l.code} ${l.title}`).join(' · ') || 'Nothing left for today: questions or rest.'}${pt.lecs.length + pt.done.length > 4 ? ' …' : ''}</span></span><span class="btn sm">Open plan</span></a>` : ''}
 
-  <div id="homeextra" class="grid wide section" style="margin-top:20px"></div>
-  <div class="grid stats section" style="margin-top:24px">
-    <div class="card stat"><b>${qs.length}</b><span>bank questions with answers & why</span></div>
-    <div class="card stat"><b>${answered}</b><span>you’ve answered · ${pct(correct, answered)}% right</span></div>
-    <div class="card stat"><b>${due}</b><span>flashcards due today</span></div>
-    <a class="card stat link" href="#/checklist"><b>${studied}/${b.lectures.filter((l) => l.date).length}</b><span>lectures ticked off · open checklist</span></a>
-  </div>
-
+  <div id="homeextra" class="grid wide" style="margin-top:14px"></div>
   <div class="grid wide section upnews">
     <section class="card" aria-labelledby="up">
       <div class="spread"><h2 id="up">Coming up</h2><a href="#/schedule" class="small">Full schedule</a></div>
@@ -127,9 +119,17 @@ export async function render(el) {
     </article>`)}</div>
   </section>
 
-  <section class="section" aria-labelledby="every"><div class="spread"><h2 id="every" style="margin:0">Everything, by category</h2><a class="btn sm primary" href="#/tools">${icon('grid')} All tools</a></div>
-    <div class="hub">${HUB.map(([cat, name, items]) => html`<section data-cat="${cat}"><h3>${name}</h3>${items.map(([r, i, t, d]) => html`<a href="#/${r}"><span class="ic">${icon(i)}</span><span><b>${t}</b><small>${d}</small></span></a>`)}</section>`)}</div>
-  </section>`);
+  <section class="section" aria-labelledby="every"><div class="spread"><h2 id="every" style="margin:0">Where to go</h2><a class="btn sm primary" href="#/tools">${icon('grid')} All tools</a></div>
+    <div class="gotiles">${GO.map(([g, i, t, d]) => html`<a class="card link gotile" data-cat="${g}" href="#/tools/${g}"><span class="ic">${icon(i)}</span><b>${t}</b><small>${d}</small><span class="small muted">${NAV_LIST().filter((n) => n.r && n.cat === g).length} pages</span></a>`)}</div>
+  </section>
+  <div class="grid stats section" style="margin-top:28px">
+    <div class="card stat"><b>${qs.length}</b><span>bank questions with answers & why</span></div>
+    <div class="card stat"><b>${answered}</b><span>you’ve answered · ${pct(correct, answered)}% right</span></div>
+    <div class="card stat"><b>${due}</b><span>flashcards due today</span></div>
+    <a class="card stat link" href="#/checklist"><b>${studied}/${b.lectures.filter((l) => l.date).length}</b><span>lectures ticked off · open checklist</span></a>
+  </div>
+
+`);
   // extra cards: question of the day (and, as they arrive, reminders and the weekly report)
   (async () => { const box = el.querySelector('#homeextra'); if (!box) return; const parts = [];
     try { const m = await import('./reminders.js'); parts.push(m.card(b, qs)); } catch { /* none */ }
@@ -143,7 +143,7 @@ export async function render(el) {
   // keep "Coming up" true to the clock: sessions end, the next one moves up, "Now" appears
   let upSig = '';
   const timers = [setInterval(() => { const h = upHTML().toString(); if (h !== upSig) { upSig = h; const box = el.querySelector('#uplist'); if (box) box.innerHTML = h; } }, 20000)];
-  if (fw && !fwPast) {
+  if (fw && !fwPast && tm !== 'off') {
     const target = parseDay(fw.date).getTime();
     const z = (n) => String(n).padStart(2, '0');
     const tick = () => { const d = Math.max(0, target - Date.now()) / 1000; const set = (id, v) => { const e = el.querySelector(id); if (e && e.textContent !== v) e.textContent = v; };
