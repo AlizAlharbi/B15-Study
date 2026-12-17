@@ -24,6 +24,7 @@ export async function render(el, params) {
     const groups = new Map(); for (const x of all) { const k = x.q.lec; if (!groups.has(k)) groups.set(k, { lec: k, title: x.q.lecture, items: [] }); groups.get(k).items.push(x); }
     const when = (x) => (x.due <= today ? html`<span class="pill bad">Due now</span>` : html`<span class="pill">Back ${fmtDay(x.due, { weekday: 'short', day: 'numeric', month: 'short' })}</span>`);
     mount(el, html`<header class="phead"><h1>My mistakes</h1><p class="muted" style="max-width:72ch">Every question you get wrong is kept here and comes back for a re-test: the next day, then 3 days later. Get it right at both and it leaves the notebook. A question missed three times or more gets one more check after 7 days.</p></header>
+      <div class="row" role="group" aria-label="My mistakes pages"><span class="btn sm primary" aria-current="page">${icon('redo')} My mistakes (${all.length})</span><a class="btn sm" href="#/flagged">${icon('flag')} Flagged (${Object.keys(store.flagged(bid)).filter((id) => byId.has(id)).length})</a></div>
       <div class="grid stats">
         <div class="card stat"><b>${due.length}</b><span>due for re-test now</span></div>
         <div class="card stat"><b>${all.length}</b><span>in the notebook</span></div>

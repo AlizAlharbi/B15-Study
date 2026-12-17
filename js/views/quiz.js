@@ -16,6 +16,7 @@ export function runQuiz(el, opts) {
   const { bid, qs, mode } = opts;
   const st = { i: 0, ans: {}, flags: new Set(), struck: {}, revealed: {}, start: Date.now(), spent0: 0, done: false, left: opts.seconds || 0 };
   const saved = mode === 'exam' ? store.get('exam:active', null) : null;
+  if (mode === 'tutor') { const fl = store.flagged(bid); for (const q of qs) if (fl[q.id]) st.flags.add(q.id); } // flags kept from before
   if (saved && saved.sig === opts.sig) { Object.assign(st, { i: Math.min(saved.i || 0, qs.length - 1), ans: saved.ans || {}, flags: new Set(saved.flags || []), left: saved.left, spent0: saved.spent || 0 }); }
   let timer = null;
   // Time actually spent on this set, across leaving and resuming.
@@ -150,7 +151,7 @@ export function runQuiz(el, opts) {
   on(el, 'click', '[data-next]', () => { if (st.i === qs.length - 1) { mode === 'exam' ? submit() : finish(); } else move(1); });
   on(el, 'click', '[data-prev]', () => move(-1));
   on(el, 'click', '[data-go]', (e, t) => { st.i = +t.dataset.go; persist(); draw(); });
-  on(el, 'click', '[data-flag]', () => { const id = qs[st.i].id; st.flags.has(id) ? st.flags.delete(id) : st.flags.add(id); persist(); draw(); });
+  on(el, 'click', '[data-flag]', () => { const id = qs[st.i].id; const on2 = !st.flags.has(id); on2 ? st.flags.add(id) : st.flags.delete(id); store.setFlag(bid, id, on2); persist(); draw(); toast(on2 ? 'Flagged. Find it under Flagged questions' : 'Flag taken off'); });
   on(el, 'click', '[data-star]', () => { const on2 = store.toggleStar(bid, qs[st.i].id); toast(on2 ? 'Starred' : 'Removed from starred'); draw(); });
   on(el, 'click', '[data-reveal]', () => { st.revealed[qs[st.i].id] = true; draw(); });
   on(el, 'click', '[data-self]', (e, t) => { const q = qs[st.i]; st.ans[q.id] = t.dataset.self; store.recordAnswer(bid, q.id, t.dataset.self === '1'); move(1); });

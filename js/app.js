@@ -31,6 +31,7 @@ const NAV = [
   { r: 'practice', t: 'Question bank', i: 'quiz', tab: 'Questions' },
   { r: 'exam', t: 'Exam simulator', i: 'clock' },
   { r: 'mistakes', t: 'My mistakes', i: 'redo' },
+  { r: 'flagged', t: 'Flagged questions', i: 'flag' },
   { sep: 'OSPE', cat: 'ospe' },
   { r: 'ospe', t: 'OSPE anatomy', i: 'bone' },
   { r: 'atlas', t: 'Lab model atlas', i: 'pin' },
@@ -65,7 +66,7 @@ function paintNav() {
 async function newsDot() { try { const n = await (await import('./views/news.js')).unseen(); for (const a of document.querySelectorAll('[data-r="news"]')) a.toggleAttribute('data-dot', n > 0); } catch { /* not unlocked yet */ } }
 document.addEventListener('b15:news-seen', () => { for (const a of document.querySelectorAll('[data-r="news"]')) a.removeAttribute('data-dot'); });
 const VIEWS = {
-  home: () => import('./views/home.js'), search: () => import('./views/search.js'), ai: () => import('./views/ai.js'), news: () => import('./views/news.js'), pbl: () => import('./views/pbl.js'), mistakes: () => import('./views/mistakes.js'), highyield: () => import('./views/highyield.js'), plan: () => import('./views/plan.js'), schedule: () => import('./views/schedule.js'), lectures: () => import('./views/lectures.js'),
+  home: () => import('./views/home.js'), search: () => import('./views/search.js'), ai: () => import('./views/ai.js'), news: () => import('./views/news.js'), pbl: () => import('./views/pbl.js'), mistakes: () => import('./views/mistakes.js'), flagged: () => import('./views/flagged.js'), highyield: () => import('./views/highyield.js'), plan: () => import('./views/plan.js'), schedule: () => import('./views/schedule.js'), lectures: () => import('./views/lectures.js'),
   lecture: () => import('./views/lectures.js'), checklist: () => import('./views/checklist.js'), practice: () => import('./views/practice.js'), exam: () => import('./views/exam.js'),
   flashcards: () => import('./views/flashcards.js'), ospe: () => import('./views/ospe.js'), atlas: () => import('./views/atlas.js'),
   slides: () => import('./views/slides.js'), osce: () => import('./views/osce.js'), cds: () => import('./views/cds.js'), cre: () => import('./views/cre.js'), '3d': () => import('./views/lab3d.js'),
@@ -246,7 +247,7 @@ document.addEventListener('keydown', (e) => {
 // ---------------- router
 let cleanup = null; let seq = 0; let curView = '';
 // Pages that only show saved work: when another device's changes arrive they are drawn again, unless the student is in the middle of something.
-const CALM = new Set(['home', 'progress', 'checklist', 'plan', 'mistakes', 'grades', 'my-notes', 'schedule', 'lectures', 'news']);
+const CALM = new Set(['home', 'progress', 'checklist', 'plan', 'mistakes', 'flagged', 'grades', 'my-notes', 'schedule', 'lectures', 'news']);
 function syncArrived() { toast('Updated from your other device'); if (CALM.has(curView) && !updater.isTouched() && !document.querySelector('dialog[open], .viewer')) route(); }
 export function go(path) { location.hash = '#/' + path; }
 const dec = (s) => { try { return decodeURIComponent(s); } catch { return s; } };

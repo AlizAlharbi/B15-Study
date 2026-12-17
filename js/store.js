@@ -108,6 +108,11 @@ function noteMistake(block, qid, correct) {
 }
 export function dropMistake(block, qid) { const m = mistakes(block); delete m[qid]; set(`mis:${block}`, m); }
 
+// ----- flagged questions: qid -> { at: 'YYYY-MM-DD' }. The Flag button in the question bank and the exams saves here,
+// and the Flagged questions page (under My mistakes) lists them until the student takes the flag off.
+export function flagged(block) { const m = get(`flag:${block}`, {}); return isObj(m) ? m : {}; }
+export function setFlag(block, qid, on) { update(`flag:${block}`, {}, (m) => { if (!isObj(m)) m = {}; if (on) m[qid] = { at: dayISO() }; else delete m[qid]; return m; }); }
+
 // ----- what was done each day (for the daily goal): 'YYYY-MM-DD' -> { q: questions answered, f: flashcards rated }
 export function dayLog(block) { const m = get(`day:${block}`, {}); return isObj(m) ? m : {}; }
 export function logDay(block, kind) {
@@ -160,7 +165,7 @@ export function addResult(block, r) { update(`results:${block}`, [], (a) => { a 
 
 // ----- export / import of everything (backup or moving to a new device)
 const deviceOnly = (k) => k === 'k' || k === 'fk' || k === 'fails' || k === 'lockwait' || k.startsWith('offline:') || k.startsWith('sync:'); // the key and the lock counters never travel in a backup
-const LISTS = /^(notes|results|events):/; const MAPS = /^(q|fc|check|grades|osce|ospe|ospes|cre|plan|qnote|mis|day):|^settings$|^practice:cfg$|^exam:active$/;
+const LISTS = /^(notes|results|events):/; const MAPS = /^(q|fc|check|grades|osce|ospe|ospes|cre|plan|qnote|mis|flag|day):|^settings$|^practice:cfg$|^exam:active$/;
 /** A backup value is accepted only if it is valid JSON of the shape the app saves under that key. */
 function validValue(k, v) {
   let j; try { j = JSON.parse(v); } catch { return false; }
