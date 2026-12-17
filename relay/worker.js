@@ -226,7 +226,7 @@ async function gemini(env, ask, log = []) {
 const CHAT = {
   // OpenRouter takes a list: the first model answers, the others stand in when it is busy (all free; checked 17 Dec 2026)
   openrouter: { base: 'https://openrouter.ai/api/v1', model: 'nvidia/nemotron-3-ultra-550b-a55b:free,z-ai/glm-5.3:free,google/gemma-4-31b-it:free', cap: MAX.all, prefer: [/nemotron-3-ultra.*:free$/, /glm-[\d.]+:free$/, /gemma-4-31b.*:free$/, /^openrouter\/free$/] },
-  groq: { base: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile', cap: 16000, out: 2048, prefer: [/gpt-oss-120b/, /llama-3\.3-70b/, /70b/] },
+  groq: { base: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-120b', cap: 16000, out: 2048, prefer: [/gpt-oss-120b/, /llama-3\.3-70b/, /70b/] },
   cerebras: { base: 'https://api.cerebras.ai/v1', model: 'llama-3.3-70b', cap: 24000, out: 2048, prefer: [/gpt-oss-120b/, /llama-?3\.3-70b/, /qwen-?3/, /70b/] },
   mistral: { base: 'https://api.mistral.ai/v1', model: 'mistral-large-latest', cap: MAX.all, prefer: [/^mistral-large-latest$/, /^mistral-medium-latest$/, /^mistral-small-latest$/, /small/] },
   nvidia: { base: 'https://integrate.api.nvidia.com/v1', model: 'meta/llama-3.3-70b-instruct', cap: MAX.backup, prefer: [/llama-3\.3-70b-instruct/, /gpt-oss-120b/] },
@@ -257,13 +257,19 @@ async function chat(env, ask, name) {
   })).catch(() => { throw failed(name, 'timeout'); }); };
   const t0 = Date.now();
   let r = await post(model);
-  if ((r.status === 404 || r.status === 400) && !env[U + '_MODEL'] && P.prefer) { // the default model name is gone: choose from the service's list, once
-    await r.body?.cancel();
+  if ((r.status === 404 || r.status === 400 || r.status === 403) && !env[U + '_MODEL'] && P.prefer) {
+    // the default model is gone, or this account's plan does not include it: take the best one of the service's own list that answers
+    const first = r.status; const why = await reason(r);
     const list = await fetch(`${base}/models`, { headers: { authorization: `Bearer ${key}` } }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
     const ids = (list?.data || []).map((m) => str(m?.id)).filter(Boolean);
-    const next = P.prefer.map((re) => ids.find((id) => re.test(id))).find(Boolean);
-    if (!next || next === model) throw failed(name, r.status);
-    picked.set(name, next); model = next; r = await post(model);
+    const next = [...new Set(P.prefer.map((re) => ids.find((id) => re.test(id))).filter(Boolean))].filter((id) => id !== model).slice(0, 3);
+    if (!next.length) throw failed(name, first, why);
+    for (const id of next) {
+      r = await post(id);
+      if (r.ok) { picked.set(name, id); model = id; break; }
+      if (r.status !== 404 && r.status !== 400 && r.status !== 403) break;
+      if (id !== next.at(-1)) await r.body?.cancel();
+    }
   }
   if (!r.ok) throw failed(name, r.status, await reason(r));
   return { stream: await untilText(r.body, firstMs(env, t0), 'chat', name), n: p.n, model: model.split(',')[0].trim() };
