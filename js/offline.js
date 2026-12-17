@@ -6,6 +6,7 @@ import { contentURL } from './crypto.js';
 
 const EXTRA = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'sw.js',
   'vendor/fonts/inter.woff2', 'vendor/fonts/fraunces.woff2', 'vendor/fonts/atkinson-400.woff2', 'vendor/fonts/atkinson-700.woff2', 'vendor/fonts/plex-arabic.woff2',
+  'vendor/pdfjs/pdf.min.mjs', 'vendor/pdfjs/pdf.worker.min.mjs',
   'icons/logo-192.webp', 'icons/logo-512.webp', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png', 'icons/favicon-32.png', 'icons/favicon-64.png',
   ...['brachial-plexus', 'shoulder-spaces', 'cubital-fossa', 'carpal-tunnel', 'snuffbox', 'femoral-triangle', 'lumbosacral-plexus', 'knee-ligaments', 'popliteal-fossa', 'lumbar-disc'].map((m) => `icons/3d/${m}.webp`),
   ...['shoulder-spaces', 'cubital-fossa', 'carpal-tunnel', 'snuffbox', 'femoral-triangle', 'knee-ligaments', 'popliteal-fossa', 'lumbar-disc'].map((m) => `vendor/bones/${m}.bin`),

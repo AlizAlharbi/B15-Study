@@ -105,6 +105,7 @@ function zipDialog(fs) {
     <div class="row" id="zacts"></div>`, { className: 'fdlg' });
   let stop = false; let zipUrl = null;
   d.querySelector('[data-x]').addEventListener('click', () => d.close());
+  d.addEventListener('click', (e) => { if (e.target.closest('[data-rd]')) d.close(); });
   d.addEventListener('close', () => { stop = true; if (zipUrl) setTimeout(() => URL.revokeObjectURL(zipUrl), 60000); });
   const bar = d.querySelector('#zp > i'); const txt = d.querySelector('#zt');
   (async () => {
@@ -139,7 +140,7 @@ export function preview(f, thumbSrc, { page = null, text = '', ocr = false, unit
   D.fileURL(f, (got, total) => { bar.style.width = (total ? Math.min(100, Math.round((got / total) * 100)) : 40) + '%'; })
     .then((url) => {
       bar.style.width = '100%'; setTimeout(() => { d.querySelector('#fp').hidden = true; }, 300);
-      mount(d.querySelector('#facts'), html`<a class="btn primary" href="${page ? `${url}#page=${page}` : url}" target="_blank" rel="noopener">${icon('eye')} ${page ? `Open at ${unit.toLowerCase()} ${page}` : 'Open'}</a><a class="btn" href="${url}" download="${f.name}">${icon('dl')} Download</a>${page ? html`<p class="small muted" style="margin:0;flex-basis:100%">Slide ${page} is page ${page} of this file. If it opens on the first page (iPad and iPhone do), go to page ${page}.</p>` : ''}`);
+      mount(d.querySelector('#facts'), html`${/pdf/i.test(f.mime || '') || /\.pdf$/i.test(f.name) ? html`<a class="btn primary" href="#/read/${f.id}${page ? '/' + page : ''}" data-rd>${icon('pen')} Read & highlight</a>` : ''}<a class="btn ${/pdf/i.test(f.mime || '') || /\.pdf$/i.test(f.name) ? '' : 'primary'}" href="${page ? `${url}#page=${page}` : url}" target="_blank" rel="noopener">${icon('eye')} ${page ? `Open at ${unit.toLowerCase()} ${page}` : 'Open'}</a><a class="btn" href="${url}" download="${f.name}">${icon('dl')} Download</a>${page ? html`<p class="small muted" style="margin:0;flex-basis:100%">Slide ${page} is page ${page} of this file. If it opens on the first page (iPad and iPhone do), go to page ${page}.</p>` : ''}`);
     })
     .catch((ex) => { mount(d.querySelector('#facts'), html`<span class="small" style="color:var(--bad)">Could not unlock this file (${ex.message}). Check your connection and try again.</span>`); toast('File failed to load'); });
 }

@@ -39,12 +39,16 @@ export function keys() {
 }
 
 // ----- settings
-export const DEFAULT_SETTINGS = { theme: 'auto', font: 'default', size: 'm', contrast: 'normal', motion: 'auto', remember: true, name: '', block: 'msk', sound: false, tutorDefault: true, autoUpdate: true, prayer: true, goalQ: 40, goalF: 20 };
+export const DEFAULT_SETTINGS = { theme: 'auto', font: 'default', size: 'm', contrast: 'normal', motion: 'auto', spacing: 'normal', links: 'plain', targets: 'normal', remember: true, name: '', block: 'msk', sound: false, tutorDefault: true, autoUpdate: true, prayer: true, goalQ: 40, goalF: 20 };
 export function settings() { return { ...DEFAULT_SETTINGS, ...get('settings', {}) }; }
 export function saveSettings(patch) {
   const s = { ...settings(), ...patch }; set('settings', s);
   const r = document.documentElement;
-  s.theme === 'auto' ? delete r.dataset.theme : (r.dataset.theme = s.theme);
+  s.theme === 'auto' ? delete r.dataset.theme : (r.dataset.theme = s.theme === 'night' ? 'dark' : s.theme);
+  r.dataset.night = s.theme === 'night' ? '1' : '';
+  r.dataset.spacing = s.spacing === 'wide' ? 'wide' : '';
+  r.dataset.links = s.links === 'under' ? 'under' : '';
+  r.dataset.targets = s.targets === 'big' ? 'big' : '';
   r.dataset.font = s.font === 'default' ? '' : s.font;
   r.dataset.size = s.size === 'm' ? '' : s.size;
   r.dataset.contrast = s.contrast === 'normal' ? '' : s.contrast;

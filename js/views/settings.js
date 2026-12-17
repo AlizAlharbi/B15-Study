@@ -8,11 +8,14 @@ import * as updater from '../updater.js';
 import * as sync from '../sync.js';
 
 const SEGS = [
-  ['theme', 'Theme', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']]],
+  ['theme', 'Theme', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark'], ['night', 'Night (warm, for late study)']]],
   ['font', 'Font', [['default', 'Standard'], ['readable', 'Easy-read (dyslexia friendly)']]],
   ['size', 'Text size', [['m', 'Normal'], ['l', 'Large'], ['xl', 'Extra large']]],
   ['contrast', 'Contrast', [['normal', 'Normal'], ['high', 'High']]],
   ['motion', 'Animations', [['auto', 'Follow device'], ['reduce', 'Reduce']]],
+  ['spacing', 'Line spacing', [['normal', 'Normal'], ['wide', 'Wide (easier to read)']]],
+  ['links', 'Links', [['plain', 'Normal'], ['under', 'Always underlined']]],
+  ['targets', 'Buttons', [['normal', 'Normal'], ['big', 'Bigger (easier to tap)']]],
 ];
 
 const UA = navigator.userAgent;

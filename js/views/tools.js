@@ -11,7 +11,7 @@ export const DESC = {
   mistakes: 'Questions you missed, brought back to re-test.', flagged: 'Questions you flagged.', patterns: 'The kind of slip you make most.',
   ospe: 'Lab stations and the OSPE simulator.', ospeday: 'All stations back to back, timed.', atlas: 'Lab model photos with labels.', xray: 'Every X-ray, CT, MRI and bone-scan question.', picards: 'Lab photos with the label hidden.', imgsearch: 'Find any picture by what it shows.', slides: 'Histology and pathology slides.',
   osce: 'Examination steps, timed stations.', cds: 'Clinical skills slides.', cre: 'Clinical reasoning past papers.',
-  progress: 'Your scores and readiness.', report: 'Your week in numbers.', badges: 'Streaks and milestones.', grades: 'Work out your block grade.', 'my-notes': 'Your own notes.', highlights: 'Everything you highlighted.', booklet: 'Make a PDF of chosen notes and questions.',
+  progress: 'Your scores and readiness.', report: 'Your week in numbers.', badges: 'Streaks and milestones.', grades: 'Work out your block grade.', 'my-notes': 'Your own notes.', highlights: 'Everything you highlighted in the PDFs.', listen: 'Notes and self-tests read aloud.', changes: 'What the papers asked over the years.', read: 'Read a PDF and highlight it.', booklet: 'Print or save a PDF of chosen notes and questions.',
   polls: 'Quick questions to the batch.', suggest: 'Send a question for the bank.',
   sync: 'Your account and password.', settings: 'Look, goals, offline use.', privacy: 'What is kept and where.', about: 'About the site.',
 };
