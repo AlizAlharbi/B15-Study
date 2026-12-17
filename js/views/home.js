@@ -8,7 +8,7 @@ import { buildPlan } from './plan.js';
 import { collect as newsList, iconOf as newsIcon } from './news.js';
 import { on } from '../ui.js';
 
-import { NAV_LIST, CATS } from '../app.js';
+import { NAV_LIST, favs, CATS } from '../app.js';
 // "Where to go": one tile per group of the menu, opening All tools at that group.
 const GO = [['learn', 'book', 'Learn', 'Lectures, notes, high-yield, flashcards'], ['test', 'quiz', 'Test yourself', 'Question bank, AI questions, exams'], ['review', 'redo', 'Fix my mistakes', 'Wrong and flagged questions'], ['anat', 'nerve', 'Anatomy tools', 'Nerves, dermatomes, 3D'], ['ospe', 'bone', 'OSPE', 'Stations, slides, atlas'], ['osce', 'steth', 'OSCE & CRE', 'Trainer, clinical skills, CRE'], ['plan', 'flag', 'Plan', 'Study plan, schedule, exam day'], ['batch', 'users', 'The batch', 'Challenge, live quiz, notes']];
 
@@ -119,6 +119,7 @@ export async function render(el) {
     </article>`)}</div>
   </section>
 
+  ${favs().length ? html`<section class="section" aria-labelledby="myfav"><h2 id="myfav" style="margin:0 0 10px">${icon('star')} My favorites</h2><div class="favrow">${favs().map((r) => { const n = NAV_LIST().find((x) => x.r === r); return html`<a class="favchip" data-cat="${n.cat}" href="#/${r}">${icon(n.i)}<span>${n.t}</span></a>`; })}</div></section>` : ''}
   <section class="section" aria-labelledby="every"><div class="spread"><h2 id="every" style="margin:0">Where to go</h2><a class="btn sm primary" href="#/tools">${icon('grid')} All tools</a></div>
     <div class="gotiles">${GO.map(([g, i, t, d]) => html`<a class="card link gotile" data-cat="${g}" href="#/tools/${g}"><span class="ic">${icon(i)}</span><b>${t}</b><small>${d}</small><span class="small muted">${NAV_LIST().filter((n) => n.r && n.cat === g).length} pages</span></a>`)}</div>
   </section>

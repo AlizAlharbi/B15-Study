@@ -5,6 +5,7 @@ import * as sync from './sync.js';
 import { mountPrayer } from './praybar.js';
 import * as store from './store.js';
 import * as D from './data.js';
+import { DESC } from './views/tools.js';
 import { html, raw, mount, icon, toast, dialog, $, esc } from './ui.js';
 
 const app = document.getElementById('app');
@@ -93,15 +94,40 @@ const NAV = [
 const GROUPS = NAV.filter((n) => 'sep' in n).map((g) => ({ ...g, items: NAV.filter((n) => n.r && n.cat === g.cat) }));
 export const CATS = { start: 'B15 Study', plan: 'Plan', learn: 'Learn', anat: 'Anatomy tools', test: 'Test yourself', review: 'Fix my mistakes', ospe: 'OSPE', osce: 'OSCE & CRE', me: 'Me', batch: 'The batch' };
 export const NAV_LIST = () => NAV;
-// Folded groups are remembered on this device. The group of the page you are on always shows.
-const navClosed = () => { const a = store.get('ui:navClosed', []); return new Set(Array.isArray(a) ? a : []); };
+// Groups are folded by default so the menu stays short; the ones you open are remembered on this device.
+// The group of the page you are on always shows, and while you type in "Find a tool" every match shows.
+const navOpen = () => { const a = store.get('ui:navOpen', ['start']); return new Set(Array.isArray(a) ? a : []); };
+// Favorites: tools you star, kept in your settings (so they follow your account to other devices).
+export const favs = () => { const f = store.settings().fav; return Array.isArray(f) ? f.filter((r) => NAV.some((n) => n.r === r)) : []; };
+export function toggleFav(r) {
+  const f = favs(); const i = f.indexOf(r); i >= 0 ? f.splice(i, 1) : f.push(r);
+  store.saveSettings({ fav: f }); document.dispatchEvent(new CustomEvent('b15:fav')); return i < 0;
+}
+const favBtn = (r, t) => { const on = favs().includes(r); return html`<button type="button" class="favbtn" data-fav="${r}" aria-pressed="${on}" aria-label="${on ? 'Remove ' + t + ' from favorites' : 'Add ' + t + ' to favorites'}" title="${on ? 'Remove from favorites' : 'Add to favorites'}">${icon('star')}</button>`; };
+export { favBtn };
+let navFind = '';
 function paintNav() {
-  const closed = navClosed();
+  const open = navOpen(); const f = navFind;
   for (const g of document.querySelectorAll('.navg[data-g]')) {
-    const shut = closed.has(g.dataset.g) && !g.querySelector('a[aria-current="page"]');
+    let any = false;
+    for (const row of g.querySelectorAll('.nrow')) { const hit = !f || row.dataset.k.includes(f); row.hidden = !hit || row.dataset.when === '0'; if (hit && row.dataset.when !== '0') any = true; }
+    g.hidden = !!f && !any;
+    const shut = !f && g.dataset.g !== 'fav' && !open.has(g.dataset.g) && !g.querySelector('a[aria-current="page"]');
     g.classList.toggle('shut', shut); g.querySelector('.sep')?.setAttribute('aria-expanded', String(!shut));
   }
+  const none = document.querySelector('#navnone'); if (none) none.hidden = !f || [...document.querySelectorAll('.navg[data-g]')].some((g) => !g.hidden);
 }
+function paintFav() {
+  const box = document.querySelector('#ng-fav'); if (!box) return; const f = favs();
+  mount(box, f.length ? html`${f.map((r) => { const n = NAV.find((x) => x.r === r); return navRow(n); })}` : html`<p class="navhint">Tap the ${icon('star')} beside any tool to keep it here.</p>`);
+  const v = (location.hash.replace(/^#\/?/, '').split('/')[0] || 'home');
+  for (const a of box.querySelectorAll('a[data-r]')) if (a.dataset.r === v) a.setAttribute('aria-current', 'page');
+  for (const b of document.querySelectorAll('[data-fav]')) { const on = f.includes(b.dataset.fav); b.setAttribute('aria-pressed', String(on)); }
+  const c = document.querySelector('[data-g="fav"] .sep small'); if (c) c.textContent = f.length || '';
+  paintNav();
+}
+document.addEventListener('b15:fav', () => paintFav());
+const navRow = (n) => html`<div class="nrow" data-k="${(n.t + ' ' + (DESC[n.r] || '') + ' ' + n.r).toLowerCase()}" data-when="${n.when && !n.when() ? '0' : '1'}"><a href="#/${n.r}" data-r="${n.r}" data-cat="${n.cat}">${icon(n.i)}<span>${n.t}</span></a>${favBtn(n.r, n.t)}</div>`;
 // a dot beside "News" in the side menu while something there is unseen
 async function newsDot() { try { const n = await (await import('./views/news.js')).unseen(); for (const a of document.querySelectorAll('[data-r="news"]')) a.toggleAttribute('data-dot', n > 0); } catch { /* not unlocked yet */ } }
 document.addEventListener('b15:news-seen', () => { for (const a of document.querySelectorAll('[data-r="news"]')) a.removeAttribute('data-dot'); });
@@ -246,12 +272,14 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document
 // ---------------- shell
 function shell() {
   const blocks = D.blocks(); const cur = D.currentBlockId();
-  const navHTML = GROUPS.map((g) => html`<div class="navg" data-cat="${g.cat}" ${g.sep ? raw(`data-g="${g.cat}"`) : ''}>${g.sep ? html`<button type="button" class="sep" aria-expanded="true" aria-controls="ng-${g.cat}"><i></i><span>${g.sep}</span>${icon('right')}</button>` : ''}<div class="navitems" id="ng-${g.cat}">${g.items.map((n) => html`<a href="#/${n.r}" data-r="${n.r}" data-cat="${n.cat}" class="${n.more ? 'navmore' : ''}" ${n.when && !n.when() ? 'hidden' : ''}>${icon(n.i)}<span>${n.t}</span></a>`)}${g.items.some((n) => n.more) ? html`<a href="#/tools/${g.cat}" class="navall" data-cat="${g.cat}">${icon('grid')}<span>More in ${g.sep || 'B15 Study'} <small>${g.items.filter((n) => n.more).length}</small></span></a>` : ''}</div></div>`);
+  const favG = html`<div class="navg favg" data-cat="start" data-g="fav"><button type="button" class="sep" aria-expanded="true" aria-controls="ng-fav" tabindex="-1">${icon('star')}<span>Favorites</span><small></small></button><div class="navitems" id="ng-fav"></div></div>`;
+  const navHTML = GROUPS.map((g) => html`<div class="navg" data-cat="${g.cat}" data-g="${g.cat}"><button type="button" class="sep" aria-expanded="true" aria-controls="ng-${g.cat}"><i></i><span>${g.sep || 'Start here'}</span><small>${g.items.length}</small>${icon('right')}</button><div class="navitems" id="ng-${g.cat}">${g.items.map((n) => navRow(n))}</div></div>`);
   mount(app, html`<div class="shell">
     <aside class="side" id="side" aria-label="Main menu">
       <a class="brand" href="#/home"><img class="logo img" src="icons/logo-192.webp" alt="" width="44" height="44"><span><b>B15 Study</b><small>KSAU-HS · Batch 15</small></span></a>
       <label class="blockpick"><span class="sr">Block</span><select id="blocksel" aria-label="Block">${blocks.map((b) => html`<option value="${b.id}" ${b.id === cur ? 'selected' : ''}>${b.short} · ${b.code}</option>`)}</select></label>
-      <nav class="nav" aria-label="Sections">${navHTML}</nav>
+      <label class="navfind"><span class="sr">Find a tool</span>${icon('search')}<input id="navf" type="search" placeholder="Find a tool" autocomplete="off"></label>
+      <nav class="nav" aria-label="Sections">${favG}${navHTML}<p class="navhint" id="navnone" hidden>No tool matches. <a href="#/search">Search the notes</a> instead.</p><a class="navall" href="#/tools">${icon('grid')}<span>All tools, with what each is for</span></a></nav>
       <div class="foot">Made with <span class="heart" aria-label="love">♥</span> by A A<br><button class="btn ghost sm" id="lockbtn" style="padding:0;margin-top:6px">${icon('lock')} Log out</button></div>
     </aside>
     <div class="main-wrap" style="min-width:0">
@@ -280,12 +308,17 @@ function shell() {
   sb.addEventListener('click', () => { const h = !document.documentElement.classList.contains('side-hidden'); store.set('ui:sideHidden', h); setSide(h); });
   side.addEventListener('click', (e) => { if (e.target.closest('a')) close(); });
   side.addEventListener('click', (e) => {
-    const b = e.target.closest('button.sep'); if (!b) return;
-    const id = b.parentElement.dataset.g; const c = navClosed(); const open = b.getAttribute('aria-expanded') === 'true';
+    const fb = e.target.closest('[data-fav]'); if (fb) { e.preventDefault(); const n = NAV.find((x) => x.r === fb.dataset.fav); toast(toggleFav(fb.dataset.fav) ? `${n.t} added to Favorites` : `${n.t} removed from Favorites`); return; }
+    const b = e.target.closest('button.sep'); if (!b || b.parentElement.dataset.g === 'fav') return;
+    const id = b.parentElement.dataset.g; const c = navOpen(); const isOpen = b.getAttribute('aria-expanded') === 'true';
     // the group of the page you are on keeps showing, so its link is never hidden
-    if (open && b.parentElement.querySelector('a[aria-current="page"]')) return toast('This group stays open while you are on one of its pages');
-    open ? c.add(id) : c.delete(id); store.set('ui:navClosed', [...c]); paintNav();
+    if (isOpen && b.parentElement.querySelector('a[aria-current="page"]')) return toast('This group stays open while you are on one of its pages');
+    isOpen ? c.delete(id) : c.add(id); store.set('ui:navOpen', [...c]); paintNav();
   });
+  const nf = $('#navf');
+  nf.addEventListener('input', () => { navFind = nf.value.trim().toLowerCase(); paintNav(); });
+  nf.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const a = side.querySelector('.navg:not([hidden]) .nrow:not([hidden]) a'); if (a) { a.click(); location.hash = a.getAttribute('href'); nf.value = ''; navFind = ''; paintNav(); } } else if (e.key === 'Escape') { nf.value = ''; navFind = ''; paintNav(); } });
+  paintFav();
   paintNav();
   closeSide = close;
   $('#blocksel').addEventListener('change', (e) => { store.saveSettings({ block: e.target.value }); shell(); route(); });
@@ -425,7 +458,7 @@ window.addEventListener('hashchange', route);
 // "How the batch did": fill in the batch's share right wherever a question footer appears (js/batch.js)
 { let t = 0; new MutationObserver(() => { if (t || !document.querySelector('[data-bstat]:not([data-done])')) return; t = setTimeout(async () => { t = 0; try { (await import('./batch.js')).fillBatch(document, D.currentBlockId()); } catch { /* not unlocked */ } }, 250); }).observe(document.getElementById('app') || document.body, { childList: true, subtree: true }); }
 // the student's own AI key was saved or removed: show or hide the B15 AI menu entry
-window.addEventListener('b15:aikey', () => { for (const a of document.querySelectorAll('.navitems a[data-r="ai"]')) a.hidden = !D.aiShown(); });
+window.addEventListener('b15:aikey', () => { for (const a of document.querySelectorAll('.navitems a[data-r="ai"]')) a.parentElement.dataset.when = D.aiShown() ? '1' : '0'; paintNav(); });
 // Tapping the menu link of the page you are on (e.g. from inside a quiz or simulator) brings you back to its start.
 document.addEventListener('click', (e) => {
   const a = e.target.closest?.('a[href^="#"]'); if (!a || e.defaultPrevented) return;

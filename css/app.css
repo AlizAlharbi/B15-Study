@@ -1254,3 +1254,39 @@ svg.dsvg { display: block; width: 100%; height: auto; max-height: 75dvh; vertica
 .timer.low { color: #c0392b; }
 .duelping { position: fixed; left: 50%; transform: translateX(-50%); top: 14px; z-index: 80; display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; border-radius: 14px; background: var(--ink); color: var(--bg); box-shadow: 0 10px 30px rgb(0 0 0 / .25); max-width: calc(100vw - 24px); }
 .duelping svg { width: 16px; height: 16px; } .duelping .btn.ghost { color: var(--bg); }
+
+/* ---------- side menu: find box, every tool by group, favorites ---------- */
+.navfind { display: flex; align-items: center; gap: 8px; margin: 8px 4px 4px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); min-height: 40px; }
+.navfind:focus-within { border-color: var(--block); box-shadow: 0 0 0 3px color-mix(in srgb, var(--block) 18%, transparent); }
+.navfind svg { width: 16px; height: 16px; color: var(--muted); flex: none; }
+.navfind input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: .92rem; color: var(--ink); padding: 8px 0; outline: none; }
+.nav .nrow { position: relative; }
+.nav .nrow[hidden], .nav .navg[hidden] { display: none; }
+.nav .nrow > a { padding-inline-end: 40px; }
+.favbtn { position: absolute; inset-inline-end: 4px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity var(--dur), color var(--dur), background var(--dur); }
+.favbtn svg { width: 16px; height: 16px; }
+.nrow:hover .favbtn, .favbtn:focus-visible, .favbtn[aria-pressed="true"] { opacity: 1; }
+.favbtn:hover { background: var(--soft); color: #B8860B; }
+.favbtn[aria-pressed="true"] { color: #C99A06; }
+.favbtn[aria-pressed="true"] svg { fill: currentColor; }
+@media (hover: none) { .favbtn { opacity: .45; } .favbtn[aria-pressed="true"] { opacity: 1; } }
+.nav button.sep small { font-size: .68rem; font-weight: 600; letter-spacing: 0; text-transform: none; background: var(--soft); color: var(--muted); border-radius: 999px; padding: 1px 7px; }
+.nav button.sep small:empty { display: none; }
+.nav .favg button.sep { cursor: default; color: #A27B05; }
+.nav .favg button.sep svg { width: 13px; height: 13px; opacity: 1; transform: none; fill: currentColor; color: #C99A06; }
+.nav .favg .nrow .favbtn { opacity: 0; } .nav .favg .nrow:hover .favbtn { opacity: 1; }
+@media (hover: none) { .nav .favg .nrow .favbtn { opacity: .45; } }
+.navhint { font-size: .8rem; color: var(--muted); margin: 2px 12px 6px; line-height: 1.4; }
+.navhint svg { width: 12px; height: 12px; vertical-align: -1px; }
+.nav > a.navall { margin-top: 10px; border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); border-radius: 0; padding-top: 14px; }
+/* All tools: star on each tile */
+.toolw { position: relative; display: grid; }
+.toolw > .tool { padding-inline-end: 44px; }
+.toolw > .favbtn { top: 12px; transform: none; opacity: .5; }
+.toolw:hover > .favbtn, .toolw > .favbtn[aria-pressed="true"] { opacity: 1; }
+.favsec h2 svg { width: 16px; height: 16px; color: #C99A06; fill: currentColor; vertical-align: -2px; }
+.favrow { display: flex; flex-wrap: wrap; gap: 8px; }
+.favchip { display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); text-decoration: none; font-weight: 560; min-height: 42px; transition: border-color var(--dur), transform var(--dur); }
+.favchip svg { width: 18px; height: 18px; color: var(--c, var(--block)); }
+.favchip:hover { border-color: var(--c, var(--block)); transform: translateY(-1px); }
+#myfav svg { width: 18px; height: 18px; color: #C99A06; fill: currentColor; vertical-align: -3px; }
