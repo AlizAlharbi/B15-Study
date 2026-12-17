@@ -15,6 +15,7 @@ const NAV = [
   { r: 'home', t: 'Home', i: 'home', tab: 'Home' },
   { r: 'news', t: 'News', i: 'bell' },
   { r: 'search', t: 'Search', i: 'search' },
+  { r: 'ai', t: 'B15 AI', i: 'spark', when: () => !!D.site()?.ai?.url },
   { sep: 'Plan', cat: 'plan' },
   { r: 'plan', t: 'Study plan', i: 'flag' },
   { r: 'schedule', t: 'Schedule', i: 'cal', tab: 'Schedule' },
@@ -64,7 +65,7 @@ function paintNav() {
 async function newsDot() { try { const n = await (await import('./views/news.js')).unseen(); for (const a of document.querySelectorAll('[data-r="news"]')) a.toggleAttribute('data-dot', n > 0); } catch { /* not unlocked yet */ } }
 document.addEventListener('b15:news-seen', () => { for (const a of document.querySelectorAll('[data-r="news"]')) a.removeAttribute('data-dot'); });
 const VIEWS = {
-  home: () => import('./views/home.js'), search: () => import('./views/search.js'), news: () => import('./views/news.js'), pbl: () => import('./views/pbl.js'), mistakes: () => import('./views/mistakes.js'), highyield: () => import('./views/highyield.js'), plan: () => import('./views/plan.js'), schedule: () => import('./views/schedule.js'), lectures: () => import('./views/lectures.js'),
+  home: () => import('./views/home.js'), search: () => import('./views/search.js'), ai: () => import('./views/ai.js'), news: () => import('./views/news.js'), pbl: () => import('./views/pbl.js'), mistakes: () => import('./views/mistakes.js'), highyield: () => import('./views/highyield.js'), plan: () => import('./views/plan.js'), schedule: () => import('./views/schedule.js'), lectures: () => import('./views/lectures.js'),
   lecture: () => import('./views/lectures.js'), checklist: () => import('./views/checklist.js'), practice: () => import('./views/practice.js'), exam: () => import('./views/exam.js'),
   flashcards: () => import('./views/flashcards.js'), ospe: () => import('./views/ospe.js'), atlas: () => import('./views/atlas.js'),
   slides: () => import('./views/slides.js'), osce: () => import('./views/osce.js'), cds: () => import('./views/cds.js'), cre: () => import('./views/cre.js'), '3d': () => import('./views/lab3d.js'),
@@ -175,7 +176,7 @@ document.addEventListener('b15:logout', askLogout);
 // ---------------- shell
 function shell() {
   const blocks = D.blocks(); const cur = D.currentBlockId();
-  const navHTML = GROUPS.map((g) => html`<div class="navg" data-cat="${g.cat}" ${g.sep ? raw(`data-g="${g.cat}"`) : ''}>${g.sep ? html`<button type="button" class="sep" aria-expanded="true" aria-controls="ng-${g.cat}"><i></i><span>${g.sep}</span>${icon('right')}</button>` : ''}<div class="navitems" id="ng-${g.cat}">${g.items.map((n) => html`<a href="#/${n.r}" data-r="${n.r}" data-cat="${n.cat}">${icon(n.i)}<span>${n.t}</span></a>`)}</div></div>`);
+  const navHTML = GROUPS.map((g) => html`<div class="navg" data-cat="${g.cat}" ${g.sep ? raw(`data-g="${g.cat}"`) : ''}>${g.sep ? html`<button type="button" class="sep" aria-expanded="true" aria-controls="ng-${g.cat}"><i></i><span>${g.sep}</span>${icon('right')}</button>` : ''}<div class="navitems" id="ng-${g.cat}">${g.items.filter((n) => !n.when || n.when()).map((n) => html`<a href="#/${n.r}" data-r="${n.r}" data-cat="${n.cat}">${icon(n.i)}<span>${n.t}</span></a>`)}</div></div>`);
   mount(app, html`<div class="shell">
     <aside class="side" id="side" aria-label="Main menu">
       <a class="brand" href="#/home"><img class="logo img" src="icons/logo-192.webp" alt="" width="44" height="44"><span><b>B15 Study</b><small>KSAU-HS · Batch 15</small></span></a>

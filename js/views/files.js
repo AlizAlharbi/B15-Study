@@ -6,6 +6,7 @@ import { blobURL, fetchPlain } from '../crypto.js';
 import { makeZip } from '../zip.js';
 import { html, mount, icon, on, $, $$, fmtSize, toast, debounce, dialog } from '../ui.js';
 import { emptyState, block } from './common.js';
+import * as S from '../slides.js';
 
 const pretty = (n) => n.replace(/\.[^.]+$/, '').replace(/_/g, ' ');
 /** Files published or changed since this device last looked at the Files page. */
@@ -24,10 +25,11 @@ export async function render(el, params = []) {
   const weekOf = (f) => { const w = f.week || Math.min(...(f.lec || '').split(',').map((c) => wk.get(c)).filter(Boolean)); return Number.isFinite(w) ? w : null; };
   mount(el, html`
     <header class="phead"><h1>Files</h1><p class="muted">${D.isFree() ? `${all.length} lecture and slide files. Tap one to preview it.` : `${all.length} study files: summaries, test banks, lab guides and the original papers. Tap one to preview it.`}</p></header>
-    <div class="toolbar"><label class="search">${icon('search')}<input type="search" id="fq" placeholder="Search files" aria-label="Search files"></label><button class="btn" id="selbtn" aria-pressed="false">${icon('check')}<span>Select files</span></button></div>
+    <div class="toolbar"><label class="search">${icon('search')}<input type="search" id="fq" placeholder="Search files and inside the slides" aria-label="Search files and inside the slides"></label><button class="btn" id="selbtn" aria-pressed="false">${icon('check')}<span>Select files</span></button></div>
     <div class="chips" id="cats" style="margin-top:14px"><button class="chip" aria-pressed="${!cat}" data-c="">All</button>${fresh.size ? html`<button class="chip" aria-pressed="${cat === '__new'}" data-c="__new">New since your last visit <span class="muted small">${fresh.size}</span></button>` : ''}${cats.map(([o, c]) => html`<button class="chip" aria-pressed="false" data-c="${o}">${c.replace(/_/g, ' ')}</button>`)}</div>
     <div class="chips sub" id="wks" role="group" aria-label="Week" hidden></div>
     <div id="list"></div>
+    <div id="inslides"></div>
     <div class="zipbar" id="zipbar" hidden><span><b id="zn">0</b> selected · <span id="zs"></span></span><span class="row"><button class="btn ghost sm" id="zclear">Clear</button><button class="btn primary" id="zgo">${icon('dl')} Download as ZIP</button></span></div>`);
   const list = $('#list', el);
   const io = new IntersectionObserver((ents) => {
@@ -36,6 +38,19 @@ export async function render(el, params = []) {
       blobURL(e.target.dataset.t, 'image/webp', { gz: false }).then((u) => { const im = e.target; im.onload = () => { if (im.naturalWidth > im.naturalHeight) im.classList.add('land'); }; im.src = u; im.classList.remove('ph'); }).catch(() => e.target.classList.remove('ph'));
     }
   }, { rootMargin: '400px' });
+  // typed words are also looked for inside the slides themselves
+  let slideRun = 0; let slideHits = [];
+  const cut = (t, words) => { const low = S.norm(t); let at = -1; for (const w of words) { const k = low.indexOf(w); if (k >= 0 && (at < 0 || k < at)) at = k; } const a = Math.max(0, at - 60); const flat = t.replace(/\n/g, ' · '); return (a ? '…' : '') + flat.slice(a, a + 190).trim() + (a + 190 < flat.length ? '…' : ''); };
+  async function inSlides(words, nFiles) {
+    const box = $('#inslides', el); const my = ++slideRun; const ws = words.map(S.norm).filter((w) => w.length > 1);
+    if (!ws.length || selecting) { slideHits = []; return mount(box, ''); }
+    const hits = await S.find(ws, { limit: 60 }).catch(() => []); if (my !== slideRun) return;
+    slideHits = hits.filter((h) => !cat || cat === '__new' || h.deck.f.order === cat);
+    if (!slideHits.length) return mount(box, '');
+    if (!nFiles) mount(list, '');
+    mount(box, html`<section class="section"><h2>Inside the slides <span class="count-pill">${slideHits.length}${hits.length === 60 ? '+' : ''}</span></h2>
+      <div class="stack" style="gap:8px;margin-top:12px">${slideHits.map((h, i) => html`<button class="sres row-btn" data-sl="${i}"><span class="sres-i">${icon('present')}</span><span class="sres-t"><b>${h.deck.lec ? h.deck.lec + ' · ' : ''}${h.deck.title} · slide ${h.page}</b><span class="small">${cut(h.text, ws)}</span>${h.ocr ? html`<small class="muted">Text read from a picture, may have small errors</small>` : ''}</span></button>`)}</div></section>`);
+  }
   const draw = () => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     const inCat = all.filter((f) => !cat || (cat === '__new' ? fresh.has(f.id) : f.order === cat));
@@ -57,11 +72,13 @@ export async function render(el, params = []) {
     mount(list, fs.length ? html`${[...groups].map(([, g]) => html`<section class="section"><div class="spread"><h2>${g[0].cat.replace(/_/g, ' ')} <span class="count-pill">${g.length}</span></h2>${selecting ? html`<button class="btn sm" data-sa="${g[0].order}">${g.every((f) => sel.has(f.id)) ? 'Unselect all' : 'Select all'}</button>` : ''}</div>
       ${body(g)}</section>`)}` : html`<p class="muted" style="margin-top:24px">No files match.</p>`);
     $$('img[data-t]', list).forEach((i) => io.observe(i));
+    inSlides(words, fs.length);
     $('#zipbar', el).hidden = !selecting || !sel.size;
     $('#zn', el).textContent = sel.size; $('#zs', el).textContent = fmtSize(all.filter((f) => sel.has(f.id)).reduce((a, f) => a + f.size, 0));
   };
   draw();
   $('#fq', el).addEventListener('input', debounce((e) => { q = e.target.value; draw(); }, 150));
+  on(el, 'click', '[data-sl]', (e, t) => { const h = slideHits[+t.dataset.sl]; if (h) preview(h.deck.f, null, { page: h.page, text: h.text, ocr: h.ocr }); });
   on(el, 'click', '[data-w]', (e, t) => { wsel = +t.dataset.w; draw(); });
   on(el, 'click', '[data-c]', (e, t) => { cat = t.dataset.c; wsel = 0; $$('#cats .chip', el).forEach((c) => c.setAttribute('aria-pressed', String(c === t))); draw(); });
   on(el, 'click', '[data-f]', (e, t) => {
@@ -106,17 +123,18 @@ function zipDialog(fs) {
   })().catch((ex) => { if (stop) return; txt.textContent = ''; mount(d.querySelector('#zacts'), html`<span class="small" style="color:var(--bad)">Could not build the ZIP (${ex.message}). Check your connection and try again.</span>`); });
 }
 
-export function preview(f, thumbSrc, { page = null } = {}) {
+export function preview(f, thumbSrc, { page = null, text = '', ocr = false } = {}) {
   const d = dialog(html`
     <div class="spread"><h2 style="margin:0">${f.lec && f.note ? f.note : pretty(f.name)}</h2><button class="btn ghost icon-btn" data-x aria-label="Close">${icon('x')}</button></div>
     <div class="fbig">${thumbSrc ? html`<img src="${thumbSrc}" alt="First page of ${pretty(f.name)}">` : html`<span class="fext">${f.name.split('.').pop().toUpperCase()}</span>`}</div>
     <p class="small muted" style="margin:0">${f.cat.replace(/_/g, ' ')} · ${fmtSize(f.size)}${f.pages ? ` · ${f.pages} pages` : ''}</p>
+    ${page && text ? html`<div class="slidetext"><b>Slide ${page} says</b>${ocr ? html` <span class="muted small">(read from a picture, may have small errors)</span>` : ''}<div>${text}</div></div>` : ''}
     <div class="bar" id="fp"><i style="width:0%"></i></div>
     <div class="row" id="facts"><span class="small muted">Unlocking the file on your device…</span></div>`, { className: 'fdlg' });
   if (!thumbSrc && f.thumb) blobURL(f.thumb, 'image/webp', { gz: false }).then((u) => mount(d.querySelector('.fbig'), html`<img src="${u}" alt="First page of ${pretty(f.name)}">`)).catch(() => {});
   d.querySelector('[data-x]').addEventListener('click', () => d.close());
   const bar = d.querySelector('#fp > i');
-  D.fileURL(f, (p) => { bar.style.width = Math.round(p * 100) + '%'; })
+  D.fileURL(f, (got, total) => { bar.style.width = (total ? Math.min(100, Math.round((got / total) * 100)) : 40) + '%'; })
     .then((url) => {
       bar.style.width = '100%'; setTimeout(() => { d.querySelector('#fp').hidden = true; }, 300);
       mount(d.querySelector('#facts'), html`<a class="btn primary" href="${page ? `${url}#page=${page}` : url}" target="_blank" rel="noopener">${icon('eye')} ${page ? `Open at slide ${page}` : 'Open'}</a><a class="btn" href="${url}" download="${f.name}">${icon('dl')} Download</a>${page ? html`<p class="small muted" style="margin:0;flex-basis:100%">Slide ${page} is page ${page} of this file. If it opens on the first page (iPad and iPhone do), go to page ${page}.</p>` : ''}`);

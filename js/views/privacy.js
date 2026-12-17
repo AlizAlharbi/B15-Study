@@ -15,7 +15,8 @@ export async function render(el) {
         <p>Your study data is encrypted on your device with a key made from your badge number and password, and only that unreadable copy is stored (Google Cloud database, Dammam).</p>
         <p class="small muted">The site owner can see the name and badge number on your account, when it last synced and on how many devices it is used, and can cancel it. Nobody but you can read your answers, notes or grades. Choose a password you use nowhere else: it cannot be shown or sent to you later.</p></section>
       <section class="card"><h2 style="margin-top:0">${icon('eye')} No tracking</h2>
-        <p>No analytics, no ads, no cookies, no fonts or scripts from other sites. The site only talks to its own address and to the account database.</p>
+        <p>No analytics, no ads, no cookies, no fonts or scripts from other sites. The site only talks to its own address, to the account database and, when you ask B15 AI something, to the AI service.</p>
+        <p><b>B15 AI.</b> A question you ask B15 AI is sent with the slide text it needs to an AI service (Google Gemini; Cloudflare Workers AI as the backup). Your name, badge number, password, progress and notes are not sent, and the chat is not saved. Google may use what is sent through its free service to improve its products, so do not type personal details there.</p>
         <p class="small muted">A strict Content Security Policy blocks outside scripts, and links do not send the site address to other sites.</p></section>
       <section class="card"><h2 style="margin-top:0">${icon('info')} Shared devices</h2>
         <p>On a shared or university computer, press Log out when you finish and tick “Also remove my saved work from this device”.</p>

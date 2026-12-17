@@ -1,4 +1,5 @@
-// Search everything in the block from one box: lectures, past questions, study notes, files, photos, OSCE and your own notes.
+// Search everything in the block from one box: lectures, the text inside every slide, past questions, study notes,
+// files, photos, OSCE and your own notes.
 import * as D from '../data.js';
 import * as store from '../store.js';
 import { html, mount, icon, on, raw, esc, $, fmtDay, fmtSize, debounce } from '../ui.js';
@@ -6,8 +7,9 @@ import { block, questions, tierOf, qFoot, reportMistake } from './common.js';
 import { allNotes } from './mynotes.js';
 import { preview } from './files.js';
 import { openViewer } from './viewer.js';
+import * as S from '../slides.js';
 
-const KINDS = [['all', 'Everything'], ['lec', 'Lectures'], ['q', 'Past questions'], ['note', 'Study notes'], ['file', 'Files'], ['photo', 'Photos'], ['prac', 'PBL, OSCE & CRE'], ['mine', 'My notes']];
+const KINDS = [['all', 'Everything'], ['lec', 'Lectures'], ['slide', 'Inside the slides'], ['q', 'Past questions'], ['note', 'Study notes'], ['file', 'Files'], ['photo', 'Photos'], ['prac', 'PBL, OSCE & CRE'], ['mine', 'My notes']];
 const FIRST = 6; // results shown per group before "Show all"
 const plain = (s) => String(s ?? '').replace(/\*\*/g, '');
 const norm = (s) => plain(s).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '');
@@ -35,6 +37,7 @@ async function buildIndex(bid) {
   for (const l of b.lectures.filter((x) => x.date)) add('lec', `${l.code} · ${l.title}`, [l.who, l.bankTitle !== l.title ? l.bankTitle : ''].filter(Boolean).join(' · '), { href: `#/lecture/${encodeURIComponent(l.code)}`, sub: [l.who, fmtDay(l.date), `Week ${l.week}`].filter(Boolean).join(' · ') });
   const qnt = store.qnotes(bid);
   for (const q of qs) add('q', q.stem, [...q.ch.map((c) => c[1]), q.why, q.lecture, q.papers.join(' '), qnt[q.id] || ''].join(' '), { q, rank: q.n, mine: qnt[q.id] || '' });
+  for (const d of await S.decks(bid).catch(() => [])) for (let p = 0; p < d.pages.length; p++) if (d.pages[p].length > 3) add('slide', `${d.lec ? d.lec + ' · ' : ''}${d.title} · slide ${p + 1}`, d.pages[p].replace(/\n/g, ' · '), { fid: d.f.id, page: p + 1, ocr: d.ocr.has(p + 1), full: d.pages[p], sub: `${d.cat}${d.ocr.has(p + 1) ? ' · text read from a picture, may have small errors' : ''}`, rank: -p / 1000 });
   for (const [code, n] of Object.entries(notes || {})) for (const s of n.slides) add('note', `${code} · slide ${s.s} · ${plain(s.t)}`, [...s.b, s.one, s.hack, s.clin, ...(s.table ? [s.table[0].join(' '), ...s.table[1].map((r) => r.join(' '))] : []), ...s.self.flat()].filter(Boolean).join(' · '), { href: `#/lecture/${encodeURIComponent(code)}`, sub: lecTitle.get(code) || '' });
   for (const f of D.files()) add('file', f.lec && f.note ? f.note : f.name.replace(/\.[^.]+$/, '').replace(/_/g, ' '), `${f.name} ${f.cat}`, { f, sub: `${f.cat.replace(/_/g, ' ')} · ${fmtSize(f.size)}${f.pages ? ` · ${f.pages} pages` : ''}` });
   for (const t of slides?.gallery || []) for (const it of t.items) add('photo', it.cap, t.title, { img: it.img, sub: t.title });
@@ -49,7 +52,7 @@ async function buildIndex(bid) {
 export async function render(el, params) {
   const bid = D.currentBlockId(); const short = D.blockMeta().short;
   let query = params[0] || store.get('search:last', ''); let kind = 'all'; const open = new Set(); let items = null;
-  mount(el, html`<header class="phead"><h1>Search</h1><p class="muted">One box for everything in ${short}: lectures, past questions and their explanations, study notes, files, photos, OSCE steps and your own notes.</p></header>
+  mount(el, html`<header class="phead"><h1>Search</h1><p class="muted">One box for everything in ${short}: lectures, the words inside every slide, past questions and their explanations, study notes, files, photos, OSCE steps and your own notes.</p></header>
     <label class="search big">${icon('search')}<input type="search" id="sq" placeholder="Try: carpal tunnel, gout, axillary nerve, Dr. Bader…" aria-label="Search everything" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></label>
     <div class="chips" id="sk" role="group" aria-label="Show" style="margin-top:14px"></div>
     <div id="sr" aria-live="polite"></div>`);
@@ -65,6 +68,7 @@ export async function render(el, params) {
         <a class="btn sm" href="#/practice/${encodeURIComponent(q.lec)}">${icon('quiz')} Practise this lecture</a>${qFoot(q)}</div></details>`;
     }
     const body = html`<span class="sres-t"><b>${mark(it.title, words)}</b>${it.text && it.kind !== 'file' && it.kind !== 'lec' ? html`<span class="small">${mark(snippet(it.text, words), words)}</span>` : ''}${it.sub ? html`<small class="muted">${it.sub}</small>` : ''}</span>`;
+    if (it.kind === 'slide') return html`<button class="sres row-btn" data-slide="${it.fid}" data-page="${it.page}"><span class="sres-i">${icon('present')}</span>${body}</button>`;
     if (it.kind === 'file') return html`<button class="sres row-btn" data-file="${it.f.id}"><span class="sres-i">${icon('folder')}</span>${body}</button>`;
     if (it.kind === 'photo') return html`<button class="sres row-btn" data-photo="${it.img}" data-cap="${it.title}"><span class="sres-ph"><img data-img="${it.thumb || it.img}" alt=""></span>${body}</button>`;
     return html`<a class="sres row-btn" href="${it.href}"><span class="sres-i">${icon(it.kind === 'lec' ? 'book' : it.kind === 'prac' ? 'steth' : 'note')}</span>${body}</a>`;
@@ -94,6 +98,7 @@ export async function render(el, params) {
   on(el, 'click', '[data-report]', (e, t) => { const it = items?.find((x) => x.kind === 'q' && x.q.id === t.dataset.report); if (it) reportMistake(it.q); });
   on(el, 'click', '[data-kind]', (e, t) => { kind = t.dataset.kind; draw(); });
   on(el, 'click', '[data-more]', (e, t) => { const k = t.dataset.more; open.has(k) ? open.delete(k) : open.add(k); draw(); });
+  on(el, 'click', '[data-slide]', (e, t) => { const f = D.files().find((x) => x.id === t.dataset.slide); const it = items?.find((x) => x.kind === 'slide' && x.fid === t.dataset.slide && x.page === +t.dataset.page); if (f) preview(f, null, { page: +t.dataset.page, text: it?.full || '', ocr: !!it?.ocr }); });
   on(el, 'click', '[data-file]', (e, t) => { const f = D.files().find((x) => x.id === t.dataset.file); if (f) preview(f); });
   on(el, 'click', '[data-photo]', (e, t) => openViewer([{ src: D.imgURL(t.dataset.photo), cap: t.dataset.cap, alt: t.dataset.cap }], { title: t.dataset.cap }));
   draw();

@@ -4,7 +4,8 @@
 //   node tools/build.mjs --source /path/to/source
 //
 // Layout of SOURCE_DIR (never committed: it holds the plaintext):
-//   site.json                     blocks list, announcements, "fb" (database project + web key), "free" (free categories)
+//   site.json                     blocks list, announcements, "fb" (database project + web key), "free" (free categories),
+//                                 "ai" ({ url } of the B15 AI relay, see relay/README.md; paid students only)
 //   .secret/dek.b64               random content key for the paid site, created on first run
 //   .secret/dek-free.b64          a second content key, for the free files only
 //   .secret/free-code.txt         the free code (opens only the free files)
@@ -126,8 +127,13 @@ async function buildBlock(blockId, freeCats) {
   const manifest = { data: {}, img: {}, files: [], offline: 0 }; // offline = bytes a device downloads for "Save for offline use"
   trackChanges(dir);
   for (const f of fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
-    const r = await put(`${blockId}/${f}`, fs.readFileSync(path.join(dir, f)));
+    const buf = fs.readFileSync(path.join(dir, f));
+    // slides.json is the text of the slide files (tools: build/extract_slides.py). When every file in it is a free
+    // file, it is free too, so "search inside the slides" also works for the free code.
+    const free = f === 'slides.json' && freeCats.length > 0 && JSON.parse(buf).files.every((x) => freeCats.includes(x.cat));
+    const r = await put(`${blockId}/${f}`, buf, { free });
     manifest.data[f.replace(/\.json$/, '')] = r.id; manifest.offline += r.stored;
+    if (free) (manifest.fdata ||= {})[f.replace(/\.json$/, '')] = r.id;
   }
   const imgDir = path.join(dir, 'img');
   if (fs.existsSync(imgDir)) for (const f of fs.readdirSync(imgDir).sort()) {
@@ -180,6 +186,7 @@ const site = JSON.parse(fs.readFileSync(path.join(SRC, 'site.json')));
 const fb = site.fb?.project ? { project: site.fb.project, apiKey: site.fb.apiKey || '', ...(typeof args['fb-host'] === 'string' ? { host: args['fb-host'] } : {}), ...(typeof args['auth-host'] === 'string' ? { authHost: args['auth-host'] } : {}) } : null;
 const home = typeof site.home === 'string' ? site.home : null; // the site's own address; the old github.io address sends people there
 const freeCats = freeCode ? site.free?.cats || [] : [];
+if (typeof args['ai-url'] === 'string') site.ai = { url: args['ai-url'] }; // tests: a local relay
 delete site.fb; delete site.free; delete site.sync; delete site.home;
 const index = { built: NOW, site: { ...site, fb, freeKey: freeCode ? FREE.raw : null }, blocks: {} };
 // The free index: only the free files, and nothing else about the site.
@@ -191,8 +198,9 @@ for (const b of site.blocks) {
   const ff = m.files.filter((f) => f.free);
   if (ff.length) {
     freeIndex.site.blocks.push(b);
-    freeIndex.blocks[b.id] = { data: {}, img: {}, files: ff, offline: 0 };
+    freeIndex.blocks[b.id] = { data: { ...(m.fdata || {}) }, img: {}, files: ff, offline: 0 };
     for (const f of ff) { freeIndex.ver[f.id] = VER[f.id]; if (f.thumb) freeIndex.ver[f.thumb] = VER[f.thumb]; }
+    for (const id of Object.values(m.fdata || {})) freeIndex.ver[id] = VER[id];
   }
   console.log(`${b.id}: ${Object.keys(m.data).length} data, ${Object.keys(m.img).length} images, ${m.files.length} files (${ff.length} free)`);
 }

@@ -9,7 +9,7 @@ export async function loadIndex() {
   index = await fetchJSON(mode() === 'paid' ? k.index : k.free.index);
   setVersions(index.ver);
   if (mode() === 'paid' && index.site.freeKey) {
-    const ids = []; for (const b of Object.values(index.blocks)) for (const f of b.files || []) if (f.free) { ids.push(f.id); if (f.thumb) ids.push(f.thumb); }
+    const ids = []; for (const b of Object.values(index.blocks)) { ids.push(...Object.values(b.fdata || {})); for (const f of b.files || []) if (f.free) { ids.push(f.id); if (f.thumb) ids.push(f.thumb); } }
     await useFreeKey(index.site.freeKey, ids);
   }
   return index;
