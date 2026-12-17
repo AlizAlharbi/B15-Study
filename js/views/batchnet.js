@@ -10,7 +10,8 @@ import * as D from '../data.js';
 import { html, mount, icon, on, toast, shuffle, pct, localISO, fmtDay, $ } from '../ui.js';
 import { block, questions, aiQuestions, allQuestions } from './common.js';
 import { runQuiz } from './quiz.js';
-import { db, member, feed } from '../net.js';
+import { db, member, feed, invite, myInvite, badgeHash, myBadgeHash } from '../net.js';
+import { account } from '../sync.js';
 
 export async function render(el, rest, ctx) {
   const b = await block(); const bid = b.block.id;
@@ -18,6 +19,7 @@ export async function render(el, rest, ctx) {
   if (v === 'polls') return polls(el);
   if (v === 'calendar') return calendar(el, b);
   if (v === 'suggest') return suggest(el, b);
+  if (v === 'challenge' && rest?.[0] === 'duel') return duel(el, b, bid, rest[1]);
   if (v === 'challenge') return challenge(el, b, bid, rest?.[0]);
   if (v === 'live') return live(el, b, bid, rest?.[0]);
   if (v === 'health') return health(el, b);
@@ -124,10 +126,35 @@ async function challenge(el, b, bid, token) {
     return;
   }
   const lecs = b.lectures.filter((l) => all.some((q) => q.lec === l.code));
-  mount(el, html`<div class="phead"><h1>Challenge a friend</h1><p class="muted">Answer 10 questions, then send the link to a friend in the batch. They answer the same 10 and you both see who won. Nothing is saved online: the link carries the questions and your score.</p></div>
-    <div class="card stack section"><label class="field">From<select id="cl"><option value="">All lectures (most examined)</option>${lecs.map((l) => html`<option value="${l.code}">${l.code} ${l.title}</option>`)}</select></label>
+  mount(el, html`<div class="phead"><h1>Challenge a friend</h1><p class="muted">Play live against a friend by their badge number: you both get the same 10 questions at the same time and see each other's score as you go. Or send a link they can answer later.</p></div>
+    <div id="duelin"></div>
+    <section class="card stack section duelcard"><h2 style="margin:0">${icon('bolt')} Play now, by badge number</h2>
+      <div class="grid2"><label class="field">Your friend's badge number<input id="db" inputmode="numeric" maxlength="14" placeholder="e.g. 961999"></label><label class="field">Questions from<select id="dl"><option value="">All lectures (most examined)</option>${lecs.map((l) => html`<option value="${l.code}">${l.code} ${l.title}</option>`)}</select></label></div>
+      <label class="field">Your name in the game<input id="dn" maxlength="30" value="${name}"></label>
+      <div class="row"><button class="btn primary" data-duel>${icon('play')} Challenge now</button><span class="small muted">They get a message on B15 Study and join in one tap. 20 seconds a question.</span></div></section>
+    <h2 class="section" style="margin-bottom:8px">Or send a link</h2>
+    <div class="card stack"><label class="field">From<select id="cl"><option value="">All lectures (most examined)</option>${lecs.map((l) => html`<option value="${l.code}">${l.code} ${l.title}</option>`)}</select></label>
     <label class="field">Your name in the challenge<input id="cn" maxlength="30" value="${name}"></label>
     <div class="row end"><button class="btn primary" data-start>${icon('play')} Answer my 10</button></div></div>`);
+  myInvite().then((v) => { const box = $('#duelin', el); if (v && box) mount(box, html`<div class="note ok section"><b>${v.n} challenged you.</b> <a class="btn sm primary" href="#/challenge/duel/${v.r}">${icon('play')} Play now</a></div>`); }).catch(() => {});
+  on(el, 'click', '[data-duel]', async (e, t) => {
+    const badge = $('#db', el).value.replace(/\D/g, ''); const nm = $('#dn', el).value.trim().slice(0, 30) || name || 'A friend';
+    if (badge.length < 4) return toast('Type your friend\'s badge number.');
+    if ((await badgeHash(badge)) === (await myBadgeHash())) return toast('That is your own badge number.');
+    const d = db(); const h = await member(); if (!d || !h) return toast('This needs the internet and your account.');
+    t.disabled = true; store.saveSettings({ name: nm });
+    const lc = $('#dl', el).value; let pool = all.filter((q) => !q.ai && (!lc || q.lec === lc)); if (!lc) pool = pool.sort((x, y) => y.n - x.n).slice(0, 200);
+    const qs = shuffle(pool).slice(0, 10).map((q) => q.id);
+    for (let k = 0; k < 5; k++) {
+      const r = String(Math.floor(100000 + Math.random() * 900000));
+      try {
+        await d.patch(`live/${r}`, { m: h, qs, cur: -1, st: 'lobby', n: 'Duel', t: Date.now(), at: Date.now() }, { pre: { exists: false } });
+        await d.patch(`live/${r}/p/${duelPid()}`, { m: h, n: nm, s: 0, a: {}, t: Date.now() });
+        await invite(badge, r, nm); location.hash = `#/challenge/duel/${r}`; return;
+      } catch (ex) { if (ex.code !== 'conflict') { t.disabled = false; return toast(ex.code === 'denied' ? 'Live challenges are not switched on yet.' : 'Could not start the challenge.'); } }
+    }
+    t.disabled = false;
+  });
   on(el, 'click', '[data-start]', () => {
     const lc = $('#cl', el).value; const nm = $('#cn', el).value.trim().slice(0, 30);
     let pool = all.filter((q) => !q.ai && (!lc || q.lec === lc)); if (!lc) pool = pool.sort((x, y) => y.n - x.n).slice(0, 200);
@@ -142,6 +169,62 @@ async function challenge(el, b, bid, token) {
     on(el, 'click', '[data-copy]', () => navigator.clipboard?.writeText(url).then(() => toast('Link copied'), () => { $('#cu', el).select(); }));
     on(el, 'click', '[data-sh]', () => navigator.share({ title: 'B15 Study challenge', text: 'Beat my score on B15 Study', url }).catch(() => {}));
   }
+}
+
+// ------------------------------------------------------------------ duel: two students, same 10 questions, same time
+const duelPid = () => { const p = store.get('ui:livepid', null) || store.uid(); store.set('ui:livepid', p); return p; };
+async function duel(el, b, bid, r) {
+  const d = db(); if (!d || !/^\d{6}$/.test(r || '')) { mount(el, html`<h1>Challenge</h1>${offline('A live challenge')}`); return; }
+  const all = (await allQuestions()).filter((q) => !q.short && q.ch?.length); const byId = new Map(all.map((q) => [q.id, q]));
+  const me = duelPid(); const SECS = 20; const X = await import('../access.js');
+  let R = null; let ps = []; let i = 0; let qAt = 0; let mine = { s: 0, a: {} }; let timer = null; let poll = null; let joined = false; let lastSig = '';
+  const stop = () => { clearInterval(timer); clearInterval(poll); };
+  const load = async () => { const x = await d.get(`live/${r}`).catch(() => null); R = x ? X.fromDoc(x) : null; ps = R ? await d.list(`live/${r}/p`).catch(() => ps) : []; };
+  await load();
+  if (!R) { mount(el, html`<h1>Challenge</h1><p class="muted">This challenge is over or the link is wrong. <a href="#/challenge">Start a new one</a>.</p>`); return; }
+  const qs = (R.qs || []).map((id) => byId.get(id)).filter(Boolean);
+  const other = () => ps.find((p) => p.id !== me);
+  const meP = () => ps.find((p) => p.id === me);
+  joined = !!meP(); if (meP()) { mine = { s: meP().s || 0, a: meP().a || {} }; i = Object.keys(mine.a).length; }
+  const save = async () => { const h = await member(); if (!h) return; try { await d.patch(`live/${r}/p/${me}`, { m: h, n: store.settings().name || 'Student', s: mine.s, a: mine.a, t: Date.now() }); } catch { toast('Your answer did not reach the game.'); } };
+  const vs = () => { const o = other(); const on = o ? Object.keys(o.a || {}).length : 0; return html`<div class="duelvs"><div class="me"><span>You</span><b>${mine.s}</b><small>${Object.keys(mine.a).length}/${qs.length}</small></div><span class="vs">vs</span><div><span>${o?.n || 'Waiting…'}</span><b>${o ? o.s : '–'}</b><small>${o ? `${on}/${qs.length}` : ''}</small></div></div>`; };
+  const draw = () => {
+    const o = other(); const startIn = R.st === 'q' ? Math.ceil((R.at - Date.now()) / 1000) : null;
+    if (!joined) { mount(el, html`<div class="phead"><h1>Live challenge</h1><p class="muted">${ps[0]?.n || 'A friend'} challenged you: ${qs.length} questions, ${SECS} seconds each, at the same time.</p></div><button class="btn primary" data-join>${icon('play')} Join and play</button>`); return; }
+    if (R.st === 'lobby' || (startIn != null && startIn > 0)) { mount(el, html`<div class="phead"><h1>Live challenge</h1></div>${vs()}<div class="card section" style="text-align:center">${startIn > 0 ? html`<div class="bignum">${startIn}</div><p>Get ready…</p>` : html`<p>Waiting for ${o ? o.n : 'your friend'} to join…</p><p class="small muted">They got a message on B15 Study. You can also send them this link: <code>${location.origin}${location.pathname}#/challenge/duel/${r}</code></p>`}</div>`); return; }
+    if (i >= qs.length) {
+      const od = o && Object.keys(o.a || {}).length >= qs.length; const idle = o && Date.now() - (o.t || 0) > 60000;
+      mount(el, html`<div class="phead"><h1>${!od && !idle ? 'Done! Waiting for your friend…' : mine.s > (o?.s || 0) ? 'You won!' : mine.s === (o?.s || 0) ? 'A draw!' : `${o?.n || 'Your friend'} won`}</h1></div>${vs()}
+        <div class="scroll section"><table class="small"><thead><tr><th>#</th><th>Question</th><th>You</th><th>${o?.n || 'Friend'}</th></tr></thead><tbody>${qs.map((q, k) => html`<tr><td>${k + 1}</td><td>${String(q.stem).slice(0, 80)}…</td><td>${mine.a[q.id] ? (mine.a[q.id].p ? '✓' : '✗') : '–'}</td><td>${o?.a?.[q.id] ? (o.a[q.id].p ? '✓' : '✗') : '–'}</td></tr>`)}</tbody></table></div>
+        <div class="row"><a class="btn primary" href="#/challenge">${icon('bolt')} New challenge</a></div>`); return;
+    }
+    const q = qs[i]; const left = Math.max(0, SECS - Math.floor((Date.now() - qAt) / 1000)); const got = mine.a[q.id];
+    mount(el, html`${vs()}<article class="card section"><div class="spread"><b>Question ${i + 1} / ${qs.length}</b><span class="timer ${left <= 5 ? 'low' : ''}">${got ? '' : left + 's'}</span></div><p class="q">${q.stem}</p>
+      <div class="opts">${q.ch.map(([l, t]) => html`<button class="opt ${got ? (q.key.includes(l) ? 'right' : got.c === l ? 'wrong' : '') : ''}" data-da="${l}" ${got ? 'disabled' : ''}><span class="l">${l}</span><span class="t">${t}</span></button>`)}</div>
+      ${got ? html`<div class="row end"><button class="btn primary" data-dnext>${i + 1 >= qs.length ? 'See the result' : 'Next'} ${icon('right')}</button></div>` : ''}</article>`);
+  };
+  const answer = async (l) => {
+    const q = qs[i]; if (!q || mine.a[q.id]) return; const secs = (Date.now() - qAt) / 1000; const ok = l && q.key.includes(l);
+    const p = ok ? Math.max(100, Math.round(1000 - (secs / SECS) * 900)) : 0;
+    mine.a = { ...mine.a, [q.id]: { c: l || '', p } }; mine.s += p; draw(); save();
+    setTimeout(() => { if (qs[i] === q) { i++; qAt = Date.now(); draw(); } }, ok ? 1200 : 2200);
+  };
+  const tick = async () => {
+    await load(); if (!R) return;
+    if (R.st === 'lobby' && ps.length >= 2) { try { await d.patch(`live/${r}`, { st: 'q', cur: 0, at: Date.now() + 4000 }, { only: ['st', 'cur', 'at'] }); await load(); } catch { /* the other device did it */ } }
+    if (R.st === 'q' && !qAt && Date.now() >= R.at) qAt = Date.now();
+    const sig = `${R.st}:${ps.map((p) => `${p.id}${p.s}${Object.keys(p.a || {}).length}`).join()}`; if (sig !== lastSig || R.st === 'q') { lastSig = sig; if (!el.querySelector('[data-dnext]') || i >= qs.length) draw(); else { const v = el.querySelector('.duelvs'); if (v) v.outerHTML = vs().toString(); } }
+  };
+  timer = setInterval(() => {
+    if (!R || R.st !== 'q' || !joined) return; if (!qAt && Date.now() >= R.at) { qAt = Date.now(); draw(); }
+    if (qAt && i < qs.length && !mine.a[qs[i].id]) { const left = SECS - Math.floor((Date.now() - qAt) / 1000); if (left <= 0) answer(null); else { const tm = el.querySelector('.timer'); if (tm) { tm.textContent = left + 's'; tm.classList.toggle('low', left <= 5); } } }
+    if (R.at > Date.now() && el.querySelector('.bignum')) el.querySelector('.bignum').textContent = Math.ceil((R.at - Date.now()) / 1000);
+  }, 250);
+  draw(); poll = setInterval(tick, 1500); tick();
+  on(el, 'click', '[data-join]', async () => { joined = true; await save(); await tick(); draw(); });
+  on(el, 'click', '[data-da]', (e, t) => answer(t.dataset.da));
+  on(el, 'click', '[data-dnext]', () => { i++; qAt = Date.now(); draw(); });
+  return stop;
 }
 
 // ------------------------------------------------------------------ live group quiz

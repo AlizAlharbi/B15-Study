@@ -214,6 +214,15 @@ function askLogout() {
 }
 document.addEventListener('b15:logout', askLogout);
 
+// A friend's live challenge: a banner with "Play now" on whatever page is open.
+window.addEventListener('b15:duel', (e) => {
+  const v = e.detail; document.querySelector('.duelping')?.remove();
+  const n = document.createElement('div'); n.className = 'duelping'; n.setAttribute('role', 'alert');
+  mount(n, html`<span>${icon('bolt')} <b>${v.n}</b> challenged you to a live quiz</span><a class="btn sm primary" href="#/challenge/duel/${v.r}">Play now</a><button class="btn ghost sm" aria-label="Dismiss">${icon('x')}</button>`);
+  n.querySelector('button').onclick = () => n.remove(); n.querySelector('a').onclick = () => n.remove();
+  document.body.append(n); setTimeout(() => n.remove(), 120000);
+});
+
 // ---------------- B15 AI from any page: a side panel with the same chat; on a lecture page it reads that lecture.
 let aiCtx = null; let aiStop = null;
 function aiFab(view, rest, free) {
@@ -407,7 +416,7 @@ async function start() {
   updater.startUpdater({ loadAllViews, beforeReload: endView });
   sync.start({ onRemote: syncArrived, onSignedOut: signedOut });
   verify();
-  if (sync.enabled()) import('./net.js').then((m) => { m.pingUse().catch(() => {}); m.watchFeed(); }).catch(() => {});
+  if (sync.enabled()) import('./net.js').then((m) => { m.pingUse().catch(() => {}); m.watchFeed(); m.watchDuels(); }).catch(() => {});
   if (!verifyTimer) { verifyTimer = setInterval(verify, 1800000); document.addEventListener('visibilitychange', () => { if (!document.hidden) verify(); }); }
 }
 let verifyTimer = 0;

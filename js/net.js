@@ -71,3 +71,60 @@ export async function homeCard() {
     ${polls.length ? html`<a class="row-btn" href="#/polls" style="margin-top:10px">${icon('vote')} <span><b>${polls.length} poll${polls.length > 1 ? 's' : ''} waiting for your vote</b><br><small class="muted">${polls[0].q}</small></span></a>` : ''}
     ${cal.length ? html`<a class="row-btn" href="#/calendar" style="margin-top:10px">${icon('cal')} <span><b>${cal.length} schedule change${cal.length > 1 ? 's' : ''} this week</b><br><small class="muted">${cal[0].title}</small></span></a>` : ''}</section>`;
 }
+
+// ----- Challenge by badge number. A student is found by inv/<sha256('b15badge:' + badge)>, which holds the latest
+// invitation to a duel room (a live/<room> quiz for two). Only someone who knows the badge number can find it.
+export const badgeHash = (badge) => X.sha256Hex('b15badge:' + String(badge || '').replace(/\D/g, ''));
+export async function myBadgeHash() { const a = account(); return a?.badge ? badgeHash(a.badge) : null; }
+/** Sends an invitation to the badge number's owner. */
+export async function invite(badge, room, name) {
+  const h = await member(); const d = db(); if (!h || !d) throw Object.assign(new Error('offline'), { code: 'offline' });
+  const bh = await badgeHash(badge);
+  await d.patch(`inv/${bh}`, { m: h, n: String(name || 'A friend').slice(0, 30), r: room, t: Date.now() });
+}
+/** The newest invitation for this student (under 10 minutes old), or null. */
+export async function myInvite() {
+  const d = db(); const bh = await myBadgeHash(); if (!d || !bh) return null;
+  const x = await d.get(`inv/${bh}`).catch(() => null); if (!x) return null;
+  const v = X.fromDoc(x); return v && v.r && Date.now() - (v.t || 0) < 600000 ? v : null;
+}
+/** While the site is open: a toast (and a notification, if allowed) when a friend challenges this student. */
+let duelWatch = 0;
+export function watchDuels() {
+  if (duelWatch) return;
+  const check = async () => {
+    if (document.hidden && !(store.settings().notify && 'Notification' in window && Notification.permission === 'granted')) return;
+    const v = await myInvite(); if (!v) return;
+    const seen = store.get('ui:duelSeen', ''); const key = `${v.r}:${v.t}`; if (seen === key) return;
+    store.set('ui:duelSeen', key);
+    window.dispatchEvent(new CustomEvent('b15:duel', { detail: v }));
+    if (document.hidden && store.settings().notify && 'Notification' in window && Notification.permission === 'granted') {
+      try { const reg = await navigator.serviceWorker?.getRegistration?.(); const o = { body: 'Tap to play now', tag: 'duel', icon: 'icons/icon-192.png' }; if (reg) await reg.showNotification(`${v.n} challenged you`, o); else new Notification(`${v.n} challenged you`, o); } catch { /* not allowed */ }
+    }
+  };
+  setTimeout(check, 4000); duelWatch = setInterval(check, 20000);
+}
+
+// ----- the shared Doctor's notes board: dn/<id> = { m, c: the note encrypted with the content key, t, k }.
+// k = sha256(p) where p is a secret only the writer's device knows; the writer removes a note by blanking it with p.
+const dnKey = async () => { const k = store.loadKey(); return k ? X.unb64(k) : null; };
+export async function boardList() {
+  const d = db(); const key = await dnKey(); if (!d || !key) return null;
+  const rows = await d.list('dn').catch(() => null); if (!rows) return null;
+  const out = [];
+  for (const r of rows) { if (!r.c) continue; try { out.push({ id: r.id, t: r.t, ...(await X.unwrapJSON(key, r.c, 'dn')) }); } catch { /* not for this key */ } }
+  return out.sort((a, b) => b.t - a.t);
+}
+export async function boardAdd(note) {
+  const h = await member(); const d = db(); const key = await dnKey(); if (!h || !d || !key) throw Object.assign(new Error('offline'), { code: 'offline' });
+  const id = store.uid(); const p = store.uid() + store.uid();
+  const c = await X.wrapJSON(key, { n: String(note.n || '').slice(0, 30), lec: note.lec, tags: (note.tags || []).slice(0, 5), x: String(note.x).slice(0, 4000) }, 'dn');
+  await d.patch(`dn/${id}`, { m: h, c, t: Date.now(), k: await X.sha256Hex(p) }, { pre: { exists: false } });
+  store.set('ui:dnMine', { ...store.get('ui:dnMine', {}), [id]: p }); return id;
+}
+export async function boardRemove(id) {
+  const d = db(); const p = store.get('ui:dnMine', {})[id]; if (!d || !p) throw new Error('not yours');
+  await d.patch(`dn/${id}`, { c: '', p }, { only: ['c', 'p'] });
+  const m = store.get('ui:dnMine', {}); delete m[id]; store.set('ui:dnMine', m);
+}
+export const boardMine = (id) => !!store.get('ui:dnMine', {})[id];
