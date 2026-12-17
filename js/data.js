@@ -18,7 +18,10 @@ export async function loadIndex() {
 export const isFree = () => !!index?.free;
 export const site = () => index.site;
 /** Is there a B15 AI to show? The class service is switched on, or this device holds the student's own AI key. */
-export const aiShown = () => { if (!index || index.free) return false; if (index.site?.ai?.url) return true; try { return !!localStorage.getItem('b15dev:aikey'); } catch { return false; } };
+/** The B15 AI page is in the menu for every account (never with the free code); it explains itself when it cannot answer yet. */
+export const aiShown = () => !!index && !index.free;
+/** Can B15 AI answer right now: the class service is on, or this device holds the student's own key. */
+export const aiUsable = () => { if (!aiShown()) return false; if (index.site?.ai?.url) return true; try { return !!localStorage.getItem('b15dev:aikey'); } catch { return false; } };
 export const blocks = () => index.site.blocks.filter((b) => index.blocks[b.id]);
 export const built = () => index.built;
 export function currentBlockId() {
