@@ -28,6 +28,14 @@ const NAV = [
   { r: 'highyield', t: 'High-yield', i: 'star' },
   { r: 'pbl', t: 'PBL cases', i: 'users' },
   { r: 'flashcards', t: 'Flashcards', i: 'cards', tab: 'Cards' },
+  { r: 'mindmap', t: 'Mind maps', i: 'route' },
+  { r: 'compare', t: 'Tell them apart', i: 'table' },
+  { r: 'pathways', t: 'Pathways', i: 'layers' },
+  { r: 'labvalues', t: 'Lab values', i: 'flask' },
+  { sep: 'Anatomy tools', cat: 'anat' },
+  { r: 'nerves', t: 'Nerve injuries', i: 'nerve' },
+  { r: 'muscles', t: 'Muscle drill', i: 'muscle' },
+  { r: 'dermatomes', t: 'Dermatomes & myotomes', i: 'map' },
   { r: '3d', t: '3D models', i: 'cube' },
   { sep: 'Test yourself', cat: 'test' },
   { r: 'practice', t: 'Question bank', i: 'quiz', tab: 'Questions' },
@@ -79,7 +87,7 @@ function paintNav() {
 async function newsDot() { try { const n = await (await import('./views/news.js')).unseen(); for (const a of document.querySelectorAll('[data-r="news"]')) a.toggleAttribute('data-dot', n > 0); } catch { /* not unlocked yet */ } }
 document.addEventListener('b15:news-seen', () => { for (const a of document.querySelectorAll('[data-r="news"]')) a.removeAttribute('data-dot'); });
 const VIEWS = {
-  home: () => import('./views/home.js'), tools: () => import('./views/tools.js'), examday: () => import('./views/examday.js'), report: () => import('./views/report.js'), badges: () => import('./views/badges.js'), qotd: () => import('./views/qotd.js'), adaptive: () => import('./views/adaptive.js'), rapid: () => import('./views/games.js'), cloze: () => import('./views/games.js'), odd: () => import('./views/games.js'), patterns: () => import('./views/patterns.js'), search: () => import('./views/search.js'), ai: () => import('./views/ai.js'), news: () => import('./views/news.js'), pbl: () => import('./views/pbl.js'), mistakes: () => import('./views/mistakes.js'), flagged: () => import('./views/flagged.js'), highyield: () => import('./views/highyield.js'), plan: () => import('./views/plan.js'), schedule: () => import('./views/schedule.js'), lectures: () => import('./views/lectures.js'),
+  home: () => import('./views/home.js'), nerves: () => import('./views/learntools.js'), muscles: () => import('./views/learntools.js'), dermatomes: () => import('./views/learntools.js'), labvalues: () => import('./views/learntools.js'), pathways: () => import('./views/learntools.js'), compare: () => import('./views/learntools.js'), mindmap: () => import('./views/learntools.js'), tools: () => import('./views/tools.js'), examday: () => import('./views/examday.js'), report: () => import('./views/report.js'), badges: () => import('./views/badges.js'), qotd: () => import('./views/qotd.js'), adaptive: () => import('./views/adaptive.js'), rapid: () => import('./views/games.js'), cloze: () => import('./views/games.js'), odd: () => import('./views/games.js'), patterns: () => import('./views/patterns.js'), search: () => import('./views/search.js'), ai: () => import('./views/ai.js'), news: () => import('./views/news.js'), pbl: () => import('./views/pbl.js'), mistakes: () => import('./views/mistakes.js'), flagged: () => import('./views/flagged.js'), highyield: () => import('./views/highyield.js'), plan: () => import('./views/plan.js'), schedule: () => import('./views/schedule.js'), lectures: () => import('./views/lectures.js'),
   lecture: () => import('./views/lectures.js'), checklist: () => import('./views/checklist.js'), practice: () => import('./views/practice.js'), aiq: () => import('./views/aiq.js'), exam: () => import('./views/exam.js'),
   flashcards: () => import('./views/flashcards.js'), ospe: () => import('./views/ospe.js'), atlas: () => import('./views/atlas.js'),
   slides: () => import('./views/slides.js'), osce: () => import('./views/osce.js'), cds: () => import('./views/cds.js'), cre: () => import('./views/cre.js'), '3d': () => import('./views/lab3d.js'),

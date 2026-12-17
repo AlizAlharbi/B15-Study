@@ -8,7 +8,7 @@ import { preview } from './files.js';
 export const codesMatch = (bankCode, code) => bankCode.split(' + ').includes(code);
 
 export async function render(el, params, ctx) {
-  if (ctx.view === 'lecture' && params[0]) return lecture(el, params[0]);
+  if (ctx.view === 'lecture' && params[0]) return lecture(el, params[0], params[1]);
   const [b, tps] = await Promise.all([block(), topics()]);
   const today = localISO(); const qst = store.qstat(b.block.id); const qs = await questions(); const ck = store.get(`check:${b.block.id}`, {});
   const byWeek = new Map();
@@ -32,7 +32,7 @@ export async function render(el, params, ctx) {
   $('#q', el).addEventListener('input', (e) => { query = e.target.value.trim().toLowerCase(); draw(); });
 }
 
-async function lecture(el, code) {
+async function lecture(el, code, slideNo) {
   const [b, qs, notes] = await Promise.all([block(), questions(), D.data('notes')]);
   const l = b.lectures.find((x) => x.code === code) || { code, title: code };
   const n = notes?.[code];
@@ -49,16 +49,18 @@ async function lecture(el, code) {
     ${margins.length ? html`<div class="note info" style="margin-top:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1 1 260px"><b>Files for this lecture</b>${margins.some((f) => /margins/i.test(f.cat)) ? html` · the margins version has every past bank question beside its slide, with explanations and high-yield points.` : ''}</span>${margins.sort((x, y) => (/margins/i.test(y.cat) ? 1 : 0) - (/margins/i.test(x.cat) ? 1 : 0)).map((f) => html`<button class="btn ${/margins/i.test(f.cat) ? 'primary' : ''} sm" data-mf="${f.id}">${icon('eye')} ${/margins/i.test(f.cat) ? 'Margins' : /slides/i.test(f.cat) ? 'Original slides' : f.cat}${/\((text|graphic) version\)/.test(f.note || '') ? ' · ' + f.note.match(/\((text|graphic)/)[1] : ''}</button>`)}</div>` : ''}
     <div class="row" style="margin-top:14px"><span class="small muted">My checklist:</span><button class="tick" data-t="s" aria-pressed="${String(!!ck.s)}">${icon('check')} Studied</button><button class="tick rev" data-t="r" aria-pressed="${String(!!ck.r)}">${icon('check')} Revised</button></div>
 
+    ${n ? html`<div class="row" style="margin-top:12px"><a class="btn sm" href="#/mindmap/${encodeURIComponent(code)}">${icon('map')} Mind map</a></div>` : ''}<div id="related"></div>
     <section class="section" id="my"><h2>${icon('note')} Doctor’s notes</h2><p class="muted small">What the doctor stressed in class — saved on this device. Use “Share” to send them to your group, or to the site owner to publish for everyone.</p><div id="ne"></div></section>
 
     ${n ? html`<section class="section"><h2>${icon('book')} Study notes (slide by slide)</h2><p class="muted small">From the annotated lecture “${n.source.replace(/_/g, ' ')}” (slides first; tags show anything added from textbooks).</p>
-      <div class="stack">${n.slides.map((s) => html`<details class="card slide-note" ${s.s <= 2 ? 'open' : ''}><summary><b>Slide ${s.s} · ${rich(s.t)}</b></summary><div class="rich" style="margin-top:10px">
+      <div class="stack">${n.slides.map((s) => html`<details class="card slide-note" id="slide-${s.s}" ${s.s <= 2 || String(s.s) === slideNo ? 'open' : ''}><summary><b>Slide ${s.s} · ${rich(s.t)}</b></summary><div class="rich" style="margin-top:10px">
         <ul>${s.b.map((x) => html`<li>${rich(x)}</li>`)}</ul>
         ${s.table ? html`<div class="scroll"><table><thead><tr>${s.table[0].map((c) => html`<th>${rich(c)}</th>`)}</tr></thead><tbody>${s.table[1].map((r) => html`<tr>${r.map((c) => html`<td>${rich(c)}</td>`)}</tr>`)}</tbody></table></div>` : ''}
         ${s.one ? html`<p class="small"><b>In one line:</b> ${rich(s.one)}</p>` : ''}
         ${s.hack ? html`<div class="hack small"><b>Memory hack:</b> ${rich(s.hack)}</div>` : ''}
         ${s.clin ? html`<div class="clin small" style="margin-top:8px"><b>Clinical link:</b> ${rich(s.clin)}</div>` : ''}
         ${s.self.length ? html`<div style="margin-top:8px">${s.self.map(([q, a]) => html`<details class="small"><summary>Self-test: ${rich(q)}</summary><p>${rich(a)}</p></details>`)}</div>` : ''}
+        <p style="margin:10px 0 0" class="noprint"><a class="btn sm ghost" href="#/ai/${encodeURIComponent(code)}/${encodeURIComponent(`Explain slide ${s.s} (“${String(s.t).replace(/\*\*/g, '')}”) of this lecture simply, as if to a first-year student, in a few short points. Use only what the lecture says.`)}">${icon('spark')} Explain it simply</a></p>
       </div></details>`)}</div></section>` : html`<section class="section"><div class="note">Slide-by-slide study notes for this lecture aren’t published yet. Its past questions and your own notes are below.</div></section>`}
 
     <section class="section"><h2>${icon('quiz')} Past questions (${lq.length})</h2>
@@ -68,6 +70,12 @@ async function lecture(el, code) {
   on(el, 'click', '[data-report]', (e, t) => { const q = lq.find((x) => x.id === t.dataset.report); if (q) reportMistake(q); });
   const ne = $('#ne', el);
   noteEditor(ne, b.block.id, code, l.title);
+  if (slideNo) { const d = el.querySelector(`#slide-${CSS.escape(slideNo)}`); if (d) { d.open = true; setTimeout(() => d.scrollIntoView({ block: 'start' }), 60); } }
+  import('../crosslinks.js').then(async (m) => {
+    const rel = await m.related(code); const box = el.querySelector('#related'); if (!rel.length || !box) return;
+    const title = (c) => b.lectures.find((x) => x.code === c)?.title || c;
+    mount(box, html`<section class="section"><h2>${icon('route')} Related lectures</h2><p class="muted small">These lectures share key terms with this one, so the exam can link them.</p><div class="stack">${rel.map((r) => html`<div class="card"><a href="#/lecture/${encodeURIComponent(r.code)}"><b>${r.code} · ${title(r.code)}</b></a><div class="small" style="margin-top:6px">${r.shared.slice(0, 6).map((x) => html`<a class="pill" href="#/lecture/${encodeURIComponent(r.code)}/${x.there}" title="Slide ${x.there} there">${x.t}</a> `)}${r.shared.length > 6 ? html`<span class="muted">+${r.shared.length - 6} more</span>` : ''}</div></div>`)}</div></section>`);
+  }).catch(() => {});
   on(el, 'click', '[data-mf]', (e, t) => preview(D.files().find((f) => f.id === t.dataset.mf)));
   on(el, 'click', '.tick[data-t]', (e, t) => {
     const m = store.tickLecture(b.block.id, code, t.dataset.t);

@@ -185,6 +185,8 @@ export async function render(el, params = []) {
   on(el, 'click', '[data-copy]', (e, t) => { const m = chat.msgs[+t.dataset.copy]; if (!m) return; navigator.clipboard?.writeText(m.t.replace(/\s*\[\d+\]/g, '')).then(() => toast('Copied'), () => toast('Could not copy')); });
   on(el, 'click', '.cite', (e, t) => { const m = chat.msgs[+t.closest('.aim')?.dataset.i]; const h = m?.src?.[+t.dataset.c - 1]; if (h) openSource(h); });
   draw({ stick: false }); showLeft();
+  // "Explain it simply" from a lecture note: #/ai/<lecture>/<question> asks at once
+  if (params[1] && ready && !keyPage) { let q = ''; try { q = decodeURIComponent(params[1]); } catch { q = ''; } if (q && !chat.msgs.some((m) => m.r === 'u' && m.t === q)) send(q.slice(0, 2000)); }
   if (ready && chat.left == null) AI.left().then((r) => { if (r && el.isConnected) { chat.left = r.left; showLeft(); } });
   return () => { if (busy) busy.abort(); };
 }
