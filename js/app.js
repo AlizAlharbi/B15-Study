@@ -15,7 +15,7 @@ const NAV = [
   { r: 'home', t: 'Home', i: 'home', tab: 'Home' },
   { r: 'news', t: 'News', i: 'bell' },
   { r: 'search', t: 'Search', i: 'search' },
-  { r: 'ai', t: 'B15 AI', i: 'spark', when: () => !!D.site()?.ai?.url },
+  { r: 'ai', t: 'B15 AI', i: 'spark', when: () => D.aiShown() },
   { sep: 'Plan', cat: 'plan' },
   { r: 'plan', t: 'Study plan', i: 'flag' },
   { r: 'schedule', t: 'Schedule', i: 'cal', tab: 'Schedule' },
@@ -176,7 +176,7 @@ document.addEventListener('b15:logout', askLogout);
 // ---------------- shell
 function shell() {
   const blocks = D.blocks(); const cur = D.currentBlockId();
-  const navHTML = GROUPS.map((g) => html`<div class="navg" data-cat="${g.cat}" ${g.sep ? raw(`data-g="${g.cat}"`) : ''}>${g.sep ? html`<button type="button" class="sep" aria-expanded="true" aria-controls="ng-${g.cat}"><i></i><span>${g.sep}</span>${icon('right')}</button>` : ''}<div class="navitems" id="ng-${g.cat}">${g.items.filter((n) => !n.when || n.when()).map((n) => html`<a href="#/${n.r}" data-r="${n.r}" data-cat="${n.cat}">${icon(n.i)}<span>${n.t}</span></a>`)}</div></div>`);
+  const navHTML = GROUPS.map((g) => html`<div class="navg" data-cat="${g.cat}" ${g.sep ? raw(`data-g="${g.cat}"`) : ''}>${g.sep ? html`<button type="button" class="sep" aria-expanded="true" aria-controls="ng-${g.cat}"><i></i><span>${g.sep}</span>${icon('right')}</button>` : ''}<div class="navitems" id="ng-${g.cat}">${g.items.map((n) => html`<a href="#/${n.r}" data-r="${n.r}" data-cat="${n.cat}" ${n.when && !n.when() ? 'hidden' : ''}>${icon(n.i)}<span>${n.t}</span></a>`)}</div></div>`);
   mount(app, html`<div class="shell">
     <aside class="side" id="side" aria-label="Main menu">
       <a class="brand" href="#/home"><img class="logo img" src="icons/logo-192.webp" alt="" width="44" height="44"><span><b>B15 Study</b><small>KSAU-HS · Batch 15</small></span></a>
@@ -344,6 +344,8 @@ async function start() {
 let verifyTimer = 0;
 
 window.addEventListener('hashchange', route);
+// the student's own AI key was saved or removed: show or hide the B15 AI menu entry
+window.addEventListener('b15:aikey', () => { for (const a of document.querySelectorAll('.navitems a[data-r="ai"]')) a.hidden = !D.aiShown(); });
 // Tapping the menu link of the page you are on (e.g. from inside a quiz or simulator) brings you back to its start.
 document.addEventListener('click', (e) => {
   const a = e.target.closest?.('a[href^="#"]'); if (!a || e.defaultPrevented) return;

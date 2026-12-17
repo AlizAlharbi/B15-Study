@@ -1,13 +1,19 @@
-// B15 AI, the part that talks to the relay (relay/worker.js). The site holds no AI key: it sends the question and
-// the slides it picked to the relay, which checks the student's account, counts the question and asks the AI.
-// What leaves this device: the question, the earlier turns of this chat, the text of the picked slides and the
-// id of the student's code (not their name, badge number or password).
+// B15 AI, the part that asks. Two ways:
+//  - the class service: the relay (relay/worker.js) holds the AI key. The site sends the question and the sources
+//    it picked; the relay checks the student's account, counts the question and asks the AI.
+//  - the student's own AI key (js/aikey.js): the same question goes straight from this device to that company.
+// What leaves this device: the question, the earlier turns of this chat, the text of the picked sources and, for
+// the class service, the id of the student's code (not their name, badge number or password).
 import * as D from './data.js';
-import * as S from './slides.js';
+import * as SRC from './aisrc.js';
+import * as K from './aikey.js';
+import { SYSTEM, prompt } from './aiprompt.js';
 import { account } from './sync.js';
 
 export const relay = () => { const u = D.site()?.ai?.url; return typeof u === 'string' && /^https:\/\/|^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(u) ? u.replace(/\/+$/, '') : null; };
-export const available = () => !!relay() && !!account() && !D.isFree();
+/** Is the student using their own key right now? (never with the free code) */
+export const own = () => !D.isFree() && !!account() && K.active();
+export const available = () => !!account() && !D.isFree() && (!!relay() || K.active());
 
 const WHY = {
   account: 'Your account could not be checked. Log out and in again, then try once more.',
@@ -32,29 +38,12 @@ async function post(path, body, signal) {
 }
 /** Questions left today, or null when it cannot be asked. */
 export async function left() {
-  const a = account(); if (!relay() || !a) return null;
+  const a = account(); if (!relay() || !a || own()) return null;
   try { return await (await post('/left', { c: a.cid })).json(); } catch { return null; }
 }
 
-const label = (h) => `${h.deck.lec ? h.deck.lec + ' ' : ''}${h.deck.title}, slide ${h.page}`;
-/** Picks the slides for a question. scope = a deck index (one lecture file) or null (every lecture). */
-export async function pick(question, { scope = null, earlier = '' } = {}) {
-  if (scope != null) {
-    const d = (await S.decks()).find((x) => x.i === scope); if (!d) return [];
-    const out = []; let n = 0;
-    for (let p = 0; p < d.pages.length; p++) { const t = d.pages[p]; if (t.length < 12) continue; if (n + t.length > 110000) break; n += t.length; out.push({ deck: d, page: p + 1, text: t, ocr: d.ocr.has(p + 1) }); }
-    return out;
-  }
-  // every lecture: the slides most about the question (and about the question before it, for a follow-up)
-  const top = await S.rank(question + ' ' + earlier, { limit: 14 });
-  // a slide rarely stands alone: add the slide after each of the best three, when it is not there already
-  const have = new Set(top.map((h) => h.deck.i + ':' + h.page));
-  for (const h of top.slice(0, 3)) {
-    const k = h.deck.i + ':' + (h.page + 1); const t = h.deck.pages[h.page];
-    if (t && t.length > 25 && !have.has(k)) { have.add(k); top.push({ deck: h.deck, page: h.page + 1, text: t, ocr: h.deck.ocr.has(h.page + 1) }); }
-  }
-  return top;
-}
+/** Picks the sources for a question. scope = a deck index (one lecture) or null (everything on the site). */
+export const pick = (question, o) => SRC.pick(question, o);
 
 /** Reads the relay's answer as it arrives. Two formats, named by the x-ai header: Google's and Cloudflare's. */
 async function readStream(r, onText, signal) {
@@ -85,14 +74,24 @@ async function readStream(r, onText, signal) {
   return { text, via, stop, blocked };
 }
 
-/** Asks. hist = earlier turns [{ r: 'u' | 'a', t }]. -> { text, sources, via, left, cut, note }. */
+/** Asks. hist = earlier turns [{ r: 'u' | 'a', t }]. -> { text, sources, via, left, cut, note, model }. */
 export async function ask({ question, hist = [], scope = null, onText, onSources, signal }) {
-  const a = account(); if (!relay() || !a) throw new AiError('setup');
+  const a = account(); const mine = own();
+  if (!a || (!mine && !relay())) throw new AiError('setup');
   const lastQ = [...hist].reverse().find((h) => h.r === 'u')?.t || '';
   const sources = await pick(question, { scope, earlier: scope == null ? lastQ : '' });
   onSources?.(sources);
-  const body = { c: a.cid, q: question.slice(0, 2000), hist: hist.slice(-8).map((h) => ({ r: h.r, t: h.r === 'a' ? h.t.replace(/\s*\[\d+\]/g, '') : h.t })), src: sources.map((h) => ({ k: label(h), t: h.text, ...(h.ocr ? { p: true } : {}) })) };
-  const r = await post('/ask', body, signal);
+  const q = question.slice(0, 2000);
+  const turns = hist.slice(-8).map((h) => ({ r: h.r, t: h.r === 'a' ? h.t.replace(/\s*\[\d+\]/g, '') : h.t }));
+  const src = sources.map((h) => ({ k: h.k, t: h.text, ...(h.ocr ? { p: true } : {}) }));
+  if (mine) {
+    while (turns.length && turns[0].r !== 'u') turns.shift();
+    const p = prompt(src, q, 120000);
+    const res = await K.ask({ system: SYSTEM, turns, text: p.text, onText, signal });
+    const note = res.stop === 'refused' ? 'The AI service declined to answer this one. Try wording it differently.' : res.stop === 'length' ? 'The answer was cut short because it got too long. Ask for the rest, or ask something narrower.' : !res.text.trim() ? 'No answer came back. Try again.' : '';
+    return { text: res.text, sources: sources.slice(0, p.n), via: res.via, model: res.model, left: null, cut: sources.length - p.n, note, empty: !res.text.trim() };
+  }
+  const r = await post('/ask', { c: a.cid, q, hist: turns, src }, signal);
   const cut = +(r.headers.get('x-ai-cut') || 0) || 0; const lf = r.headers.get('x-ai-left');
   const res = await readStream(r, onText, signal);
   let note = '';

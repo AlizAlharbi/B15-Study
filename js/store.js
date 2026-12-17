@@ -196,5 +196,7 @@ export function importAll(text, { merge = true, only = null } = {}) {
   return n;
 }
 // Sync is switched off first, so wiping this device never reaches the copy the other devices share.
-export function wipeAll() { for (const k of keys()) if (k.startsWith('sync:')) rawPut(k, null); for (const k of keys()) del(k); forgetKey(); forgetFreeKey(); }
+export function wipeAll() { for (const k of keys()) if (k.startsWith('sync:')) rawPut(k, null); for (const k of keys()) del(k); forgetKey(); forgetFreeKey(); forgetAiKey(); }
+/** The student's own AI key (js/aikey.js) lives outside the "b15:" keys so that it never reaches a backup or the account; it goes when the device is wiped or logged out. */
+export function forgetAiKey() { try { localStorage.removeItem('b15dev:aikey'); } catch { /* ignore */ } }
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);

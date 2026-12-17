@@ -17,6 +17,8 @@ export async function loadIndex() {
 /** True on a device opened with the free code: only the Files page, with the free files. */
 export const isFree = () => !!index?.free;
 export const site = () => index.site;
+/** Is there a B15 AI to show? The class service is switched on, or this device holds the student's own AI key. */
+export const aiShown = () => { if (!index || index.free) return false; if (index.site?.ai?.url) return true; try { return !!localStorage.getItem('b15dev:aikey'); } catch { return false; } };
 export const blocks = () => index.site.blocks.filter((b) => index.blocks[b.id]);
 export const built = () => index.built;
 export function currentBlockId() {
@@ -44,6 +46,15 @@ export async function imgURL(name, bid = currentBlockId()) {
   return blobURL(id, 'image/webp');
 }
 export const files = (bid = currentBlockId()) => manifest(bid)?.files || [];
+/** The margins copies of lectures whose own slides file is on the site: the same lecture twice. A search lists
+ *  the lecture file only; the margins copy stays under its own category and on the lecture's page. -> Set of ids */
+export function marginTwins(bid = currentBlockId()) {
+  const fs = files(bid); const have = new Set();
+  for (const f of fs) if (f.order.startsWith('16') && f.lec) for (const c of String(f.lec).split(',')) have.add(c.trim());
+  const out = new Set();
+  for (const f of fs) if (f.order.startsWith('10') && f.lec && String(f.lec).split(',').every((c) => have.has(c.trim()))) out.add(f.id);
+  return out;
+}
 export const fileURL = (f, onProgress) => blobURL(f.id, f.mime, { gz: f.gz, onProgress });
 
 // Lazy, decrypted images: <img data-img="name.webp" alt="..."> inside a container -> hydrate(container)

@@ -966,3 +966,8 @@ input.pincode { -webkit-text-security: disc; text-security: disc; letter-spacing
 .aicomp .btn.stop { background: var(--bad); border-color: var(--bad); color: #fff; }
 @media (max-width: 900px) { .aicomp { bottom: calc(80px + env(safe-area-inset-bottom)); } }
 .aifoot { margin: 12px 4px 0; } .aihow { margin: 10px 4px 0; color: var(--muted); } .aihow summary { cursor: pointer; } .aihow p { margin: 8px 0 0; }
+
+/* B15 AI: the own-key form and the "what it read" dialog */
+.aikeyform { display: grid; gap: 12px; margin: 14px 0 6px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); color: var(--ink); max-width: 560px; }
+.aikeyform .field { margin: 0; } .aikeyform .row { align-items: center; gap: 10px; flex-wrap: wrap; }
+dialog.aidlg .slidetext { max-height: 52vh; overflow: auto; }

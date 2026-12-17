@@ -1,20 +1,31 @@
-// B15 AI: ask about the lectures in plain words. The answer is written from the lecture slides, and every claim
-// carries the slide it came from, which opens with a tap. The chat lives in this tab only: it is not saved.
+// B15 AI: ask about the block in plain words. The answer is written from what the site holds (lecture slides,
+// past exam questions, notes, summaries, the schedule, exams, news), and every claim carries the piece it came
+// from, which opens with a tap. The chat lives in this tab only: it is not saved.
 import * as D from '../data.js';
 import * as S from '../slides.js';
 import * as AI from '../ai.js';
-import { html, mount, icon, on, raw, esc, $, toast } from '../ui.js';
+import * as K from '../aikey.js';
+import { tally } from '../aisrc.js';
+import { html, mount, icon, on, raw, esc, $, toast, dialog } from '../ui.js';
 import { preview } from './files.js';
 
 const chat = { bid: null, scope: null, msgs: [], left: null }; // survives page changes, not a reload
 let busy = null; // AbortController while an answer is being written
 
-/** A short name for a source chip: the lecture code (or the start of the title) and the slide number. */
-const chipText = (h) => `${h.deck.lec || h.deck.title.split(/\s+/).slice(0, 3).join(' ')} · ${h.page}`;
+/** A short name for a source chip (a slide: its lecture and number; a past question; the schedule; ...). */
+const chipText = (h) => h.chip;
+/** Opens what the AI read: a slide or summary page in the file preview, anything else as its text with a way on. */
+function openSource(h) {
+  if (h.f) return preview(h.f, null, { page: h.page, text: h.text, ocr: h.ocr, unit: h.unit || 'Slide' });
+  const d = dialog(html`<div class="spread"><h2 style="margin:0">${h.title}</h2><button class="btn ghost icon-btn" data-x aria-label="Close">${icon('x')}</button></div>
+    <p class="small muted" style="margin:6px 0 0">This is what B15 AI was given.</p><div class="slidetext"><div>${h.text}</div></div>
+    ${h.href ? html`<div class="row" style="margin-top:14px"><a class="btn primary" href="${h.href}" data-x>${h.go || 'Open'}</a></div>` : ''}`, { className: 'aidlg' });
+  d.addEventListener('click', (e) => { if (e.target.closest('[data-x]')) d.close(); });
+}
 
 /** The AI's text as safe HTML: bold, lists, small tables, and [n] turned into slide buttons. */
 export function toHTML(text, sources) {
-  const cite = (n) => { const h = sources[n - 1]; return h ? `<button type="button" class="cite" data-c="${n}" title="${esc(h.deck.title)}, slide ${h.page}">${esc(chipText(h))}</button>` : ''; };
+  const cite = (n) => { const h = sources[n - 1]; return h ? `<button type="button" class="cite" data-c="${n}" title="${esc(h.title)}">${esc(chipText(h))}</button>` : ''; };
   const inline = (s) => esc(s)
     .replace(/\[(\d{1,3})\s*[-–]\s*(\d{1,3})\]/g, (m, a, b) => { a = +a; b = +b; if (b < a || b - a > 6) return m; let o = ''; for (let i = a; i <= b; i++) o += `[${i}]`; return o; })
     .replace(/\[(\d{1,3}(?:\s*[,;]\s*\d{1,3})+)\]/g, (m, l) => l.split(/[,;]/).map((x) => `[${x.trim()}]`).join(''))
@@ -45,31 +56,44 @@ export function toHTML(text, sources) {
   return out;
 }
 
-const STARTERS_ALL = ['What are the contents of the carpal tunnel?', 'Compare osteoarthritis and rheumatoid arthritis', 'Which nerve is injured in a fracture of the surgical neck of the humerus?', 'Explain the stages of fracture healing'];
-const STARTERS_LEC = [['Summarise this lecture', 'Summarise this lecture for revision: the main ideas in order, as short bullet points.'], ['High-yield points', 'List the high-yield points of this lecture: the facts most worth memorising for an exam.'], ['Quiz me', 'Quiz me on this lecture with 5 single-best-answer questions (A to D). Put the answers after all the questions.'], ['Explain it simply', 'Explain the hardest idea in this lecture in simple words, step by step.'], ['Compare and contrast', 'Which things in this lecture are easy to confuse? Compare them in a small table.']];
+const STARTERS_ALL = ['What are the contents of the carpal tunnel?', 'What did past exams ask about the brachial plexus?', 'Compare osteoarthritis and rheumatoid arthritis', 'What do we have tomorrow?', 'When is the final exam and how is it graded?', 'Quiz me with past questions on fracture healing'];
+const STARTERS_LEC = [['Summarise this lecture', 'Summarise this lecture for revision: the main ideas in order, as short bullet points.'], ['High-yield points', 'List the high-yield points of this lecture: the facts most worth memorising for an exam.'], ['Quiz me', 'Quiz me on this lecture with 5 single-best-answer questions (A to D), past exam questions first. Put the answers after all the questions.'], ['What did past exams ask?', 'What did past exams ask from this lecture? Group the questions by topic and give the keyed answers.'], ['Explain it simply', 'Explain the hardest idea in this lecture in simple words, step by step.'], ['Compare and contrast', 'Which things in this lecture are easy to confuse? Compare them in a small table.']];
 
 export async function render(el, params = []) {
   const bid = D.currentBlockId(); const short = D.blockMeta().short;
   if (chat.bid !== bid) { chat.bid = bid; chat.scope = null; chat.msgs = []; }
   const decks = await S.decks(bid).catch(() => []);
   const lectures = decks.filter((d) => d.pages.some((p) => p.length > 25)).sort((a, b) => (a.lec || 'zz').localeCompare(b.lec || 'zz', 'en', { numeric: true }) || a.title.localeCompare(b.title));
-  if (params[0]) { const want = decks.find((d) => d.lec === params[0] && d.f.order.startsWith('16')) || decks.find((d) => d.lec === params[0]); if (want && chat.scope !== want.i) { chat.scope = want.i; chat.msgs = []; } }
-  const ready = AI.available();
+  const keyPage = params[0] === 'key';
+  if (params[0] && !keyPage) { const want = decks.find((d) => d.lec === params[0] && d.f.order.startsWith('16')) || decks.find((d) => d.lec === params[0]); if (want && chat.scope !== want.i) { chat.scope = want.i; chat.msgs = []; } }
+  const ready = AI.available(); const own = AI.own(); const mine = K.saved(); const classOn = !!AI.relay();
 
-  mount(el, html`<header class="phead"><h1>B15 AI</h1><p class="muted">Ask about your ${short} lectures in your own words. The answer is written from the lecture slides, and each point shows the slide it came from so you can check it.</p></header>
-    ${ready ? '' : html`<div class="note info"><b>B15 AI is not switched on yet.</b> It is being set up. Until then, <a href="#/search">Search</a> already looks inside every slide.</div>`}
-    <div class="aibar"><label class="field" style="margin:0;flex:1 1 280px"><span class="small muted">Look in</span><select id="aiscope" aria-label="Which slides to read"><option value="">All ${short} lecture slides</option>${lectures.map((d) => html`<option value="${d.i}" ${chat.scope === d.i ? 'selected' : ''}>${d.lec ? d.lec + ' · ' : ''}${d.title}</option>`)}</select></label>
+  mount(el, html`<header class="phead"><h1>B15 AI</h1><p class="muted">Ask about ${short} in your own words: the lectures, what past exams asked, the summaries, the schedule, the exams, anything on this site. The answer is written from what the site holds, and each point shows where it came from so you can check it.</p></header>
+    ${ready ? '' : html`<div class="note info"><b>The class’s B15 AI is not switched on yet.</b> It is being set up. Until then you can use B15 AI with your own AI key (see below), and <a href="#/search">Search</a> already looks inside every slide.</div>`}
+    <div class="aibar"><label class="field" style="margin:0;flex:1 1 280px"><span class="small muted">Look in</span><select id="aiscope" aria-label="What to read"><option value="">Everything on the site</option>${lectures.map((d) => html`<option value="${d.i}" ${chat.scope === d.i ? 'selected' : ''}>${d.lec ? d.lec + ' · ' : ''}${d.title}</option>`)}</select></label>
       <button class="btn" id="ainew" ${chat.msgs.length ? '' : 'hidden'}>${icon('refresh')} New chat</button></div>
     <div id="aithread" class="aithread" aria-live="polite"></div>
-    <form class="aicomp" id="aiform" autocomplete="off"><textarea id="aiq" rows="1" maxlength="2000" placeholder="Ask about a lecture…" aria-label="Your question" enterkeyhint="send" ${ready ? '' : 'disabled'}></textarea><button class="btn primary" id="aisend" ${ready ? '' : 'disabled'}>${icon('up')}<span>Ask</span></button></form>
-    <p class="small muted aifoot"><span id="aileft"></span> AI can make mistakes. Tap a slide number to see the slide it used.</p>
+    <form class="aicomp" id="aiform" autocomplete="off"><textarea id="aiq" rows="1" maxlength="2000" placeholder="Ask anything about ${short}…" aria-label="Your question" enterkeyhint="send" ${ready ? '' : 'disabled'}></textarea><button class="btn primary" id="aisend" ${ready ? '' : 'disabled'}>${icon('up')}<span>Ask</span></button></form>
+    <p class="small muted aifoot"><span id="aileft"></span> AI can make mistakes. Tap a source to see what it used.</p>
+    <details class="aihow small" id="aikey" ${keyPage || (!classOn && !mine) ? 'open' : ''}><summary>Use your own AI key (optional)</summary>
+      <p>If you have your own key for Google Gemini, OpenAI (ChatGPT) or Anthropic (Claude), B15 AI can ask that service directly from this device. You choose the model, so you can pick a stronger one for more exact answers, and your questions do not count against the class’s daily limit. Everything else stays the same: the answer is still written from this site’s material, with the sources shown.</p>
+      <p>A ChatGPT Plus, Claude Pro or Gemini app subscription cannot be linked to a website; those companies only allow it in their own apps. What works is an <b>API key</b> from the company’s developer page. A Gemini key is free to make. OpenAI and Anthropic keys are paid by use, on your own account.</p>
+      <form id="keyform" class="aikeyform" autocomplete="off">
+        <label class="field"><span>AI service</span><select id="kp">${Object.entries(K.PROVIDERS).map(([id, p]) => html`<option value="${id}" ${(mine?.p || 'gemini') === id ? 'selected' : ''}>${p.name}</option>`)}</select></label>
+        <p class="small muted" id="khint" style="margin:0"></p>
+        <label class="field"><span>Your key</span><input id="kk" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${mine ? `Saved (ends in ${mine.tail}). Paste a new one to replace it` : 'Paste your key here'}"></label>
+        <div class="row"><button type="button" class="btn" id="kcheck">Check the key</button><span class="small muted" id="kstate" role="status"></span></div>
+        <label class="field"><span>Model</span><input id="km" list="kmodels" autocomplete="off" autocapitalize="none" spellcheck="false" value="${mine?.m || ''}" placeholder="Check the key to see your models"><datalist id="kmodels"></datalist></label>
+        <div class="row"><button class="btn primary" id="ksave">Save and use my key</button>${mine ? html`<button type="button" class="btn" id="ktoggle">${mine.on ? 'Switch my key off' : 'Switch my key on'}</button><button type="button" class="btn danger" id="kdel">Remove my key</button>` : ''}</div>
+      </form>
+      <p>Your key is kept on this device only. It is not saved to your account, not in a backup file, and it is sent to nobody except the company it belongs to. Logging out removes it. Anyone who can open this device while you are logged in could use it, so set a spending limit on that account, and remove the key on a shared device.</p></details>
     <details class="aihow small"><summary>How it works, and your privacy</summary>
-      <p>When you ask, this device picks the slides that match your question (or the whole lecture you chose) and sends their text with your question to the AI. The AI is told to answer only from those slides and to say so when they do not cover the question.</p>
-      <p>What is sent: your question, the earlier questions and answers of this chat, the slide text, and the id of your access code so your daily questions can be counted. Your name, badge number, password, progress and notes are not sent. The chat is not saved: it is gone when you close or reload the page.</p>
-      <p>The AI is Google Gemini, with Cloudflare Workers AI as the backup when Gemini’s free allowance for the day is used up. Google may use what is sent through its free service to improve its products, so do not type personal details. The site owner cannot read your questions.</p></details>`);
+      <p>When you ask, this device picks the pieces of the site that match your question: slides, past exam questions with their answers, study notes, summary pages and, when you ask about them, the schedule, exams and news (or the whole lecture you chose). It sends their text with your question to the AI. The AI is told to answer only from those pieces, to keep the lecture slides first, and to say so when they do not cover the question.</p>
+      <p>What is sent: your question, the earlier questions and answers of this chat, the text of those pieces, and (for the class service) the id of your access code so your daily questions can be counted. Your name, badge number, password, progress, answers and your own notes are not sent. The chat is not saved: it is gone when you close or reload the page.</p>
+      <p>The class service is Google Gemini, with Cloudflare Workers AI as the backup when Gemini’s free allowance for the day is used up. Google may use what is sent through its free service to improve its products, so do not type personal details. The site owner cannot read your questions. With your own key, the question goes from this device straight to the company you chose, under your own account and its terms.</p></details>`);
 
   const thread = $('#aithread', el); const ta = $('#aiq', el); const sendBtn = $('#aisend', el);
-  const showLeft = () => { $('#aileft', el).textContent = chat.left == null ? '' : `${chat.left} question${chat.left === 1 ? '' : 's'} left today.`; };
+  const showLeft = () => { $('#aileft', el).textContent = own ? `Using your own ${K.PROVIDERS[mine.p].short} key (${mine.m}).` : chat.left == null ? '' : `${chat.left} question${chat.left === 1 ? '' : 's'} left today.`; };
   const scopeDeck = () => decks.find((d) => d.i === chat.scope) || null;
 
   const msgHTML = (m, i) => {
@@ -79,8 +103,8 @@ export async function render(el, params = []) {
       ${m.t ? raw(`<div class="aitext">${toHTML(m.t, src)}</div>`) : m.err ? '' : html`<p class="muted aiwait"><span class="aidots" aria-hidden="true"><i></i><i></i><i></i></span> ${m.wait || 'Thinking…'}</p>`}
       ${m.err ? html`<div class="note ${m.code === 'limit' || m.code === 'class-limit' ? 'info' : 'bad'} small">${m.err}</div>` : ''}
       ${m.note ? html`<div class="note warn small">${m.note}</div>` : ''}
-      ${m.done && src.length ? html`<details class="aisrc small"><summary>${src.length} slide${src.length === 1 ? '' : 's'} it read${m.via === 'cf' ? ' · answered by the backup AI' : ''}</summary><div class="aichips">${src.map((h, k) => html`<button type="button" class="cite" data-c="${k + 1}" title="${h.deck.title}, slide ${h.page}">${chipText(h)}</button>`)}</div>${m.cut ? html`<p class="muted" style="margin:8px 0 0">The backup AI reads less at a time: ${m.cut} more slide${m.cut === 1 ? ' was' : 's were'} left out of this answer.</p>` : ''}</details>` : ''}
-      ${m.done && !src.length && !m.err ? html`<p class="small muted" style="margin:8px 0 0">No slide matched this question, so nothing here comes from the lectures.</p>` : ''}
+      ${m.done && src.length ? html`<details class="aisrc small"><summary>It read ${tally(src)}${m.via === 'cf' ? ' · answered by the backup AI' : K.PROVIDERS[m.via] ? ` · answered by your ${K.PROVIDERS[m.via].short} key` : ''}</summary><div class="aichips">${src.map((h, k) => html`<button type="button" class="cite" data-c="${k + 1}" title="${h.title}">${chipText(h)}</button>`)}</div>${m.cut ? html`<p class="muted" style="margin:8px 0 0">${m.via === 'cf' ? 'The backup AI reads less at a time' : 'There was more than fits in one question'}: ${m.cut} more piece${m.cut === 1 ? ' was' : 's were'} left out of this answer.</p>` : ''}</details>` : ''}
+      ${m.done && !src.length && !m.err ? html`<p class="small muted" style="margin:8px 0 0">Nothing on the site matched this question, so nothing here comes from the site’s material.</p>` : ''}
       ${m.done && m.t ? html`<div class="aiacts"><button type="button" class="btn ghost sm" data-copy="${i}">${icon('copy')} Copy</button></div>` : ''}
     </div></div>`;
   };
@@ -88,7 +112,7 @@ export async function render(el, params = []) {
     const d = scopeDeck();
     if (!chat.msgs.length) {
       mount(thread, html`<div class="aiempty"><h3>${d ? `Ask about ${d.lec ? d.lec + ' · ' : ''}${d.title}` : 'What do you want to understand?'}</h3>
-        <p class="muted small">${d ? `B15 AI will read all ${d.pages.filter((p) => p.length > 11).length} slides of this lecture.` : `B15 AI will look through ${decks.reduce((a, x) => a + x.pages.length, 0).toLocaleString('en-GB')} slides and read the ones that match. Pick a lecture above to have it read that whole lecture.`}</p>
+        <p class="muted small">${d ? `B15 AI will read all ${d.pages.filter((p) => p.length > 24).length} slides of this ${d.lec ? 'lecture, with its past exam questions and study notes' : 'file'}.` : `B15 AI looks through ${decks.reduce((a, x) => a + x.pages.length, 0).toLocaleString('en-GB')} slides, the past exam questions, the notes and summaries, the schedule, the exams and the news, and reads what matches. Pick a lecture above to have it read that whole lecture.`}</p>
         <div class="aistart">${d ? STARTERS_LEC.map(([t], k) => html`<button type="button" class="chip" data-start="${k}" ${ready ? '' : 'disabled'}>${t}</button>`) : STARTERS_ALL.map((t, k) => html`<button type="button" class="chip" data-start="${k}" ${ready ? '' : 'disabled'}>${t}</button>`)}</div></div>`);
     } else mount(thread, html`${chat.msgs.map(msgHTML)}`);
     $('#ainew', el).hidden = !chat.msgs.length;
@@ -101,13 +125,13 @@ export async function render(el, params = []) {
   async function send(text) {
     const q = text.trim(); if (!q || busy || !ready) return;
     const hist = chat.msgs.filter((m) => m.t && !m.err).map((m) => ({ r: m.r, t: m.t }));
-    const mine = { r: 'u', t: q }; const ans = { r: 'a', t: '', src: [], wait: 'Finding the slides…' };
-    chat.msgs.push(mine, ans); const i = chat.msgs.length - 1;
+    const asked = { r: 'u', t: q }; const ans = { r: 'a', t: '', src: [], wait: 'Looking through the site…' };
+    chat.msgs.push(asked, ans); const i = chat.msgs.length - 1;
     ta.value = ''; grow(); draw();
     busy = new AbortController(); sendBtn.querySelector('span').textContent = 'Stop'; sendBtn.classList.add('stop');
     try {
       const r = await AI.ask({ question: q, hist, scope: chat.scope, signal: busy.signal,
-        onSources: (s) => { ans.src = s; ans.wait = s.length ? `Reading ${s.length} slide${s.length === 1 ? '' : 's'}…` : 'Thinking…'; paint(ans, i); },
+        onSources: (s) => { ans.src = s; ans.wait = s.length ? `Reading ${tally(s)}…` : 'Thinking…'; paint(ans, i); },
         onText: (t) => { ans.t = t; paint(ans, i); } });
       ans.t = r.text; ans.src = r.sources; ans.via = r.via; ans.cut = r.cut; ans.note = r.note; if (r.left != null) chat.left = r.left;
     } catch (e) {
@@ -123,10 +147,38 @@ export async function render(el, params = []) {
   ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !matchMedia('(pointer: coarse)').matches) { e.preventDefault(); $('#aiform', el).requestSubmit(); } });
   $('#aiform', el).addEventListener('submit', (e) => { e.preventDefault(); if (busy) return busy.abort(); send(ta.value); });
   $('#aiscope', el).addEventListener('change', (e) => { if (busy) busy.abort(); chat.scope = e.target.value === '' ? null : +e.target.value; chat.msgs = []; draw(); history.replaceState(null, '', '#/ai' + (scopeDeck()?.lec ? '/' + encodeURIComponent(scopeDeck().lec) : '')); });
+  // ---- the student's own key
+  const again = () => { if (busy) busy.abort(); history.replaceState(null, '', '#/ai'); window.dispatchEvent(new HashChangeEvent('hashchange')); };
+  const kp = $('#kp', el); const kk = $('#kk', el); const km = $('#km', el); const kstate = $('#kstate', el);
+  const hint = () => { const p = K.PROVIDERS[kp.value]; $('#khint', el).textContent = `${p.hint} Get a key at ${p.page}.`; };
+  hint();
+  kp.addEventListener('change', () => { hint(); kk.value = ''; km.value = mine?.p === kp.value ? mine.m : ''; mount($('#kmodels', el), ''); kstate.textContent = ''; kk.placeholder = mine?.p === kp.value ? `Saved (ends in ${mine.tail}). Paste a new one to replace it` : 'Paste your key here'; });
+  async function check() {
+    kstate.textContent = 'Checking…';
+    try {
+      const list = await K.models(kp.value, kk.value);
+      mount($('#kmodels', el), html`${list.map((m) => html`<option value="${m.id}">${m.name}</option>`)}`);
+      const def = K.PROVIDERS[kp.value].model;
+      if (!km.value || !list.some((m) => m.id === km.value)) km.value = (list.find((m) => m.id === def) || list[0] || { id: def }).id;
+      kstate.textContent = list.length ? `The key works. ${list.length} model${list.length === 1 ? '' : 's'} to choose from.` : 'The key works, but no model was listed. Type the model name.';
+      return true;
+    } catch (e) { kstate.textContent = e.message; return false; }
+  }
+  $('#kcheck', el).addEventListener('click', check);
+  $('#keyform', el).addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!kk.value.trim() && !(mine && mine.p === kp.value)) { kstate.textContent = 'Paste your key first.'; kk.focus(); return; }
+    if (kk.value.trim() || !km.value.trim()) { if (!(await check())) return; }
+    if (!km.value.trim()) { kstate.textContent = 'Choose a model.'; km.focus(); return; }
+    try { K.save({ p: kp.value, k: kk.value, m: km.value }); } catch (err) { kstate.textContent = err.message; return; }
+    kk.value = ''; toast('Saved. B15 AI now uses your own key.'); chat.left = null; again();
+  });
+  $('#ktoggle', el)?.addEventListener('click', () => { K.setOn(!mine.on); toast(mine.on ? 'Your key is off. B15 AI uses the class service.' : 'Your key is on.'); chat.left = null; again(); });
+  $('#kdel', el)?.addEventListener('click', () => { K.forget(); toast('Your key was removed from this device.'); chat.left = null; again(); });
   $('#ainew', el).addEventListener('click', () => { if (busy) busy.abort(); chat.msgs = []; draw(); ta.focus(); });
   on(el, 'click', '[data-start]', (e, t) => { const k = +t.dataset.start; send(scopeDeck() ? STARTERS_LEC[k][1] : STARTERS_ALL[k]); });
   on(el, 'click', '[data-copy]', (e, t) => { const m = chat.msgs[+t.dataset.copy]; if (!m) return; navigator.clipboard?.writeText(m.t.replace(/\s*\[\d+\]/g, '')).then(() => toast('Copied'), () => toast('Could not copy')); });
-  on(el, 'click', '.cite', (e, t) => { const m = chat.msgs[+t.closest('.aim')?.dataset.i]; const h = m?.src?.[+t.dataset.c - 1]; if (h) preview(h.deck.f, null, { page: h.page, text: h.text, ocr: h.ocr }); });
+  on(el, 'click', '.cite', (e, t) => { const m = chat.msgs[+t.closest('.aim')?.dataset.i]; const h = m?.src?.[+t.dataset.c - 1]; if (h) openSource(h); });
   draw({ stick: false }); showLeft();
   if (ready && chat.left == null) AI.left().then((r) => { if (r && el.isConnected) { chat.left = r.left; showLeft(); } });
   return () => { if (busy) busy.abort(); };

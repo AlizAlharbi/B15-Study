@@ -347,6 +347,7 @@ export async function logout({ wipe = false, send = true } = {}) {
   if (wipe && sent) { for (const k of store.keys()) if (prefixOK(k)) store.rawPut(k, null); store.rawPut('sync:who', null); }
   for (const k of ['sync:acct', 'sync:base', 'sync:mt', 'sync:st']) store.rawPut(k, null);
   baseMem = null; mt = null;
+  store.forgetAiKey(); // an own AI key belongs to the person who was logged in
   window.dispatchEvent(new CustomEvent('b15:sync'));
   return { sent };
 }

@@ -57,7 +57,9 @@ export async function render(el, params = []) {
     const weeks = cat && cat !== '__new' ? [...new Set(inCat.map(weekOf).filter(Boolean))].sort((a, b) => a - b) : [];
     const wb = $('#wks', el); wb.hidden = !weeks.length; if (!weeks.includes(wsel)) wsel = 0;
     mount(wb, html`<span class="small muted">Week:</span><button class="chip" data-w="0" aria-pressed="${!wsel}">All weeks</button>${weeks.map((w) => html`<button class="chip" data-w="${w}" aria-pressed="${wsel === w}">Week ${w} <span class="muted small">${inCat.filter((f) => weekOf(f) === w).length}</span></button>`)}`);
-    const fs = inCat.filter((f) => (!wsel || weekOf(f) === wsel) && words.every((w) => (f.name + ' ' + f.cat + ' ' + (f.note || '')).toLowerCase().includes(w)));
+    // a search over every category lists a lecture once: its slides file, not the margins copy as well
+    const twins = words.length && !cat ? D.marginTwins(bid) : null;
+    const fs = inCat.filter((f) => !twins?.has(f.id) && (!wsel || weekOf(f) === wsel) && words.every((w) => (f.name + ' ' + f.cat + ' ' + (f.note || '')).toLowerCase().includes(w)));
     const groups = new Map(); for (const f of fs) (groups.get(f.order) || groups.set(f.order, []).get(f.order)).push(f);
     const card = (f) => html`<button class="fcard ${selecting ? 'selecting' : ''} ${sel.has(f.id) ? 'on' : ''}" data-f="${f.id}" ${selecting ? `aria-pressed="${sel.has(f.id)}"` : ''}>${selecting ? html`<span class="fchk" aria-hidden="true">${icon('check')}</span>` : ''}
         <span class="fprev">${fresh.has(f.id) ? html`<span class="fnew">${fresh.get(f.id)}</span>` : ''}${f.thumb ? html`<img class="ph" data-t="${f.thumb}" alt="">` : html`<span class="fext">${f.name.split('.').pop().toUpperCase()}</span>`}</span>
@@ -123,12 +125,12 @@ function zipDialog(fs) {
   })().catch((ex) => { if (stop) return; txt.textContent = ''; mount(d.querySelector('#zacts'), html`<span class="small" style="color:var(--bad)">Could not build the ZIP (${ex.message}). Check your connection and try again.</span>`); });
 }
 
-export function preview(f, thumbSrc, { page = null, text = '', ocr = false } = {}) {
+export function preview(f, thumbSrc, { page = null, text = '', ocr = false, unit = 'Slide' } = {}) {
   const d = dialog(html`
     <div class="spread"><h2 style="margin:0">${f.lec && f.note ? f.note : pretty(f.name)}</h2><button class="btn ghost icon-btn" data-x aria-label="Close">${icon('x')}</button></div>
     <div class="fbig">${thumbSrc ? html`<img src="${thumbSrc}" alt="First page of ${pretty(f.name)}">` : html`<span class="fext">${f.name.split('.').pop().toUpperCase()}</span>`}</div>
     <p class="small muted" style="margin:0">${f.cat.replace(/_/g, ' ')} · ${fmtSize(f.size)}${f.pages ? ` · ${f.pages} pages` : ''}</p>
-    ${page && text ? html`<div class="slidetext"><b>Slide ${page} says</b>${ocr ? html` <span class="muted small">(read from a picture, may have small errors)</span>` : ''}<div>${text}</div></div>` : ''}
+    ${page && text ? html`<div class="slidetext"><b>${unit} ${page} says</b>${ocr ? html` <span class="muted small">(read from a picture, may have small errors)</span>` : ''}<div>${text}</div></div>` : ''}
     <div class="bar" id="fp"><i style="width:0%"></i></div>
     <div class="row" id="facts"><span class="small muted">Unlocking the file on your device…</span></div>`, { className: 'fdlg' });
   if (!thumbSrc && f.thumb) blobURL(f.thumb, 'image/webp', { gz: false }).then((u) => mount(d.querySelector('.fbig'), html`<img src="${u}" alt="First page of ${pretty(f.name)}">`)).catch(() => {});
@@ -137,7 +139,7 @@ export function preview(f, thumbSrc, { page = null, text = '', ocr = false } = {
   D.fileURL(f, (got, total) => { bar.style.width = (total ? Math.min(100, Math.round((got / total) * 100)) : 40) + '%'; })
     .then((url) => {
       bar.style.width = '100%'; setTimeout(() => { d.querySelector('#fp').hidden = true; }, 300);
-      mount(d.querySelector('#facts'), html`<a class="btn primary" href="${page ? `${url}#page=${page}` : url}" target="_blank" rel="noopener">${icon('eye')} ${page ? `Open at slide ${page}` : 'Open'}</a><a class="btn" href="${url}" download="${f.name}">${icon('dl')} Download</a>${page ? html`<p class="small muted" style="margin:0;flex-basis:100%">Slide ${page} is page ${page} of this file. If it opens on the first page (iPad and iPhone do), go to page ${page}.</p>` : ''}`);
+      mount(d.querySelector('#facts'), html`<a class="btn primary" href="${page ? `${url}#page=${page}` : url}" target="_blank" rel="noopener">${icon('eye')} ${page ? `Open at ${unit.toLowerCase()} ${page}` : 'Open'}</a><a class="btn" href="${url}" download="${f.name}">${icon('dl')} Download</a>${page ? html`<p class="small muted" style="margin:0;flex-basis:100%">Slide ${page} is page ${page} of this file. If it opens on the first page (iPad and iPhone do), go to page ${page}.</p>` : ''}`);
     })
     .catch((ex) => { mount(d.querySelector('#facts'), html`<span class="small" style="color:var(--bad)">Could not unlock this file (${ex.message}). Check your connection and try again.</span>`); toast('File failed to load'); });
 }

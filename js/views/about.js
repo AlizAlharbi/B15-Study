@@ -24,7 +24,7 @@ export async function render(el) {
         <p>Easy-read font, large text, high contrast, reduced motion, dark mode, full keyboard and screen-reader support. Set them in <a href="#/settings">Settings</a>.</p></section>
     </div>
     <section class="section card"><h2 style="margin-top:0">Credits</h2>
-      <p class="small">Past questions and OSPE/CRE papers were collected by students of earlier batches. Lab model photos from the MSK anatomy lab. 3D view uses three.js (MIT). The bones in the 3D models, and the bones, muscles and vessels in the virtual dissection: BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International; the meshes were cut to size and simplified for the web. Fonts: Inter, Atkinson Hyperlegible (Braille Institute) and IBM Plex Sans Arabic (SIL OFL).</p>
+      <p class="small">Past questions and OSPE/CRE papers were collected by students of earlier batches. Lab model photos from the MSK anatomy lab. 3D view uses three.js (MIT). A student’s own Claude key is used through Anthropic’s SDK (its licence is in vendor/anthropic.LICENSE). The bones in the 3D models, and the bones, muscles and vessels in the virtual dissection: BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International; the meshes were cut to size and simplified for the web. Fonts: Inter, Atkinson Hyperlegible (Braille Institute) and IBM Plex Sans Arabic (SIL OFL).</p>
       <p class="small muted">Not an official KSAU-HS website. Content version ${new Date(D.built()).toLocaleDateString('en-GB', { dateStyle: 'medium' })}.</p></section>
     <p style="text-align:center;margin-top:24px">${icon('heart')}<br>Made with <span class="heart" aria-label="love">♥</span> by A A</p>`);
 }
