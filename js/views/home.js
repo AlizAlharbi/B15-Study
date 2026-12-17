@@ -97,6 +97,7 @@ export async function render(el) {
     </section>` : misDue ? html`<a class="card link plan-today" href="#/mistakes"><span class="sres-i">${icon('redo')}</span><span class="sres-t"><b>${misDue} ${misDue === 1 ? 'mistake is' : 'mistakes are'} due for a re-test</b><span class="small muted">Questions you got wrong come back until you know them.</span></span><span class="btn sm">Open</span></a>` : ''}
   ${pt ? html`<a class="card link plan-today" href="#/plan"><span class="sres-i">${icon('flag')}</span><span class="sres-t"><b>Today’s plan · ${pt.kind === 'rev' ? 'revise' : 'study'} ${pt.lecs.length + pt.done.length} ${pt.lecs.length + pt.done.length === 1 ? 'lecture' : 'lectures'}${pt.done.length ? ` · ${pt.done.length} done` : ''}</b><span class="small muted">${[...pt.done, ...pt.lecs].slice(0, 4).map((l) => `${l.code} ${l.title}`).join(' · ') || 'Nothing left for today: questions or rest.'}${pt.lecs.length + pt.done.length > 4 ? ' …' : ''}</span></span><span class="btn sm">Open plan</span></a>` : ''}
 
+  <div id="homeextra" class="grid wide section" style="margin-top:20px"></div>
   <div class="grid stats section" style="margin-top:24px">
     <div class="card stat"><b>${qs.length}</b><span>bank questions with answers & why</span></div>
     <div class="card stat"><b>${answered}</b><span>you’ve answered · ${pct(correct, answered)}% right</span></div>
@@ -126,9 +127,14 @@ export async function render(el) {
     </article>`)}</div>
   </section>
 
-  <section class="section" aria-labelledby="every"><h2 id="every">Everything, by category</h2>
+  <section class="section" aria-labelledby="every"><div class="spread"><h2 id="every" style="margin:0">Everything, by category</h2><a class="btn sm primary" href="#/tools">${icon('grid')} All tools</a></div>
     <div class="hub">${HUB.map(([cat, name, items]) => html`<section data-cat="${cat}"><h3>${name}</h3>${items.map(([r, i, t, d]) => html`<a href="#/${r}"><span class="ic">${icon(i)}</span><span><b>${t}</b><small>${d}</small></span></a>`)}</section>`)}</div>
   </section>`);
+  // extra cards: question of the day (and, as they arrive, reminders and the weekly report)
+  (async () => { const box = el.querySelector('#homeextra'); if (!box) return; const parts = [];
+    try { parts.push((await import('./qotd.js')).card(b.block.id)); } catch { /* none */ }
+    try { const m = await import('./reminders.js'); parts.push(m.card(b, qs)); } catch { /* none */ }
+    const h = (await Promise.all(parts)).filter((x) => x && String(x)).join(''); if (h) box.innerHTML = h; else box.remove(); })();
   on(el, 'click', '[data-newsok]', (e, t) => { store.set('news:seen', { ...annSeen(), [t.dataset.newsok]: 1 }); t.closest('.newsitem')?.remove(); if (!el.querySelector('.newsitem')) el.querySelector('#news')?.remove(); });
   // keep "Coming up" true to the clock: sessions end, the next one moves up, "Now" appears
   let upSig = '';

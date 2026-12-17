@@ -13,6 +13,7 @@ const app = document.getElementById('app');
 const NAV = [
   { sep: '', cat: 'start' },
   { r: 'home', t: 'Home', i: 'home', tab: 'Home' },
+  { r: 'tools', t: 'All tools', i: 'grid' },
   { r: 'news', t: 'News', i: 'bell' },
   { r: 'search', t: 'Search', i: 'search' },
   { r: 'ai', t: 'B15 AI', i: 'spark', when: () => D.aiShown() },
@@ -30,9 +31,16 @@ const NAV = [
   { sep: 'Test yourself', cat: 'test' },
   { r: 'practice', t: 'Question bank', i: 'quiz', tab: 'Questions' },
   { r: 'aiq', t: 'AI practice questions', i: 'spark' },
+  { r: 'qotd', t: 'Question of the day', i: 'bolt' },
   { r: 'exam', t: 'Exam simulator', i: 'clock' },
+  { r: 'adaptive', t: 'Adaptive test', i: 'target' },
+  { r: 'rapid', t: 'Rapid fire', i: 'bolt' },
+  { r: 'cloze', t: 'Fill in the blanks', i: 'pen' },
+  { r: 'odd', t: 'Odd one out', i: 'shuffle' },
+  { sep: 'Fix my mistakes', cat: 'review' },
   { r: 'mistakes', t: 'My mistakes', i: 'redo' },
   { r: 'flagged', t: 'Flagged questions', i: 'flag' },
+  { r: 'patterns', t: 'Mistake patterns', i: 'chart' },
   { sep: 'OSPE', cat: 'ospe' },
   { r: 'ospe', t: 'OSPE anatomy', i: 'bone' },
   { r: 'atlas', t: 'Lab model atlas', i: 'pin' },
@@ -53,7 +61,8 @@ const NAV = [
 ];
 { let c = 'start'; for (const n of NAV) { if ('sep' in n) c = n.cat; else n.cat = c; } }
 const GROUPS = NAV.filter((n) => 'sep' in n).map((g) => ({ ...g, items: NAV.filter((n) => n.r && n.cat === g.cat) }));
-export const CATS = { start: 'B15 Study', plan: 'Plan', learn: 'Learn', test: 'Test yourself', ospe: 'OSPE', osce: 'OSCE & CRE', me: 'My stuff', app: 'App' };
+export const CATS = { start: 'B15 Study', plan: 'Plan', learn: 'Learn', anat: 'Anatomy tools', test: 'Test yourself', review: 'Fix my mistakes', ospe: 'OSPE', osce: 'OSCE & CRE', me: 'My stuff', batch: 'The batch', app: 'App' };
+export const NAV_LIST = () => NAV;
 // Folded groups are remembered on this device. The group of the page you are on always shows.
 const navClosed = () => { const a = store.get('ui:navClosed', []); return new Set(Array.isArray(a) ? a : []); };
 function paintNav() {
@@ -67,7 +76,7 @@ function paintNav() {
 async function newsDot() { try { const n = await (await import('./views/news.js')).unseen(); for (const a of document.querySelectorAll('[data-r="news"]')) a.toggleAttribute('data-dot', n > 0); } catch { /* not unlocked yet */ } }
 document.addEventListener('b15:news-seen', () => { for (const a of document.querySelectorAll('[data-r="news"]')) a.removeAttribute('data-dot'); });
 const VIEWS = {
-  home: () => import('./views/home.js'), search: () => import('./views/search.js'), ai: () => import('./views/ai.js'), news: () => import('./views/news.js'), pbl: () => import('./views/pbl.js'), mistakes: () => import('./views/mistakes.js'), flagged: () => import('./views/flagged.js'), highyield: () => import('./views/highyield.js'), plan: () => import('./views/plan.js'), schedule: () => import('./views/schedule.js'), lectures: () => import('./views/lectures.js'),
+  home: () => import('./views/home.js'), tools: () => import('./views/tools.js'), qotd: () => import('./views/qotd.js'), adaptive: () => import('./views/adaptive.js'), rapid: () => import('./views/games.js'), cloze: () => import('./views/games.js'), odd: () => import('./views/games.js'), patterns: () => import('./views/patterns.js'), search: () => import('./views/search.js'), ai: () => import('./views/ai.js'), news: () => import('./views/news.js'), pbl: () => import('./views/pbl.js'), mistakes: () => import('./views/mistakes.js'), flagged: () => import('./views/flagged.js'), highyield: () => import('./views/highyield.js'), plan: () => import('./views/plan.js'), schedule: () => import('./views/schedule.js'), lectures: () => import('./views/lectures.js'),
   lecture: () => import('./views/lectures.js'), checklist: () => import('./views/checklist.js'), practice: () => import('./views/practice.js'), aiq: () => import('./views/aiq.js'), exam: () => import('./views/exam.js'),
   flashcards: () => import('./views/flashcards.js'), ospe: () => import('./views/ospe.js'), atlas: () => import('./views/atlas.js'),
   slides: () => import('./views/slides.js'), osce: () => import('./views/osce.js'), cds: () => import('./views/cds.js'), cre: () => import('./views/cre.js'), '3d': () => import('./views/lab3d.js'),
@@ -350,6 +359,8 @@ async function start() {
 let verifyTimer = 0;
 
 window.addEventListener('hashchange', route);
+// "How the batch did": fill in the batch's share right wherever a question footer appears (js/batch.js)
+{ let t = 0; new MutationObserver(() => { if (t || !document.querySelector('[data-bstat]:not([data-done])')) return; t = setTimeout(async () => { t = 0; try { (await import('./batch.js')).fillBatch(document, D.currentBlockId()); } catch { /* not unlocked */ } }, 250); }).observe(document.getElementById('app') || document.body, { childList: true, subtree: true }); }
 // the student's own AI key was saved or removed: show or hide the B15 AI menu entry
 window.addEventListener('b15:aikey', () => { for (const a of document.querySelectorAll('.navitems a[data-r="ai"]')) a.hidden = !D.aiShown(); });
 // Tapping the menu link of the page you are on (e.g. from inside a quiz or simulator) brings you back to its start.

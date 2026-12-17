@@ -98,6 +98,10 @@ export function database(conf, token = () => null) {
       return call('POST', ':commit', JSON.stringify({ writes: writes.map((w) => (w.del ? { delete: `${dbp}/${w.path}` } : {
         update: { name: `${dbp}/${w.path}`, fields: toFields(w.set) }, ...(w.only ? { updateMask: { fieldPaths: w.only } } : {}), ...(w.pre ? { currentDocument: w.pre } : {}) })) }));
     },
+    /** Adds to number fields of one document, creating it if needed: { 'k1a2b.t': 1, ... } (the server does the adding). */
+    bump(path, incs) {
+      return call('POST', ':commit', JSON.stringify({ writes: [{ transform: { document: `${dbp}/${path}`, fieldTransforms: Object.entries(incs).map(([f, n]) => ({ fieldPath: f, increment: { integerValue: String(n) } })) } }] }));
+    },
     /** Every document of a collection (owner only), page by page. */
     async list(coll, mask) {
       const out = []; let tok = '';

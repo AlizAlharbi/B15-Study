@@ -54,6 +54,9 @@ export async function render(el) {
     const last = (key) => hist.find((r) => r.exam === 'paper:' + key);
     mount(el, html`<h1>Exam simulator</h1><p class="muted">Timed like the real thing (block book: 2 minutes per MCQ). No answers until you submit. Your exam is saved if you leave — you can resume it.</p>
       ${Array.isArray(active?.qids) ? html`<div class="note info spread" style="margin-top:12px"><span><b>Unfinished exam:</b> ${active.title} · saved ${fmtDay(localISO(new Date(active.at || Date.now())))}</span><span class="row"><button class="btn primary sm" data-resume>${icon('play')} Resume</button><button class="btn sm" data-discard>Discard</button></span></div>` : ''}
+      <div class="card section spread" style="margin-top:16px"><span><b>How the exam looks</b><br><span class="small muted">“Exam hall” copies the computer-based exam the college uses: questions down the side, round answer buttons, highlighter, notes, flag for review.</span></span>
+        <div class="seg" role="group" aria-label="Exam look"><button data-look="hall" aria-pressed="${store.settings().hall !== false}">Exam hall</button><button data-look="b15" aria-pressed="${store.settings().hall === false}">B15 style</button></div></div>
+      <a class="card spread section" href="#/adaptive" style="text-decoration:none;color:inherit"><span><b>${icon('target')} Adaptive test</b><br><span class="small muted">20 questions that get harder when you answer right and easier when you miss, then a predicted score for the final.</span></span><span class="btn primary sm">Start</span></a>
       <div class="grid wide section">${PRESETS.map((p) => { const n = Math.min(p.n, p.pool().length); return html`<article class="card"><h3>${p.name}</h3><p class="muted small">${p.desc}</p><div class="spread"><span class="pill">${n} Qs · ${n * 2} min</span><button class="btn primary" data-p="${p.id}">${icon('clock')} Start</button></div></article>`; })}</div>
       <section class="section"><h2>Sit a real past paper</h2>
         <p class="muted" style="max-width:70ch">One batch’s own exam, timed at 2 minutes per question, no answers until you submit. These papers were recalled by students, so each one is as complete as that batch’s recall, the original order is not known, and recalled questions without choices are left out.</p>
@@ -69,7 +72,7 @@ export async function render(el) {
     if (!resume) store.set('exam:active', { sig, qids, title, left: secs, ans: {}, flags: [], i: 0, at: Date.now(), secs, w, examName });
     else { const a = store.get('exam:active'); store.set('exam:active', { ...a, qids }); }
     const box = document.createElement('div'); el.replaceChildren(box);
-    stop = runQuiz(box, { bid, qs: list, mode: 'exam', seconds: secs, title, sig, weightPerQ: w, examName, onExit: () => { stop?.(); location.hash = '#/progress'; }, onRetry: (wr) => { stop?.(); const b2 = document.createElement('div'); el.replaceChildren(b2); stop = runQuiz(b2, { bid, qs: wr, mode: 'tutor', title: 'Retry missed questions', onExit: () => { location.hash = '#/progress'; } }); } });
+    stop = runQuiz(box, { bid, qs: list, mode: 'exam', hall: store.settings().hall !== false, seconds: secs, title, sig, weightPerQ: w, examName, onExit: () => { stop?.(); location.hash = '#/progress'; }, onRetry: (wr) => { stop?.(); const b2 = document.createElement('div'); el.replaceChildren(b2); stop = runQuiz(b2, { bid, qs: wr, mode: 'tutor', title: 'Retry missed questions', onExit: () => { location.hash = '#/progress'; } }); } });
   }
   home();
   on(el, 'click', '[data-p]', (e, t) => { const p = PRESETS.find((x) => x.id === t.dataset.p); const list = sample(p.pool(), p.n); startWith(list, p.name, list.length * 120, p.w, p.exam); });
@@ -85,6 +88,7 @@ export async function render(el) {
     const list = a.qids.map((id) => byId.get(id)).filter(Boolean);
     startWith(list, a.title, a.left, a.w, a.examName, true);
   });
+  on(el, 'click', '[data-look]', (e, t) => { store.saveSettings({ hall: t.dataset.look === 'hall' }); el.querySelectorAll('[data-look]').forEach((b) => b.setAttribute('aria-pressed', b === t)); });
   on(el, 'click', '[data-discard]', () => { store.del('exam:active'); home(); });
   return () => stop?.();
 }

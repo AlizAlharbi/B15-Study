@@ -16,7 +16,7 @@ import * as D from './data.js';
 import { isUnlocked } from './crypto.js';
 import * as X from './access.js';
 
-const PREFIX = ['q', 'fc', 'check', 'grades', 'osce', 'ospe', 'ospes', 'cre', 'plan', 'qnote', 'mis', 'flag', 'day', 'notes', 'results', 'events'];
+const PREFIX = ['q', 'fc', 'check', 'grades', 'osce', 'ospe', 'ospes', 'cre', 'plan', 'qnote', 'mis', 'flag', 'day', 'notes', 'results', 'events', 'wl', 'conf', 'qotd', 'hl', 'badge', 'games'];
 const ITER = 600000; // PBKDF2 rounds: about half a second on a phone, once per device
 const MAX_D = 900000; // the server refuses a record over 1 MB
 const PUSH_GAP = 90000; const PULL_GAP = 20000; const TICK = 300000;
@@ -33,6 +33,8 @@ export class SyncError extends Error { constructor(code, msg) { super(msg || SAY
 let conf = null; // { project, apiKey, host? } from content/key.json: where the database is. Not a secret.
 export function configure(fb) { conf = fb?.project ? fb : null; }
 const db = () => X.database(conf);
+/** Where the database is (null when this copy of the site has none): for the batch-wide features in js/batch.js. */
+export const dbConf = () => conf;
 /** False when this copy of the site was built without a database. */
 export const available = () => !!conf && !!globalThis.crypto?.subtle;
 export function account() { const a = store.get('sync:acct', null); return a && typeof a === 'object' && a.v === 2 && typeof a.id === 'string' && a.id.length === 64 && typeof a.key === 'string' && typeof a.cid === 'string' ? a : null; }
@@ -117,6 +119,7 @@ function counter(path) {
   if (k.startsWith('q:')) return path.length === 3 && (path[2] === 'a' || path[2] === 'c');
   if (k.startsWith('day:')) return path.length === 3 && (path[2] === 'q' || path[2] === 'f');
   if (k.startsWith('mis:')) return path.length === 2 && path[1] === '_done';
+  if (k.startsWith('conf:')) return path.length === 3 && (path[2] === 'a' || path[2] === 'c');
   return false;
 }
 const newest = (path) => path[0].startsWith('q:') && path.length === 3 && path[2] === 'last';

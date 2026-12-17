@@ -159,13 +159,32 @@ export function tickLecture(block, code, which) {
   });
 }
 
+// ----- how each answer went (for "Mistake patterns" and confidence): id -> { q: qid, at, ok, conf: 'sure'|'unsure'|'guess'|null,
+// neg: the stem asks for the exception, chg: the answer was changed before it was marked, secs: time on the question }.
+// Only the latest 600 answers are kept.
+export function answerLog(block) { const m = get(`wl:${block}`, {}); return isObj(m) ? m : {}; }
+export function logAnswer(block, e) {
+  update(`wl:${block}`, {}, (m) => {
+    if (!isObj(m)) m = {};
+    m[uid()] = { ...e, at: Date.now() };
+    const ks = Object.keys(m); if (ks.length > 600) { ks.sort((a, b) => (m[a].at || 0) - (m[b].at || 0)); for (const k of ks.slice(0, ks.length - 600)) delete m[k]; }
+    return m;
+  });
+}
+/** Stems that ask for the exception ("EXCEPT", "NOT", "FALSE", "LEAST"): a classic place to slip. */
+export const isNegative = (stem) => /\b(EXCEPT|NOT|FALSE|INCORRECT|LEAST|WRONG)\b/.test(String(stem || ''));
+
+// ----- small per-feature maps: question of the day, games' best scores, badges earned, highlights
+export function getMap(name, block) { const m = get(`${name}:${block}`, {}); return isObj(m) ? m : {}; }
+export function setIn(name, block, k, v) { update(`${name}:${block}`, {}, (m) => { if (!isObj(m)) m = {}; if (v == null) delete m[k]; else m[k] = v; return m; }); }
+
 // ----- exam results history
 export function results(block) { const a = get(`results:${block}`, []); return Array.isArray(a) ? a.filter((r) => r && typeof r === 'object') : []; }
 export function addResult(block, r) { update(`results:${block}`, [], (a) => { a = Array.isArray(a) ? a : []; a.unshift(r); return a.slice(0, 200); }); }
 
 // ----- export / import of everything (backup or moving to a new device)
 const deviceOnly = (k) => k === 'k' || k === 'fk' || k === 'fails' || k === 'lockwait' || k.startsWith('offline:') || k.startsWith('sync:'); // the key and the lock counters never travel in a backup
-const LISTS = /^(notes|results|events):/; const MAPS = /^(q|fc|check|grades|osce|ospe|ospes|cre|plan|qnote|mis|flag|day):|^settings$|^practice:cfg$|^exam:active$/;
+const LISTS = /^(notes|results|events):/; const MAPS = /^(q|fc|check|grades|osce|ospe|ospes|cre|plan|qnote|mis|flag|day|wl|conf|qotd|hl|badge|games):|^settings$|^practice:cfg$|^exam:active$/;
 /** A backup value is accepted only if it is valid JSON of the shape the app saves under that key. */
 function validValue(k, v) {
   let j; try { j = JSON.parse(v); } catch { return false; }

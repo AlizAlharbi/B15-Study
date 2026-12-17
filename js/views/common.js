@@ -29,7 +29,7 @@ export const tierOf = (n) => (n >= 4 ? ['×' + n, 'bad'] : n === 3 ? ['×3', 'wa
 export function emptyState(title, body) { return html`<div class="empty"><h3>${title}</h3><p>${body}</p></div>`; }
 
 /** The number shown under every question, and the button that opens the report form. */
-export const qFoot = (q) => html`<div class="qfoot"><button class="btn sm" data-more="${q.id}" aria-expanded="false">${icon('book')} More explanation</button><span class="qfoot-r"><span class="muted small">Question ${q.id}</span><button class="btn ghost sm" data-report="${q.id}">${icon('flag')} Report a mistake</button></span></div><div class="more" id="more-${q.id}" hidden></div>`;
+export const qFoot = (q) => html`<div class="qfoot"><button class="btn sm" data-more="${q.id}" aria-expanded="false">${icon('book')} More explanation</button><span class="qfoot-r"><span data-bstat="${q.id}"></span><span class="muted small">Question ${q.id}</span><button class="btn ghost sm" data-report="${q.id}">${icon('flag')} Report a mistake</button></span></div><div class="more" id="more-${q.id}" hidden></div>`;
 
 /**
  * "More explanation": why the answer is right, where it is in the lecture (slide number = page of the lecture file),
