@@ -229,7 +229,7 @@ const CHAT = {
   groq: { base: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-120b', cap: 16000, out: 2048, prefer: [/gpt-oss-120b/, /llama-3\.3-70b/, /70b/] },
   cerebras: { base: 'https://api.cerebras.ai/v1', model: 'llama-3.3-70b', cap: 24000, out: 2048, prefer: [/gpt-oss-120b/, /llama-?3\.3-70b/, /qwen-?3/, /70b/] },
   mistral: { base: 'https://api.mistral.ai/v1', model: 'mistral-large-latest', cap: MAX.all, prefer: [/^mistral-large-latest$/, /^mistral-medium-latest$/, /^mistral-small-latest$/, /small/] },
-  nvidia: { base: 'https://integrate.api.nvidia.com/v1', model: 'meta/llama-3.3-70b-instruct', cap: MAX.backup, prefer: [/llama-3\.3-70b-instruct/, /gpt-oss-120b/] },
+  nvidia: { base: 'https://integrate.api.nvidia.com/v1', model: 'moonshotai/kimi-k3.1-pro', cap: MAX.all, prefer: [/kimi-k[\d.]+-pro$/, /nemotron-[\d.]+-ultra/, /glm-[\d.]+-flash$/, /qwen\d/, /llama-[\d.]+-70b-instruct/] }, // names checked against NVIDIA's list, 17 Dec 2026
   extra: { base: '', model: '', cap: MAX.backup },
 };
 const clean = (m) => str(m).replace(/[A-Za-z0-9_\-]{20,}/g, '~').replace(/[^\x20-\x7e]/g, ' ').replace(/[()\s]+/g, ' ').trim().slice(0, 70);
@@ -257,7 +257,8 @@ async function chat(env, ask, name) {
   })).catch(() => { throw failed(name, 'timeout'); }); };
   const t0 = Date.now();
   let r = await post(model);
-  if ((r.status === 404 || r.status === 400 || r.status === 403) && !env[U + '_MODEL'] && P.prefer) {
+  const swap = (st) => st === 404 || st === 400 || st === 403 || st === 410;
+  if (swap(r.status) && !env[U + '_MODEL'] && P.prefer) {
     // the default model is gone, or this account's plan does not include it: take the best one of the service's own list that answers
     const first = r.status; const why = await reason(r);
     const list = await fetch(`${base}/models`, { headers: { authorization: `Bearer ${key}` } }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
@@ -267,7 +268,7 @@ async function chat(env, ask, name) {
     for (const id of next) {
       r = await post(id);
       if (r.ok) { picked.set(name, id); model = id; break; }
-      if (r.status !== 404 && r.status !== 400 && r.status !== 403) break;
+      if (!swap(r.status)) break;
       if (id !== next.at(-1)) await r.body?.cancel();
     }
   }
@@ -277,7 +278,7 @@ async function chat(env, ask, name) {
 /** A service that just failed is left alone for a while, so the next questions do not wait on it. */
 const resting = new Map();
 const isResting = (env, name) => env.NO_REST !== '1' && (resting.get(name) || 0) > Date.now();
-function rest(name, e) { const s = e?.status; resting.set(name, Date.now() + (s === 429 || s === 503 || s === 'timeout' || s === 'slow' ? 5 : s === 401 || s === 402 || s === 403 || s === 404 ? 30 : 1) * 60000); }
+function rest(name, e) { const s = e?.status; resting.set(name, Date.now() + (s === 429 || s === 503 || s === 'timeout' || s === 'slow' ? 5 : s === 401 || s === 402 || s === 403 || s === 404 || s === 410 ? 30 : 1) * 60000); }
 const ready = (env, name) => (name === 'cf' ? !!env.AI : name === 'gemini' ? !!env.GEMINI_API_KEY : !!CHAT[name] && !!env[name.toUpperCase() + '_API_KEY'] && (name !== 'extra' || (!!env.EXTRA_BASE && !!env.EXTRA_MODEL)));
 const chain = (env) => [...new Set(str(env.ORDER || DEF.ORDER).split(',').map((x) => x.trim().toLowerCase()).filter(Boolean))].filter((n) => ready(env, n));
 async function backup(env, ask) {
