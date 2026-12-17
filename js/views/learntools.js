@@ -143,6 +143,25 @@ const MAPS = {
     ${has(dd, 'S2') ? zone('S2', 'M400 104 Q420 112 444 104 L446 330 L400 330 Z') : ''}
     <path class="dline" d="M364 330 L490 330"/><text x="425" y="350" class="dlab" text-anchor="middle">back of knee</text><text x="425" y="36" class="dlab small" text-anchor="middle">gluteal fold</text></svg>`,
 };
+// Memory stories for the myotomes: a study trick, not from the slides. Each step names the movement exactly as
+// derm.json has it, and the root shown is read from derm.json, so the trick can never disagree with the lecture.
+const STORY = {
+  upper: { t: 'Shoot a basketball', say: 'Go down the arm as you shoot: shoulder, elbow, fingers. The roots go down too, C5 to T1.', steps: [
+    ['Shoulder abduction', 'Lift the arm out to raise the ball', '⬆'], ['Elbow flexion', 'Bend the elbow to load the shot', '↩'], ['Elbow extension', 'Straighten the elbow and shoot', '➚'], ['Finger flexion', 'Grip the ball with your fingers', '✊'], ['Finger abduction / adduction', 'Spread the fingers wide on the ball', '✋']] },
+  lower: { t: 'Kick a football', say: 'Run up, kick, follow through: hip, knee, ankle, toe. The roots go down as you go down the leg, L1 to S2.', steps: [
+    ['Hip flexion', 'Swing the thigh forward', '⬆'], ['Knee extension', 'Straighten the knee and kick', '➚'], ['Ankle dorsiflexion', 'Pull the foot up to lock the ankle', '↥'], ['Great toe extension', 'Big toe points up as you strike', '☝'], ['Ankle plantarflexion', 'Rise on your tiptoes after the kick', '⤒']] },
+};
+const REFLEX_RHYME = {
+  upper: 'Five, six, pick up sticks (biceps C5–6); seven, eight, lay them straight (triceps). The lecture gives triceps as C6–C8, mainly C7.',
+};
+function story(d, limb) {
+  const S = STORY[limb]; if (!S) return '';
+  const steps = S.steps.map(([mv, act, ic]) => ({ mv, act, ic, root: d.myotomes.find((m) => m[0].toLowerCase() === mv.toLowerCase())?.[1] })).filter((x) => x.root);
+  if (steps.length < 3) return '';
+  return html`<section class="section mstory"><div class="spread"><h2 style="margin:0">Memory hack: ${S.t}</h2><button class="btn sm" data-storyhide aria-pressed="false">${icon('eye')} Hide the roots</button></div>
+    <p class="small muted" style="margin:4px 0 12px">${S.say} <i>A study trick; the roots are the lecture's.</i></p>
+    <ol class="mstep">${steps.map((x, i) => html`<li style="--i:${i}"><span class="mic" aria-hidden="true">${x.ic}</span><b class="mroot">${x.root.replace(/\s*\(.*$/, '')}</b><span class="mact">${x.act}</span><span class="small muted">${x.mv}</span></li>`)}</ol></section>`;
+}
 function derm(el, Dm) {
   let limb = 'upper';
   const L = { upper: 'Upper limb', lower: 'Lower limb' };
@@ -155,8 +174,9 @@ function derm(el, Dm) {
         <div class="dmap">${raw(MAPS[limb](d))}<div class="dmap-side"><div class="dmap-roots">${d.dermatomes.map(([r]) => html`<button class="chip" data-root="${r}" style="--rc:${RC[r] || '#888'}"><i></i>${r}</button>`)}</div><div class="dmap-info" id="dminfo"><p class="muted small" style="margin:0">Pick an area to see its root.</p></div><button class="btn sm" data-mapquiz>${icon('target')} Quiz me on the map</button></div></div></section>
       <section class="section"><h2>Dermatomes (skin)</h2><div class="tapgrid">${d.dermatomes.map(([r, a]) => html`<button class="tap" data-flip><b>${a}</b><span class="ans">${r}</span></button>`)}</div></section>
       <section class="section"><h2>Myotomes (movement)</h2><div class="tapgrid">${d.myotomes.map(([m, r]) => html`<button class="tap" data-flip><b>${m}</b><span class="ans">${r}</span></button>`)}</div></section>
+      ${story(d, limb)}
       <section class="section"><h2>Reflexes</h2><div class="tapgrid">${d.reflexes.map(([m, r]) => html`<button class="tap" data-flip><b>${m}</b><span class="ans">${r}</span></button>`)}</div></section>
-      ${d.hack ? html`<div class="hack small section"><b>Memory hack:</b> ${d.hack}</div>` : ''}`);
+      ${d.hack ? html`<div class="hack small section"><b>Memory hack:</b> ${d.hack}</div>` : ''}${REFLEX_RHYME[limb] ? html`<div class="hack small section"><b>Reflex rhyme:</b> ${REFLEX_RHYME[limb]}</div>` : ''}`);
   };
   const quiz = () => {
     const d = Dm[limb]; const rows = [...d.dermatomes.map(([r, a]) => ({ q: `Which root supplies the skin of: ${a.toLowerCase()}?`, a: r, pool: d.dermatomes.map((x) => x[0]) })), ...d.dermatomes.map(([r, a]) => ({ q: `Where is the ${r} dermatome tested?`, a, pool: d.dermatomes.map((x) => x[1]) })), ...d.myotomes.map(([m, r]) => ({ q: `Which root(s) for ${m.toLowerCase()}?`, a: r, pool: d.myotomes.map((x) => x[1]) })), ...d.reflexes.map(([m, r]) => ({ q: `Roots of the ${m.toLowerCase()}${/jerk|reflex/i.test(m) ? '' : ' reflex'}?`, a: r, pool: [...d.reflexes.map((x) => x[1]), 'C5–C6', 'L3–L4', 'S1–S2', 'C7'] }))];
@@ -184,6 +204,8 @@ function derm(el, Dm) {
   on(el, 'click', '[data-mapquiz]', () => { const rs = shuffle(Dm[limb].dermatomes.map((x) => x[0])); mq = { left: rs, n: rs.length, right: 0 }; el.querySelector('.dmap').classList.add('quiz'); askNext(); });
   on(el, 'click', '[data-mqnext]', () => askNext());
   on(el, 'click', '[data-limb]', (e, t) => { limb = t.dataset.limb; mq = null; draw(); });
+  on(el, 'click', '[data-storyhide]', (e, t) => { const on2 = t.getAttribute('aria-pressed') !== 'true'; t.setAttribute('aria-pressed', String(on2)); t.closest('.mstory').classList.toggle('cover', on2); });
+  on(el, 'click', '.mstory.cover .mroot', (e, t) => t.classList.toggle('show'));
   on(el, 'click', '[data-flip]', (e, t) => t.classList.toggle('on'));
   on(el, 'click', '[data-quiz]', quiz);
 }
