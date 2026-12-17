@@ -21,7 +21,7 @@ allowance or fails, the next one answers, and the one that failed is left alone 
 | `extra` | `EXTRA_API_KEY` | any other service that speaks the OpenAI chat format | needs `EXTRA_BASE` (its address ending in `/v1`) and `EXTRA_MODEL` |
 | `cf` | none: the **Workers AI** binding `AI` | Cloudflare's own free AI, the last resort | `CF_MODEL` |
 
-Default `ORDER`: `gemini,openrouter,mistral,nvidia,groq,cerebras,extra,cf`: the services that answer best come first, and the small quick ones stand in when those are used up.
+Default `ORDER`: `gemini,openrouter,mistral,groq,nvidia,cerebras,extra,cf`: the services that answer best come first, and the small quick ones stand in when those are used up.
 
 Use one normal account per service, and read each service's terms for its free plan before adding it. A key is
 pasted into the Worker's settings as a **Secret** and nowhere else: never in the site, the repository or a chat.
