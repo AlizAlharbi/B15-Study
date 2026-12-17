@@ -214,6 +214,26 @@ function askLogout() {
 }
 document.addEventListener('b15:logout', askLogout);
 
+// ---------------- B15 AI from any page: a side panel with the same chat; on a lecture page it reads that lecture.
+let aiCtx = null; let aiStop = null;
+function aiFab(view, rest, free) {
+  const fab = $('#aifab'); const dr = $('#aidrawer'); if (!fab) return;
+  const show = !free && D.aiShown() && view !== 'ai';
+  fab.hidden = !show; if (!show && dr && !dr.hidden) closeAI();
+  aiCtx = ['lecture', 'teach', 'highyield', 'mindmap'].includes(view) && rest[0] && /^\d/.test(rest[0]) ? rest[0] : null;
+}
+async function openAI() {
+  const dr = $('#aidrawer'); const body = $('#aidbody'); dr.hidden = false; document.body.classList.add('aiopen');
+  $('#aidctx').textContent = aiCtx ? `Reading lecture ${aiCtx}` : 'Reading the whole site';
+  if (aiStop) { aiStop(); aiStop = null; }
+  mount(body, html`<p class="muted small" style="padding:16px">Opening…</p>`);
+  const r = await (await import('./views/ai.js')).render(body, aiCtx ? [aiCtx] : [], { compact: true });
+  aiStop = typeof r === 'function' ? r : null; body.querySelector('#aiq')?.focus();
+}
+function closeAI() { const dr = $('#aidrawer'); if (dr) dr.hidden = true; document.body.classList.remove('aiopen'); if (aiStop) { aiStop(); aiStop = null; } const b = $('#aidbody'); if (b) b.replaceChildren(); }
+document.addEventListener('click', (e) => { if (e.target.closest('#aifab')) openAI(); else if (e.target.closest('#aidclose')) closeAI(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('aiopen')) closeAI(); });
+
 // ---------------- shell
 function shell() {
   const blocks = D.blocks(); const cur = D.currentBlockId();
@@ -232,6 +252,8 @@ function shell() {
         <footer class="site"><span>Made with <span class="heart" aria-label="love">♥</span> by A A · B15/11</span><span><a href="#/privacy">Privacy</a> · <a href="#/about">About</a> · <a href="#/settings">Settings</a></span></footer>
       </div>
     </div>
+    <button type="button" class="aifab" id="aifab" hidden aria-controls="aidrawer">${icon('spark')}<span>Ask B15 AI</span></button>
+    <aside class="aidrawer" id="aidrawer" aria-label="B15 AI" hidden><div class="aidhead"><b>${icon('spark')} B15 AI</b><span class="small muted" id="aidctx"></span><button type="button" class="btn ghost icon-btn" id="aidclose" aria-label="Close">${icon('x')}</button></div><div class="aidbody" id="aidbody"></div></aside>
     <nav class="tabbar" aria-label="Quick sections">${NAV.filter((n) => n.tab).map((n) => html`<a href="#/${n.r}" data-r="${n.r}" data-cat="${n.cat}">${icon(n.i)}<span>${n.tab}</span></a>`)}<button type="button" id="morebtn" aria-controls="side">${icon('menu')}<span>More</span></button></nav>
   </div>`);
   const side = $('#side'); const mb = $('#menubtn');
@@ -311,6 +333,7 @@ async function route() {
     if (a.dataset.r === view || (view === 'lecture' && a.dataset.r === 'lectures')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   }
   paintNav();
+  aiFab(view, rest, free);
   const main = $('#main'); if (!main) return;
   const navItem = NAV.find((n) => n.r === view);
   const cat = navItem?.cat || 'learn';

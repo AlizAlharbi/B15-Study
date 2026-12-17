@@ -106,6 +106,43 @@ function muscles(el, M, bid) {
 }
 
 // ------------------------------------------------------------------ dermatomes, myotomes, reflexes
+// Body maps: a simple outline of the limb, with only the areas derm.json names (from the lecture) coloured.
+const RC = { C5: '#E07A5F', C6: '#F2A541', C7: '#7FB069', C8: '#3D9DB3', T1: '#6C63FF', T2: '#B565A7', L1: '#E07A5F', L2: '#F2A541', L3: '#C9B037', L4: '#7FB069', L5: '#3D9DB3', S1: '#6C63FF', S2: '#B565A7', S3: '#D1495B' };
+const zone = (r, d, extra = '') => `<path class="dz" data-r="${r}" d="${d}" style="--rc:${RC[r]}" ${extra}><title>${r}</title></path>`;
+const has = (dd, r) => dd.dermatomes.some((x) => x[0] === r);
+const MAPS = {
+  // right upper limb, front view (palm forward): lateral (thumb) side on the left of the picture
+  upper: (dd) => `<svg viewBox="0 0 300 660" class="dsvg" role="img" aria-label="Upper limb dermatomes, front view">
+    <path class="dbody" d="M95 30 Q150 6 205 30 L205 300 Q204 320 198 330 L196 520 Q230 540 236 600 L222 652 L78 652 L64 610 Q66 545 104 520 L102 330 Q96 318 95 300 Z"/>
+    ${has(dd, 'C5') ? zone('C5', 'M95 34 Q120 22 150 18 L150 300 L95 300 Z') : ''}
+    ${has(dd, 'T2') ? zone('T2', 'M150 18 Q180 20 205 32 L205 300 L150 300 Z') : ''}
+    ${has(dd, 'C6') ? zone('C6', 'M102 332 L150 332 L150 520 L104 520 Z') + zone('C6', 'M70 560 Q62 590 70 618 L86 612 Q84 588 92 566 Z') : ''}
+    ${has(dd, 'T1') ? zone('T1', 'M150 332 L198 332 L196 520 L150 520 Z') : ''}
+    ${has(dd, 'C7') ? zone('C7', 'M140 600 L160 600 L160 652 L140 652 Z') : ''}
+    ${has(dd, 'C8') ? zone('C8', 'M186 528 Q228 548 234 600 L222 652 L196 652 L196 600 L186 600 Z') : ''}
+    <path class="dline" d="M150 18 L150 520"/><path class="dline" d="M100 330 L200 330 M100 520 L198 520"/>
+    <path class="dline" d="M112 600 L112 652 M140 600 L140 652 M160 600 L160 652 M186 600 L186 652"/>
+    <text x="40" y="180" class="dlab" transform="rotate(-90 40 180)">lateral (thumb side)</text><text x="262" y="180" class="dlab" transform="rotate(90 262 180)">medial</text>
+    <text x="150" y="315" class="dlab" text-anchor="middle">elbow</text><text x="150" y="644" class="dlab small" text-anchor="middle">3rd</text>
+    <text x="78" y="634" class="dlab small">thumb</text><text x="206" y="644" class="dlab small">5th</text></svg>`,
+  // right lower limb: front view (left) and back view (right)
+  lower: (dd) => `<svg viewBox="0 0 560 700" class="dsvg" role="img" aria-label="Lower limb dermatomes, front and back view">
+    <text x="140" y="22" class="dlab" text-anchor="middle">front</text><text x="420" y="22" class="dlab" text-anchor="middle">back</text>
+    <path class="dbody" d="M70 40 L215 40 L205 330 Q200 350 196 360 L186 590 Q230 610 236 650 L232 688 L90 688 Q84 640 104 600 L96 360 Q86 345 84 330 Z"/>
+    ${has(dd, 'L1') ? zone('L1', 'M70 40 L215 40 L210 66 Q150 92 76 66 Z') : ''}
+    ${has(dd, 'L2') ? zone('L2', 'M76 70 Q110 86 140 90 L140 200 L80 200 Z') : ''}
+    ${has(dd, 'L3') ? zone('L3', 'M150 200 L208 200 L205 330 L150 330 Z') : ''}
+    ${has(dd, 'L4') ? zone('L4', 'M206 652 Q228 646 234 664 L232 688 L206 688 Z') : ''}
+    ${has(dd, 'L5') ? zone('L5', 'M110 604 L188 596 Q204 610 206 640 L182 652 L182 688 L160 688 L160 652 L108 640 Z') : ''}
+    ${has(dd, 'S1') ? zone('S1', 'M92 650 L114 650 L114 688 L90 688 Q86 668 92 650 Z') : ''}
+    <path class="dline" d="M150 90 L150 330 M84 330 L205 330 M96 590 L186 590"/><path class="dline" d="M114 650 L114 688 M136 650 L136 688 M160 652 L160 688 M182 652 L182 688 M206 652 L206 688"/>
+    <text x="145" y="350" class="dlab" text-anchor="middle">knee</text><text x="66" y="200" class="dlab" text-anchor="end">lateral</text><text x="218" y="260" class="dlab">medial</text>
+    <text x="220" y="682" class="dlab small" text-anchor="end">big toe</text><text x="100" y="682" class="dlab small">5th</text>
+    <path class="dbody" d="M350 40 L495 40 L490 330 Q486 350 480 360 L470 590 Q500 610 498 650 L370 650 Q366 610 386 590 L376 360 Q366 345 364 330 Z"/>
+    ${has(dd, 'S3') ? zone('S3', 'M352 64 Q420 112 492 64 L492 92 Q420 140 352 92 Z') : ''}
+    ${has(dd, 'S2') ? zone('S2', 'M400 104 Q420 112 444 104 L446 330 L400 330 Z') : ''}
+    <path class="dline" d="M364 330 L490 330"/><text x="425" y="350" class="dlab" text-anchor="middle">back of knee</text><text x="425" y="36" class="dlab small" text-anchor="middle">gluteal fold</text></svg>`,
+};
 function derm(el, Dm) {
   let limb = 'upper';
   const L = { upper: 'Upper limb', lower: 'Lower limb' };
@@ -114,6 +151,8 @@ function derm(el, Dm) {
     mount(el, html`<div class="phead"><h1>Dermatomes & myotomes</h1><p class="muted">Tap a body area to see its root, or tap the root to check yourself. From ${srcs(d.refs)}.</p></div>
       <div class="spread"><div class="seg" role="group">${Object.entries(L).map(([k, t]) => html`<button data-limb="${k}" aria-pressed="${limb === k}">${t}</button>`)}</div><button class="btn primary" data-quiz>${icon('play')} Quiz me</button></div>
       ${d.note ? html`<p class="note warn small section">${d.note}</p>` : ''}
+      <section class="section dmap-wrap"><h2>On the body</h2><p class="small muted" style="margin-top:-6px">Tap a coloured area, or a root below. Only the areas named in the lecture are coloured; grey parts are not covered by it.</p>
+        <div class="dmap">${raw(MAPS[limb](d))}<div class="dmap-side"><div class="dmap-roots">${d.dermatomes.map(([r]) => html`<button class="chip" data-root="${r}" style="--rc:${RC[r] || '#888'}"><i></i>${r}</button>`)}</div><div class="dmap-info" id="dminfo"><p class="muted small" style="margin:0">Pick an area to see its root.</p></div><button class="btn sm" data-mapquiz>${icon('target')} Quiz me on the map</button></div></div></section>
       <section class="section"><h2>Dermatomes (skin)</h2><div class="tapgrid">${d.dermatomes.map(([r, a]) => html`<button class="tap" data-flip><b>${a}</b><span class="ans">${r}</span></button>`)}</div></section>
       <section class="section"><h2>Myotomes (movement)</h2><div class="tapgrid">${d.myotomes.map(([m, r]) => html`<button class="tap" data-flip><b>${m}</b><span class="ans">${r}</span></button>`)}</div></section>
       <section class="section"><h2>Reflexes</h2><div class="tapgrid">${d.reflexes.map(([m, r]) => html`<button class="tap" data-flip><b>${m}</b><span class="ans">${r}</span></button>`)}</div></section>
@@ -124,8 +163,27 @@ function derm(el, Dm) {
     const qs = shuffle(rows).slice(0, 10).map((x) => ({ ...x, ch: shuffle([x.a, ...shuffle([...new Set(x.pool.filter((p) => p !== x.a))]).slice(0, 3)]) }));
     runMini(el, `${L[limb]} roots`, qs, () => html`<span class="small">From ${srcs(Dm[limb].refs)}</span>`, draw);
   };
+  let mq = null; // map quiz: { left: [roots], cur, right, n }
+  const info = (h) => mount(el.querySelector('#dminfo'), h);
+  const pick = (r) => {
+    el.querySelectorAll('.dz').forEach((z) => z.classList.toggle('on', z.dataset.r === r));
+    el.querySelectorAll('[data-root]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.root === r)));
+  };
+  const show = (r) => { const a = Dm[limb].dermatomes.find((x) => x[0] === r); pick(r); info(html`<p style="margin:0"><b style="color:${RC[r]}">${r}</b> · ${a ? a[1] : ''}</p>`); };
+  const askNext = () => {
+    if (!mq.left.length) { info(html`<p style="margin:0"><b>${mq.right} / ${mq.n}</b> found on the map.</p>`); pick(null); el.querySelector('.dmap').classList.remove('quiz'); mq = null; return; }
+    mq.cur = mq.left.shift(); pick(null); info(html`<p style="margin:0">Tap the area of <b>${mq.cur}</b> <span class="muted small">(${mq.n - mq.left.length} of ${mq.n})</span></p>`);
+  };
   draw();
-  on(el, 'click', '[data-limb]', (e, t) => { limb = t.dataset.limb; draw(); });
+  on(el, 'click', '.dz', (e, t) => {
+    if (!mq) return show(t.dataset.r);
+    const ok = t.dataset.r === mq.cur; if (ok) mq.right++;
+    show(mq.cur); info(html`<p style="margin:0">${ok ? html`<b class="ok">Right.</b>` : html`<b class="err">That was ${t.dataset.r}.</b>`} ${mq.cur} is here: ${Dm[limb].dermatomes.find((x) => x[0] === mq.cur)[1]}.</p><button class="btn sm primary" data-mqnext style="margin-top:8px">Next</button>`);
+  });
+  on(el, 'click', '[data-root]', (e, t) => { if (!mq) show(t.dataset.root); });
+  on(el, 'click', '[data-mapquiz]', () => { const rs = shuffle(Dm[limb].dermatomes.map((x) => x[0])); mq = { left: rs, n: rs.length, right: 0 }; el.querySelector('.dmap').classList.add('quiz'); askNext(); });
+  on(el, 'click', '[data-mqnext]', () => askNext());
+  on(el, 'click', '[data-limb]', (e, t) => { limb = t.dataset.limb; mq = null; draw(); });
   on(el, 'click', '[data-flip]', (e, t) => t.classList.toggle('on'));
   on(el, 'click', '[data-quiz]', quiz);
 }
@@ -186,9 +244,77 @@ function mindmap(el, notes, b, code) {
   br.push(cur);
   const branches = br.filter((x) => x.kids.length);
   // lectures without section slides: group by 6 slides so the map stays readable
-  const groups = branches.length > 1 ? branches : Array.from({ length: Math.ceil(S.length / 6) }, (_, i) => ({ t: `${plain(S[i * 6].t)}${S.length > i * 6 + 1 ? ` … ${plain(S[Math.min(S.length, i * 6 + 6) - 1].t)}` : ''}`, kids: S.slice(i * 6, i * 6 + 6) }));
-  mount(el, html`<p class="noprint"><a href="#/mindmap">${icon('left')} All mind maps</a></p><div class="spread"><div><span class="pill block">${code}</span><h1 style="margin-top:6px">${l?.title || code}</h1></div><span class="row noprint"><button class="btn sm" data-openall>Open all</button><button class="btn sm" data-print>${icon('dl')} Print</button></span></div>
-    <div class="mm section"><div class="mm-root">${l?.title || code}</div><ul class="mm-br">${groups.map((g) => html`<li><details><summary>${g.t} <span class="muted small">(${g.kids.length})</span></summary><ul>${g.kids.map((s) => html`<li><a href="#/lecture/${encodeURIComponent(code)}/${s.s}"><b>${plain(s.t)}</b></a>${s.one ? html`<br><span class="small">${plain(s.one)}</span>` : ''}</li>`)}</ul></details></li>`)}</ul></div>`);
-  on(el, 'click', '[data-openall]', () => el.querySelectorAll('.mm details').forEach((d) => { d.open = true; }));
-  on(el, 'click', '[data-print]', () => { el.querySelectorAll('.mm details').forEach((d) => { d.open = true; }); window.print(); });
+  // lectures without section slides: cut where one slide's title shares no word with the next (a new topic), then
+  // join small pieces so every branch holds 3 to 9 slides
+  const tw = (t) => plain(t).toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length > 3 && !/^(with|from|their|this|that|part|figure|figures|continued|other)$/.test(w)).map((w) => w.replace(/(ies|es|s)$/, ''));
+  const segs = []; for (const sl of S) { const last = segs[segs.length - 1]; const prev = last?.[last.length - 1]; if (last && prev && tw(prev.t).some((w) => tw(sl.t).includes(w))) last.push(sl); else segs.push([sl]); }
+  const merged = []; for (const sg of segs) { const last = merged[merged.length - 1]; if (last && (last.length < 3 || sg.length < 3) && last.length + sg.length <= 9) last.push(...sg); else merged.push([...sg]); }
+  const sized = merged.flatMap((m) => (m.length > 9 ? Array.from({ length: Math.ceil(m.length / 7) }, (_, i) => m.slice(i * 7, i * 7 + 7)) : [m]));
+  const groups = branches.length > 1 ? branches : sized.map((kids) => ({ t: plain(kids[0].t), kids }));
+  // branch names: the slide title most of its slides share a word with (a chunk's own theme), else its first title
+  const STOP = new Set(['the', 'and', 'of', 'in', 'to', 'a', 'an', 'for', 'with', 'its', 'on', 'part', 'i', 'ii', 'iii', 'figures', 'figure', 'continued', 'cont']);
+  const words = (t) => plain(t).toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w));
+  for (const g of groups) if (branches.length <= 1) { let best = g.kids[0]; let bs = -1; for (const k of g.kids) { const ws = new Set(words(k.t)); const sc = g.kids.filter((o) => o !== k && words(o.t).some((w) => ws.has(w))).length; if (sc > bs) { bs = sc; best = k; } } g.t = plain(best.t); }
+  const COLS = ['#4A6650', '#3D7EA6', '#C0713B', '#7B5EA7', '#B8505B', '#3E8E7E', '#A88A2C', '#5C6F91', '#9C5A8A', '#5E8C3A'];
+  const open = new Set(); let recall = false; let sel = null;
+  const draw = () => {
+    mount(el, html`<p class="noprint"><a href="#/mindmap">${icon('left')} All mind maps</a></p>
+      <div class="spread"><div><span class="pill block">${code}</span><h1 style="margin-top:6px">${l?.title || code}</h1><p class="muted small" style="margin:0">${groups.length} branches · ${S.length} slides. Tap a branch to open it, tap a slide to read it.</p></div>
+      <span class="row noprint"><button class="btn sm" data-openall>${open.size === groups.length ? 'Close all' : 'Open all'}</button><button class="btn sm ${recall ? 'primary' : ''}" data-recall aria-pressed="${recall}">${icon('eye')} Recall mode</button><a class="btn sm" href="#/teach/${encodeURIComponent(code)}">${icon('play')} Teach me</a><button class="btn sm" data-print>${icon('dl')} Print</button></span></div>
+      ${recall ? html`<p class="note small section">Recall mode: the slides are hidden. Say what is under each branch, then tap to check.</p>` : ''}
+      <div class="mmc section" id="mmc"><svg class="mmlines" id="mmlines" aria-hidden="true"></svg>
+        <div class="mmn mm-rootn" data-node="root">${l?.title || code}</div>
+        ${groups.map((g, i) => html`<button class="mmn mm-brn ${open.has(i) ? 'open' : ''}" data-br="${i}" style="--mc:${COLS[i % COLS.length]}">${g.t} <span class="mmc-n">${g.kids.length}</span></button>
+          ${open.has(i) ? g.kids.map((k, j) => html`<button class="mmn mm-leaf ${recall && !(sel && sel.i === i && sel.j === j) ? 'hide' : ''} ${sel && sel.i === i && sel.j === j ? 'sel' : ''}" data-leaf="${i}:${j}" style="--mc:${COLS[i % COLS.length]}"><b>${plain(k.t)}</b></button>`) : ''}`)}
+      </div>
+      <div id="mmdet" class="mmdet section"></div>
+      <div class="mm-print">${groups.map((g) => html`<h3>${g.t}</h3><ul>${g.kids.map((k) => html`<li><b>${plain(k.t)}</b>${k.one ? ` · ${plain(k.one)}` : ''}</li>`)}</ul>`)}</div>`);
+    layout(); detail();
+  };
+  // Root in the middle, branches on both sides, open branches' slides further out; lines drawn as curves.
+  const layout = () => {
+    const box = el.querySelector('#mmc'); if (!box) return; const W = box.clientWidth; const narrow = W < 820;
+    box.classList.toggle('narrow', narrow);
+    const root = box.querySelector('.mm-rootn'); const svg = box.querySelector('#mmlines'); const paths = [];
+    const half = Math.ceil(groups.length / 2); const GAP = 10;
+    const place = (n, x, y, side) => { n.style.left = (side < 0 ? x - n.offsetWidth : side > 0 ? x : x - n.offsetWidth / 2) + 'px'; n.style.top = y - n.offsetHeight / 2 + 'px'; };
+    const curve = (x1, y1, x2, y2, c, w) => paths.push(`<path d="M${x1} ${y1} C${(x1 + x2) / 2} ${y1}, ${(x1 + x2) / 2} ${y2}, ${x2} ${y2}" stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round"/>`);
+    if (narrow) { // one column: root on top, branches below, slides under their branch
+      let y = 0; const x0 = 8; root.style.left = x0 + 'px'; root.style.top = '0px'; y = root.offsetHeight + 18;
+      groups.forEach((g, i) => { const bn = box.querySelector(`[data-br="${i}"]`); bn.style.left = x0 + 18 + 'px'; bn.style.top = y + 'px'; curve(x0 + 10, root.offsetHeight, x0 + 18, y + bn.offsetHeight / 2, COLS[i % COLS.length], 3); y += bn.offsetHeight + GAP;
+        box.querySelectorAll(`[data-leaf^="${i}:"]`).forEach((ln) => { ln.style.left = x0 + 46 + 'px'; ln.style.top = y + 'px'; curve(x0 + 30, y - 4, x0 + 46, y + ln.offsetHeight / 2, COLS[i % COLS.length], 1.6); y += ln.offsetHeight + 6; }); y += 6; });
+      box.style.height = y + 10 + 'px'; svg.setAttribute('viewBox', `0 0 ${W} ${y + 10}`); svg.innerHTML = paths.join(''); return;
+    }
+    const cx = W / 2; const bx = Math.max(root.offsetWidth / 2 + 50, W * 0.14);
+    const sides = [groups.map((g, i) => i).slice(0, half), groups.map((g, i) => i).slice(half)];
+    // the slides of a branch sit 36 px beyond it and may use the rest of that side
+    groups.forEach((g, i) => { const bn = box.querySelector(`[data-br="${i}"]`); const room = W / 2 - bx - bn.offsetWidth - 40; box.querySelectorAll(`[data-leaf^="${i}:"]`).forEach((ln) => { ln.style.maxWidth = Math.max(120, room) + 'px'; }); });
+    const hOf = (i) => { const bn = box.querySelector(`[data-br="${i}"]`); const ls = [...box.querySelectorAll(`[data-leaf^="${i}:"]`)]; return Math.max(bn.offsetHeight, ls.reduce((a, n) => a + n.offsetHeight + 6, 0)) + 14; };
+    const tot = sides.map((ids) => ids.reduce((a, i) => a + hOf(i), 0)); const H = Math.max(...tot, root.offsetHeight + 40) + 20;
+    place(root, cx, H / 2, 0);
+    sides.forEach((ids, sdx) => { const sg = sdx === 0 ? 1 : -1; let y = (H - tot[sdx]) / 2;
+      for (const i of ids) { const h = hOf(i); const bn = box.querySelector(`[data-br="${i}"]`); const by = y + h / 2; const c = COLS[i % COLS.length];
+        place(bn, cx + sg * bx, by, sg); const bEdge = cx + sg * bx; curve(cx + sg * (root.offsetWidth / 2 - 6), H / 2, bEdge, by, c, 3.2);
+        const ls = [...box.querySelectorAll(`[data-leaf^="${i}:"]`)]; let ly = by - ls.reduce((a, n) => a + n.offsetHeight + 6, -6) / 2;
+        const bOut = bEdge + sg * bn.offsetWidth; const lx = bOut + sg * 36;
+        for (const ln of ls) { const yy = ly + ln.offsetHeight / 2; place(ln, lx, yy, sg); curve(bOut, by, lx, yy, c, 1.6); ly += ln.offsetHeight + 6; }
+        y += h; } });
+    box.style.height = H + 'px'; svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = paths.join('');
+  };
+  const detail = () => {
+    const d = el.querySelector('#mmdet'); if (!d) return; if (!sel) { d.hidden = true; return; }
+    const k = groups[sel.i].kids[sel.j]; d.hidden = false;
+    mount(d, html`<article class="card" style="border-left:4px solid ${COLS[sel.i % COLS.length]}"><div class="spread"><h3 style="margin:0">${plain(k.t)} <span class="muted small">· slide ${k.s}</span></h3><button class="btn ghost icon-btn" data-closedet aria-label="Close">${icon('x')}</button></div>
+      ${k.b?.length ? html`<ul style="margin:10px 0 0">${k.b.map((x) => html`<li>${rich(x)}</li>`)}</ul>` : ''}${k.one ? html`<p style="margin:10px 0 0"><b>In one line:</b> ${rich(k.one)}</p>` : ''}${k.hack ? html`<div class="hack small" style="margin-top:8px"><b>Memory hack:</b> ${rich(k.hack)}</div>` : ''}
+      <p style="margin:12px 0 0"><a class="btn sm" href="#/lecture/${encodeURIComponent(code)}/${k.s}">Open slide ${k.s} in the notes</a></p></article>`);
+  };
+  draw();
+  const ro = new ResizeObserver(() => layout()); const box0 = () => el.querySelector('#mmc'); if (box0()) ro.observe(el);
+  on(el, 'click', '[data-br]', (e, t) => { const i = +t.dataset.br; if (open.has(i)) open.delete(i); else open.add(i); draw(); });
+  on(el, 'click', '[data-leaf]', (e, t) => { const [i, j] = t.dataset.leaf.split(':').map(Number); sel = sel && sel.i === i && sel.j === j ? null : { i, j }; draw(); if (sel) el.querySelector('#mmdet')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+  on(el, 'click', '[data-closedet]', () => { sel = null; draw(); });
+  on(el, 'click', '[data-openall]', () => { if (open.size === groups.length) open.clear(); else groups.forEach((g, i) => open.add(i)); draw(); });
+  on(el, 'click', '[data-recall]', () => { recall = !recall; sel = null; if (recall) groups.forEach((g, i) => open.add(i)); draw(); });
+  on(el, 'click', '[data-print]', () => window.print());
+  return () => ro.disconnect();
 }

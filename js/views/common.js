@@ -56,9 +56,13 @@ async function moreHTML(q) {
     : q.lec === 'APP' ? html`<p style="margin:0">This question is from older papers outside this year's lectures, so there is no slide to point to.</p>`
     : html`<p style="margin:0">The lecture file for <b>${q.lecture}</b> is not on the site yet. The slide number will show here as soon as the file is added.</p>`;
   const others = e ? q.ch.filter((c) => c[0] !== q.key[0] && e.others?.[c[0]]) : [];
+  // AI questions: every choice in turn, as in the exam simulator's review: the right one in green with why it is
+  // right, each other one with why it is wrong.
+  if (q.ai && !q.short) return html`<h4>Every choice, explained</h4>
+    <div class="exch">${q.ch.map(([l, t]) => { const right = l === q.key[0]; const w = right ? q.why : q.wrong?.[l]; return html`<div class="exch-row ${right ? 'ok' : ''}"><div class="exch-c"><b>${l}.</b> ${t} ${right ? html`<span class="pill ok">✓ correct</span>` : html`<span class="pill">✗</span>`}</div>${w ? html`<div class="exch-w">${rich(w)}</div>` : ''}</div>`; })}</div>
+    <h4>Where it is in the slides</h4>${where}`;
   return html`<h4>Why the answer is ${ans}</h4>
     <p style="margin:0">${q.why ? rich(q.why) : 'The bank gives no explanation for this question.'}</p>
-    ${q.ai && q.wrong ? html`<h4>Why the other choices are wrong</h4><ul class="others">${q.ch.filter((c) => c[0] !== q.key[0] && q.wrong[c[0]]).map((c) => html`<li><b>${c[0]}. ${c[1]}</b><br><span class="oq">${rich(q.wrong[c[0]])}</span></li>`)}</ul>` : ''}
     ${q.flags?.includes('wrong') ? html`<p class="small" style="margin:8px 0 0"><b>About the key:</b> the bank's printed key is different and is most likely wrong. The answer shown here follows the lecture.</p>` : ''}
     <h4>Where it is in the slides</h4>${where}
     ${others.length ? html`<h4>The other choices, in the lecture's words</h4>

@@ -1,15 +1,29 @@
 // B15 AI: ask about the block in plain words. The answer is written from what the site holds (lecture slides,
 // past exam questions, notes, summaries, the schedule, exams, news), and every claim carries the piece it came
-// from, which opens with a tap. The chat lives in this tab only: it is not saved.
+// from, which opens with a tap. Chats are kept on this device (aichat:<block>, the last 40) and listed beside the chat.
+// The same chat opens in a side panel from any page (the "Ask B15 AI" button, js/app.js), with that page's lecture.
 import * as D from '../data.js';
+import * as store from '../store.js';
 import * as S from '../slides.js';
 import * as AI from '../ai.js';
 import * as K from '../aikey.js';
 import { tally } from '../aisrc.js';
-import { html, mount, icon, on, raw, esc, $, toast, dialog } from '../ui.js';
+import { html, mount, icon, on, raw, esc, $, toast, dialog, confirmBox } from '../ui.js';
 import { preview } from './files.js';
 
-const chat = { bid: null, scope: null, msgs: [], left: null }; // survives page changes, not a reload
+const chat = { bid: null, scope: null, msgs: [], left: null, id: null }; // the open chat; saved chats are in aichat:<bid>
+const MAXCHATS = 40;
+const saved = (bid) => store.get(`aichat:${bid}`, []);
+/** Keeps the open chat (only finished answers, sources without their long text). */
+function keep(bid, decks) {
+  const msgs = chat.msgs.filter((m) => m.r === 'u' || (m.done && m.t)).map((m) => (m.r === 'u' ? { r: 'u', t: m.t } : { r: 'a', t: m.t, done: true, via: m.via, own: m.own, model: m.model, src: (m.src || []).map((h) => ({ ...h, text: String(h.text || '').slice(0, 1200) })) }));
+  if (!msgs.some((m) => m.r === 'a')) return;
+  const list = saved(bid).filter((c) => c.id !== chat.id);
+  chat.id ||= Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const lec = decks.find((d) => d.i === chat.scope)?.lec || null;
+  list.unshift({ id: chat.id, at: Date.now(), title: msgs[0].t.slice(0, 90), lec, scope: chat.scope, msgs });
+  try { store.set(`aichat:${bid}`, list.slice(0, MAXCHATS)); } catch { store.set(`aichat:${bid}`, list.slice(0, 10)); }
+}
 let busy = null; // AbortController while an answer is being written
 
 /** A short name for a source chip (a slide: its lecture and number; a past question; the schedule; ...). */
@@ -61,23 +75,26 @@ const STARTERS_LEC = [['Summarise this lecture', 'Summarise this lecture for rev
 
 /** The class service is a chain of AI services; this names the one that answered. */
 const VIA = { openrouter: 'OpenRouter', gemini: 'Google Gemini', groq: 'Groq', cerebras: 'Cerebras', mistral: 'Mistral', nvidia: 'NVIDIA', extra: 'the extra AI service', cf: 'the backup AI (Cloudflare)' };
-export async function render(el, params = []) {
+export async function render(el, params = [], ctx = {}) {
+  const compact = !!ctx.compact;
   const bid = D.currentBlockId(); const short = D.blockMeta().short;
-  if (chat.bid !== bid) { chat.bid = bid; chat.scope = null; chat.msgs = []; }
+  if (chat.bid !== bid) { chat.bid = bid; chat.scope = null; chat.msgs = []; chat.id = null; }
   const decks = await S.decks(bid).catch(() => []);
   const lectures = decks.filter((d) => d.pages.some((p) => p.length > 25)).sort((a, b) => (a.lec || 'zz').localeCompare(b.lec || 'zz', 'en', { numeric: true }) || a.title.localeCompare(b.title));
   const keyPage = params[0] === 'key';
-  if (params[0] && !keyPage) { const want = decks.find((d) => d.lec === params[0] && d.f.order.startsWith('16')) || decks.find((d) => d.lec === params[0]); if (want && chat.scope !== want.i) { chat.scope = want.i; chat.msgs = []; } }
+  if (params[0] && !keyPage) { const want = decks.find((d) => d.lec === params[0] && d.f.order.startsWith('16')) || decks.find((d) => d.lec === params[0]); if (want && chat.scope !== want.i) { chat.scope = want.i; chat.msgs = []; chat.id = null; } }
   const ready = AI.available(); const own = AI.own(); const mine = K.saved(); const classOn = !!AI.relay();
 
-  mount(el, html`<header class="phead"><h1>B15 AI</h1><p class="muted">Ask about ${short} in your own words: the lectures, what past exams asked, the summaries, the schedule, the exams, anything on this site. The answer is written from what the site holds, and each point shows where it came from so you can check it.</p></header>
+  mount(el, html`${compact ? '' : html`<header class="phead"><h1>B15 AI</h1><p class="muted">Ask about ${short} in your own words: the lectures, what past exams asked, the summaries, the schedule, the exams, anything on this site. The answer is written from what the site holds, and each point shows where it came from so you can check it. Your chats are kept on this device. You can also ask from any page with the ✦ button.</p></header>`}
+    <div class="ailayout ${compact ? 'compact' : ''}"><aside class="aihist" id="aihist" ${compact ? 'hidden' : ''}></aside><div class="aimain">
     ${ready ? '' : html`<div class="note info"><b>The class’s B15 AI is not switched on yet.</b> It is being set up. Until then you can use B15 AI free with your own OpenRouter account: press <b>Connect OpenRouter</b> below. <a href="#/search">Search</a> already looks inside every slide.</div>`}
     <div class="aibar"><label class="field" style="margin:0;flex:1 1 280px"><span class="small muted">Look in</span><select id="aiscope" aria-label="What to read"><option value="">Everything on the site</option>${lectures.map((d) => html`<option value="${d.i}" ${chat.scope === d.i ? 'selected' : ''}>${d.lec ? d.lec + ' · ' : ''}${d.title}</option>`)}</select></label>
       <button class="btn" id="ainew" ${chat.msgs.length ? '' : 'hidden'}>${icon('refresh')} New chat</button></div>
     <div id="aithread" class="aithread" aria-live="polite"></div>
     <form class="aicomp" id="aiform" autocomplete="off"><textarea id="aiq" rows="1" maxlength="2000" placeholder="Ask anything about ${short}…" aria-label="Your question" enterkeyhint="send" ${ready ? '' : 'disabled'}></textarea><button class="btn primary" id="aisend" ${ready ? '' : 'disabled'}>${icon('up')}<span>Ask</span></button></form>
-    <p class="small muted aifoot"><span id="aileft"></span> AI can make mistakes. Tap a source to see what it used.</p>
-    <details class="aihow small" id="aikey" ${keyPage || (!classOn && !mine) ? 'open' : ''}><summary>Use your own AI account (optional)</summary>
+    <p class="small muted aifoot"><span id="aileft"></span> AI can make mistakes. Tap a source to see what it used.${compact ? html` <a href="#/ai">Open the full page</a>` : ''}</p>
+    </div></div>
+    <details class="aihow small" id="aikey" ${keyPage || (!classOn && !mine) ? 'open' : ''} ${compact ? 'hidden' : ''}><summary>Use your own AI account (optional)</summary>
       <p>With your own OpenRouter account, or your own key for Google Gemini, OpenAI (ChatGPT) or Anthropic (Claude), B15 AI can ask that service directly from this device. You choose the model, so you can pick a stronger one for more exact answers, and your questions do not count against the class’s daily limit. Everything else stays the same: the answer is still written from this site’s material, with the sources shown.</p>
       <p>A ChatGPT Plus, Claude Pro or Gemini app subscription cannot be linked to a website; those companies only allow it in their own apps. What works is an <b>API key</b> from the company’s developer page. OpenRouter and Gemini are free to start. OpenAI and Anthropic keys are paid by use, on your own account.</p>
       <form id="keyform" class="aikeyform" autocomplete="off">
@@ -90,9 +107,9 @@ export async function render(el, params = []) {
         <div class="row"><button class="btn primary" id="ksave">Save and use my key</button>${mine ? html`<button type="button" class="btn" id="ktoggle">${mine.on ? 'Switch my key off' : 'Switch my key on'}</button><button type="button" class="btn danger" id="kdel">Remove my key</button>` : ''}</div>
       </form>
       <p>Your key is kept on this device only. It is not saved to your account, not in a backup file, and it is sent to nobody except the company it belongs to. Logging out removes it from this device (a key made by Connect OpenRouter stays listed at openrouter.ai/keys until you delete it there). Anyone who can open this device while you are logged in could use it, so set a spending limit on that account, and remove the key on a shared device.</p></details>
-    <details class="aihow small"><summary>How it works, and your privacy</summary>
+    <details class="aihow small" ${compact ? 'hidden' : ''}><summary>How it works, and your privacy</summary>
       <p>When you ask, this device picks the pieces of the site that match your question: slides, past exam questions with their answers, study notes, summary pages and, when you ask about them, the schedule, exams and news (or the whole lecture you chose). It sends their text with your question to the AI. The AI is told to answer only from those pieces, to keep the lecture slides first, and to say so when they do not cover the question.</p>
-      <p>What is sent: your question, the earlier questions and answers of this chat, the text of those pieces, and (for the class service) the id of your access code so your daily questions can be counted. Your name, badge number, password, progress, answers and your own notes are not sent. The chat is not saved: it is gone when you close or reload the page.</p>
+      <p>What is sent: your question, the earlier questions and answers of this chat, the text of those pieces, and (for the class service) the id of your access code so your daily questions can be counted. Your name, badge number, password, progress, answers and your own notes are not sent. Your chats are saved on this device only (the last 40), not in your account; delete one with its ✕, or all of them in the list.</p>
       <p>The class service passes your question to one AI service, whichever has free room at that moment: OpenRouter, Google Gemini, Groq, Cerebras, Mistral, NVIDIA or Cloudflare Workers AI. The answer says which one it was. Free AI services may keep what is sent or use it to improve their products, so do not type personal details. The site owner cannot read your questions. With your own key, the question goes from this device straight to the company you chose, under your own account and its terms. OpenRouter passes it on to the company that runs the model you picked; some of its free models may keep or learn from what is sent, so do not type personal details.</p></details>`);
 
   const thread = $('#aithread', el); const ta = $('#aiq', el); const sendBtn = $('#aisend', el);
@@ -111,7 +128,16 @@ export async function render(el, params = []) {
       ${m.done && m.t ? html`<div class="aiacts"><button type="button" class="btn ghost sm" data-copy="${i}">${icon('copy')} Copy</button></div>` : ''}
     </div></div>`;
   };
+  const ago = (t) => { const d = Math.round((Date.now() - t) / 86400000); return d <= 0 ? 'Today' : d === 1 ? 'Yesterday' : d < 7 ? `${d} days ago` : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
+  function drawHist() {
+    const box = $('#aihist', el); if (!box || compact) return; const list = saved(bid);
+    mount(box, html`<button class="btn primary" data-newchat style="width:100%">${icon('plus')} New chat</button>
+      <h3 class="small muted" style="margin:16px 4px 6px">Your chats</h3>
+      ${list.length ? html`<div class="aihl">${list.map((c) => html`<div class="aihi ${c.id === chat.id ? 'on' : ''}"><button type="button" data-chat="${c.id}"><b>${c.title}</b><small>${c.lec ? c.lec + ' · ' : ''}${ago(c.at)}</small></button><button type="button" class="aihx" data-delchat="${c.id}" aria-label="Delete this chat">${icon('x')}</button></div>`)}</div>
+        <button class="btn ghost sm" data-clearchats style="margin-top:8px">Delete all</button>` : html`<p class="small muted" style="margin:0 4px">Your questions and answers are kept here, on this device.</p>`}`);
+  }
   function draw({ stick = true } = {}) {
+    drawHist();
     const d = scopeDeck();
     if (!chat.msgs.length) {
       mount(thread, html`<div class="aiempty"><h3>${d ? `Ask about ${d.lec ? d.lec + ' · ' : ''}${d.title}` : 'What do you want to understand?'}</h3>
@@ -142,6 +168,7 @@ export async function render(el, params = []) {
       if (!ans.t && e.name === 'AbortError') { chat.msgs.splice(i - 1, 2); ta.value = q; grow(); }
     }
     ans.done = true; busy = null; sendBtn.querySelector('span').textContent = 'Ask'; sendBtn.classList.remove('stop');
+    keep(bid, decks);
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
     if (el.isConnected) { draw({ stick: false }); showLeft(); thread.querySelector(`.aim.a[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest' }); }
   }
@@ -149,7 +176,7 @@ export async function render(el, params = []) {
   ta.addEventListener('input', grow);
   ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !matchMedia('(pointer: coarse)').matches) { e.preventDefault(); $('#aiform', el).requestSubmit(); } });
   $('#aiform', el).addEventListener('submit', (e) => { e.preventDefault(); if (busy) return busy.abort(); send(ta.value); });
-  $('#aiscope', el).addEventListener('change', (e) => { if (busy) busy.abort(); chat.scope = e.target.value === '' ? null : +e.target.value; chat.msgs = []; draw(); history.replaceState(null, '', '#/ai' + (scopeDeck()?.lec ? '/' + encodeURIComponent(scopeDeck().lec) : '')); });
+  $('#aiscope', el).addEventListener('change', (e) => { if (busy) busy.abort(); chat.scope = e.target.value === '' ? null : +e.target.value; chat.msgs = []; chat.id = null; draw(); history.replaceState(null, '', '#/ai' + (scopeDeck()?.lec ? '/' + encodeURIComponent(scopeDeck().lec) : '')); });
   // ---- the student's own key
   const again = () => { if (busy) busy.abort(); history.replaceState(null, '', '#/ai'); window.dispatchEvent(new HashChangeEvent('hashchange')); };
   const kp = $('#kp', el); const kk = $('#kk', el); const km = $('#km', el); const kstate = $('#kstate', el);
@@ -180,7 +207,12 @@ export async function render(el, params = []) {
   });
   $('#ktoggle', el)?.addEventListener('click', () => { K.setOn(!mine.on); toast(mine.on ? 'Your key is off. B15 AI uses the class service.' : 'Your key is on.'); chat.left = null; again(); });
   $('#kdel', el)?.addEventListener('click', () => { K.forget(); toast('Your key was removed from this device.'); chat.left = null; again(); });
-  $('#ainew', el).addEventListener('click', () => { if (busy) busy.abort(); chat.msgs = []; draw(); ta.focus(); });
+  const fresh = () => { if (busy) busy.abort(); chat.msgs = []; chat.id = null; draw(); ta.focus(); };
+  $('#ainew', el).addEventListener('click', fresh);
+  on(el, 'click', '[data-newchat]', fresh);
+  on(el, 'click', '[data-chat]', (e, t) => { const c = saved(bid).find((x) => x.id === t.dataset.chat); if (!c) return; if (busy) busy.abort(); chat.id = c.id; chat.msgs = c.msgs.map((m) => ({ ...m })); const dk = c.lec ? decks.find((x) => x.lec === c.lec && x.f.order.startsWith('16')) || decks.find((x) => x.lec === c.lec) : null; chat.scope = dk ? dk.i : null; $('#aiscope', el).value = chat.scope == null ? '' : String(chat.scope); draw(); });
+  on(el, 'click', '[data-delchat]', (e, t) => { store.set(`aichat:${bid}`, saved(bid).filter((c) => c.id !== t.dataset.delchat)); if (chat.id === t.dataset.delchat) chat.id = null; drawHist(); });
+  on(el, 'click', '[data-clearchats]', async () => { if (await confirmBox('Delete all your saved chats?', 'They are removed from this device. This cannot be undone.', { ok: 'Delete all', danger: true })) { store.set(`aichat:${bid}`, []); chat.id = null; drawHist(); } });
   on(el, 'click', '[data-start]', (e, t) => { const k = +t.dataset.start; send(scopeDeck() ? STARTERS_LEC[k][1] : STARTERS_ALL[k]); });
   on(el, 'click', '[data-copy]', (e, t) => { const m = chat.msgs[+t.dataset.copy]; if (!m) return; navigator.clipboard?.writeText(m.t.replace(/\s*\[\d+\]/g, '')).then(() => toast('Copied'), () => toast('Could not copy')); });
   on(el, 'click', '.cite', (e, t) => { const m = chat.msgs[+t.closest('.aim')?.dataset.i]; const h = m?.src?.[+t.dataset.c - 1]; if (h) openSource(h); });
