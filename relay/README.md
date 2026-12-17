@@ -61,7 +61,7 @@ Nothing a student writes is stored by the Worker: only a count per student per d
   16,000 to 24,000 characters of sources per question and shorter answers.
 - Mistral's free plan allows one request a second and about a billion tokens a month, which makes it the service
   that carries a busy day.
-- A service that does not start answering within 12 seconds is skipped for that question. Each answer says which
+- A service that has not written the first word of its answer within 20 seconds (Text `FIRST_S` changes that) is skipped for that question and left alone for 5 minutes, so one slow model does not keep students waiting. Each answer says which
   service and model wrote it (`x-ai`, `x-ai-model`) and which were tried first (`x-ai-tried`).
 - Free AI services may keep what is sent or use it to improve their products; the site tells students so.
 
