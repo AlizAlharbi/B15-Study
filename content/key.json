@@ -1,0 +1,19 @@
+{
+ "v": 2,
+ "fb": {
+  "project": "b15-study",
+  "apiKey": "AIzaSyDqIHxAnyX5sTIgejjCRSA_twiRqkAmexA"
+ },
+ "free": {
+  "kdf": "PBKDF2-SHA256",
+  "iter": 600000,
+  "salt": "XIQxK7GJGQZknAnvUMdnZg==",
+  "wrapped": "8j+FwGKaYDZim4Ps.b1UKSigFNd1ZAcbIwXn3OfIaovXd+rMsUF54KAAVKYKqPq12zLoPGCTxave/nQD/",
+  "codeHash": "/lum+A60fNpEZZuFUIA2WQ7K8Zalj0hNDJQ9thYWMl0=",
+  "index": "96bb252f4b4ccdf8c16e4359",
+  "indexV": "4d81903b"
+ },
+ "index": "50029f9d8ef9081e7f14aa2f",
+ "indexV": "347638e3",
+ "appV": "f2f62a6a15"
+}
