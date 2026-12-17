@@ -63,7 +63,7 @@ async function readStream(r, onText, signal) {
     else if (o.error) stop = 'error'; // OpenRouter reports a failure after the start inside the stream
     else if (o.choices) { add = o.choices[0]?.delta?.content || ''; if (o.choices[0]?.finish_reason && stop !== 'error') stop = o.choices[0].finish_reason; }
     else if (o.error) stop = 'ERROR';
-    if (add) { text += add; onText?.(text); }
+    if (add) { text = K.marks(text + add); onText?.(text); }
   };
   for (;;) {
     if (signal?.aborted) { rd.cancel().catch(() => {}); break; }

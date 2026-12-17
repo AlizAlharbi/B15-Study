@@ -156,11 +156,13 @@ async function sse(r, take, signal) {
   line(buf);
 }
 
+/** Some models write their source marks as 【3】 or 【3†L1-L4】: turned into the [3] the site understands. */
+export const marks = (s) => (s.includes('【') ? s.replace(/【([^】\n]{1,40})】/g, (m, x) => { const n = x.match(/^\s*(\d{1,3}(?:\s*[,;–-]\s*\d{1,3})*)/); return n ? `[${n[1]}]` : m; }) : s);
 /** Asks the student's own AI. turns = earlier [{ r: 'u' | 'a', t }], text = this turn (date, sources, question).
  *  -> { text, stop: '' | 'length' | 'refused', via, model } */
 export async function ask({ system, turns = [], text, onText, signal }) {
   const j = read(); if (!j || !j.m) throw new KeyError('key-bad');
-  let out = ''; let stop = ''; const add = (s) => { if (s) { out += s; onText?.(out); } };
+  let out = ''; let stop = ''; const add = (s) => { if (s) { out = marks(out + s); onText?.(out); } };
   let model = j.m;
   if (j.p === 'openrouter') {
     const r = await orCall('/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${j.k}` }, body: JSON.stringify({ model: j.m, ...(j.fb?.length ? { models: j.fb } : {}), stream: true, messages: [{ role: 'system', content: system }, ...turns.map((t) => ({ role: t.r === 'u' ? 'user' : 'assistant', content: t.t })), { role: 'user', content: text }] }), signal });

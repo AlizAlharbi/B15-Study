@@ -205,13 +205,13 @@ async function gemini(env, ask, log = []) {
           if (r.status !== 400 || i === THINK.length - 1) { if (r.ok) gThink.set(model, i); break; }
           await r.body?.cancel(); // this model refuses that way of setting how much it thinks: try the next way
         }
-      } catch { last = 'timeout'; rest(rk, { status: 'timeout' }); log.push(`${model}:${[...seq, 'timeout'].join(',')}`); continue; }
+      } catch { last = 'timeout'; await rest(env, rk, { status: 'timeout' }); log.push(`${model}:${[...seq, 'timeout'].join(',')}`); continue; }
       if (r.ok) {
         let stream;
-        try { stream = await untilText(r.body, firstMs(env, t0), 'gemini', 'gemini'); } catch (e) { last = e?.status || 'error'; rest(rk, e); log.push(`${model}:${[...seq.slice(0, -1), last].join(',')}`); continue; }
-        resting.delete(rk); if (seq.length > 1) log.push(`${model}:${seq.join(',')}`); return { stream, n: p.n, model };
+        try { stream = await untilText(r.body, firstMs(env, t0), 'gemini', 'gemini'); } catch (e) { last = e?.status || 'error'; await rest(env, rk, e); log.push(`${model}:${[...seq.slice(0, -1), last].join(',')}`); continue; }
+        await woke(env, rk); if (seq.length > 1) log.push(`${model}:${seq.join(',')}`); return { stream, n: p.n, model };
       }
-      last = r.status; const note = await reason(r); rest(rk, { status: r.status }); log.push(`${model}:${seq.join(',')}${note ? `(${note})` : ''}`); if (r.status === 404) gone = true;
+      last = r.status; const note = await reason(r); await rest(env, rk, { status: r.status }); log.push(`${model}:${seq.join(',')}${note ? `(${note})` : ''}`); if (r.status === 404) gone = true;
     }
     if (round || fixed || !gone || gFound.list) break;
     const list = await geminiList(env, base);
@@ -278,7 +278,28 @@ async function chat(env, ask, name) {
 /** A service that just failed is left alone for a while, so the next questions do not wait on it. */
 const resting = new Map();
 const isResting = (env, name) => env.NO_REST !== '1' && (resting.get(name) || 0) > Date.now();
-function rest(name, e) { const s = e?.status; resting.set(name, Date.now() + (s === 429 || s === 503 || s === 'timeout' || s === 'slow' ? 5 : s === 401 || s === 402 || s === 403 || s === 404 || s === 410 ? 30 : 1) * 60000); }
+/** The note that a service is resting is kept in the database too (rows of `used` with day 'rest'), because a quiet
+ *  Worker is restarted often and would otherwise forget it and make the next student wait on the same slow service. */
+let recalled = 0;
+async function recall(env) {
+  if (env.NO_REST === '1' || Date.now() - recalled < 30000) return;
+  recalled = Date.now();
+  try {
+    const { results } = await env.DB.prepare("SELECT who, n FROM used WHERE day = 'rest' AND n > ?1").bind(Date.now()).all();
+    for (const x of results || []) if (!((resting.get(x.who) || 0) > x.n)) resting.set(x.who, x.n);
+  } catch { /* no table yet, or the database is busy: the note in memory still works */ }
+}
+async function rest(env, name, e) {
+  const s = e?.status; const min = s === 503 || s === 'timeout' || s === 'slow' ? 10 : s === 429 ? 5 : s === 401 || s === 402 || s === 403 || s === 404 || s === 410 ? 30 : 1;
+  const until = Date.now() + min * 60000; resting.set(name, until);
+  if (env.NO_REST === '1') return;
+  try { await env.DB.prepare("INSERT INTO used (day, who, n) VALUES ('rest', ?1, ?2) ON CONFLICT (day, who) DO UPDATE SET n = ?2").bind(name, until).run(); } catch { /* as above */ }
+}
+async function woke(env, name) {
+  if (!resting.has(name)) return;
+  resting.delete(name);
+  try { await env.DB.prepare("DELETE FROM used WHERE day = 'rest' AND who = ?1").bind(name).run(); } catch { /* as above */ }
+}
 const ready = (env, name) => (name === 'cf' ? !!env.AI : name === 'gemini' ? !!env.GEMINI_API_KEY : !!CHAT[name] && !!env[name.toUpperCase() + '_API_KEY'] && (name !== 'extra' || (!!env.EXTRA_BASE && !!env.EXTRA_MODEL)));
 const chain = (env) => [...new Set(str(env.ORDER || DEF.ORDER).split(',').map((x) => x.trim().toLowerCase()).filter(Boolean))].filter((n) => ready(env, n));
 async function backup(env, ask) {
@@ -325,12 +346,13 @@ export default {
     let out = null; let via = '';
     // first the services that are not resting, then (if none of those answered) the resting ones after all
     const tried = new Set(); const log = [];
+    await recall(env);
     for (const pass of [0, 1]) {
       for (const name of order) {
         if (out || tried.has(name) || (pass === 0 && isResting(env, name))) continue;
         tried.add(name);
-        try { out = name === 'gemini' ? await gemini(env, ask, log) : name === 'cf' ? await backup(env, ask) : await chat(env, ask, name); via = name; resting.delete(name); }
-        catch (e) { rest(name, e); log.push(`${name}:${e?.status || 'error'}${e?.note ? `(${e.note})` : ''}`); console.log(String(e?.message || e).slice(0, 160)); }
+        try { out = name === 'gemini' ? await gemini(env, ask, log) : name === 'cf' ? await backup(env, ask) : await chat(env, ask, name); via = name; await woke(env, name); }
+        catch (e) { await rest(env, name, e); log.push(`${name}:${e?.status || 'error'}${e?.note ? `(${e.note})` : ''}`); console.log(String(e?.message || e).slice(0, 160)); }
       }
     }
     if (!out) { giveBack(); return json({ error: 'ai-busy', tried: log.join(' ') }, 503, cors); }
