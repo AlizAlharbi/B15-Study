@@ -317,43 +317,49 @@ function derm(el, Dm) {
 // ------------------------------------------------------------------ lab values
 function labs(el, Lb) {
   let hide = false; const groups = [...new Set(Lb.map((x) => x.g))];
-  const draw = () => mount(el, html`<div class="phead spread"><div><h1>Lab values & key numbers</h1><p class="muted">Normal ranges and the numbers the lectures stress, each with its slide.</p></div><span class="row noprint"><button class="btn" data-hide aria-pressed="${hide}">${icon('eye')} ${hide ? 'Show values' : 'Hide values (test me)'}</button><button class="btn" data-print>${icon('dl')} Print</button></span></div>
-    ${groups.map((g) => html`<section class="section"><h2>${g}</h2><div class="card labs">${Lb.filter((x) => x.g === g).map((x) => html`<div class="labrow"><span><b>${x.name}</b><br>${srcs(x.refs)}</span><button class="labv ${hide ? 'hid' : ''}" data-flip>${x.v}</button></div>`)}</div></section>`)}`);
+  const draw = () => { el.onclick = null; mount(el, html`<div class="phead spread"><div><h1>Lab values & key numbers</h1><p class="muted">Normal ranges and the numbers the lectures stress, each with its slide.</p></div><span class="row noprint"><button class="btn primary" data-lquiz>${icon('play')} Number quiz</button><button class="btn" data-hide aria-pressed="${hide}">${icon('eye')} ${hide ? 'Show values' : 'Hide values (test me)'}</button><button class="btn" data-print>${icon('dl')} Print</button></span></div>
+    <nav class="chips noprint" aria-label="Groups">${groups.map((g, i) => html`<a class="chip" href="#lg-${i}" data-lg="${i}">${g} <small>${Lb.filter((x) => x.g === g).length}</small></a>`)}</nav>
+    ${groups.map((g, i) => html`<section class="section" id="lg-${i}"><h2>${g}</h2><div class="card labs">${Lb.filter((x) => x.g === g).map((x) => html`<div class="labrow"><span><b>${x.name}</b><br>${srcs(x.refs)}</span><button class="labv ${hide ? 'hid' : ''}" data-flip>${x.v}</button></div>`)}</div></section>`)}`); };
+  // name → value, the wrong choices from the same group first
+  const quiz = () => {
+    const qs = shuffle(Lb).slice(0, 10).map((x) => { const same = Lb.filter((y) => y !== x && y.g === x.g); const rest = Lb.filter((y) => y !== x && y.g !== x.g); return { q: `${x.name}?`, a: x.v, ch: shuffle([x.v, ...shuffle(same).slice(0, 3).map((y) => y.v), ...shuffle(rest)].filter((v, i, a2) => a2.indexOf(v) === i).slice(0, 4)), x }; });
+    runMini(el, 'Number quiz', qs.map((q) => ({ ...q, ch: q.ch.includes(q.a) ? q.ch : shuffle([q.a, ...q.ch.slice(0, 3)]) })), (q) => html`<span class="small">From ${srcs(q.x.refs)}</span>`, draw);
+  };
   draw();
   on(el, 'click', '[data-hide]', () => { hide = !hide; draw(); });
   on(el, 'click', '[data-flip]', (e, t) => t.classList.toggle('hid'));
   on(el, 'click', '[data-print]', () => window.print());
+  on(el, 'click', '[data-lquiz]', quiz);
+  on(el, 'click', '[data-lg]', (e, t) => { e.preventDefault(); el.querySelector('#lg-' + t.dataset.lg)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 }
 
 // ------------------------------------------------------------------ pathways
 function pathways(el, P, which) {
-  const one = (p) => { let k = 0;
-    const draw = () => mount(el, html`<p><a href="#/pathways">${icon('left')} All pathways</a></p><h1>${p.title}</h1><p class="muted">From ${src(p.lec, p.steps[0][2])} and the slides named on each step. Tap Next to walk through it.</p>
-      <ol class="path section">${p.steps.map(([t, d, s], i) => html`<li class="${i < k + 1 ? 'shown' : ''} ${i === k ? 'cur' : ''}"><b>${t}</b>${d ? html`<br><span class="small">${d}</span>` : ''} <span class="small">${src(p.lec, s)}</span></li>`)}</ol>
-      <div class="row"><button class="btn" data-pv ${k === 0 ? 'disabled' : ''}>${icon('left')} Back</button><button class="btn primary" data-nx ${k >= p.steps.length - 1 ? 'disabled' : ''}>Next ${icon('right')}</button><button class="btn ghost" data-all>Show all</button></div>`);
+  const one = (p) => { let k = 0; let mode = 'walk'; let order = []; let done = []; let miss = 0; let bad = null;
+    const start = () => { order = shuffle(p.steps.map((x, i) => i)); done = []; miss = 0; bad = null; };
+    const draw = () => {
+      const head = html`<p><a href="#/pathways">${icon('left')} All pathways</a></p><h1>${p.title}</h1><p class="muted">From ${src(p.lec, p.steps[0][2])} and the slides named on each step.</p>
+        <div class="seg section" role="group"><button data-pm="walk" aria-pressed="${mode === 'walk'}">${icon('play')} Walk through</button><button data-pm="order" aria-pressed="${mode === 'order'}">${icon('shuffle')} Put it in order</button></div>`;
+      if (mode === 'order') {
+        const fin = done.length === p.steps.length;
+        mount(el, html`${head}<p class="small muted">Tap the steps in the right order, first to last.${miss ? ` Slips: ${miss}.` : ''}</p>
+          <ol class="path section">${done.map((i) => html`<li class="shown"><b>${p.steps[i][0]}</b>${p.steps[i][1] ? html`<br><span class="small">${p.steps[i][1]}</span>` : ''}</li>`)}</ol>
+          ${fin ? html`<div class="note section"><b>${miss ? `Done with ${miss} slip${miss > 1 ? 's' : ''}.` : 'Perfect order.'}</b></div><button class="btn primary" data-again2>${icon('redo')} Again</button>`
+          : html`<div class="porder">${order.filter((i) => !done.includes(i)).map((i) => html`<button class="pstep ${bad === i ? 'bad' : ''}" data-ps="${i}">${p.steps[i][0]}</button>`)}</div>`}`);
+        return;
+      }
+      mount(el, html`${head}<ol class="path section">${p.steps.map(([t, d, s2], i) => html`<li class="${i < k + 1 ? 'shown' : ''} ${i === k ? 'cur' : ''}"><b>${t}</b>${d ? html`<br><span class="small">${d}</span>` : ''} <span class="small">${src(p.lec, s2)}</span></li>`)}</ol>
+        <div class="row"><button class="btn" data-pv ${k === 0 ? 'disabled' : ''}>${icon('left')} Back</button><button class="btn primary" data-nx ${k >= p.steps.length - 1 ? 'disabled' : ''}>Next ${icon('right')}</button><button class="btn ghost" data-all>Show all</button></div>`);
+    };
     draw();
-    el.onclick = (e) => { const t = e.target.closest('button'); if (!t) return; if (t.hasAttribute('data-nx')) k++; else if (t.hasAttribute('data-pv')) k--; else if (t.hasAttribute('data-all')) k = p.steps.length - 1; else return; draw(); };
+    el.onclick = (e) => { const t = e.target.closest('button'); if (!t) return;
+      if (t.dataset.pm) { mode = t.dataset.pm; if (mode === 'order') start(); }
+      else if (t.hasAttribute('data-nx')) k++; else if (t.hasAttribute('data-pv')) k--; else if (t.hasAttribute('data-all')) k = p.steps.length - 1;
+      else if (t.dataset.ps != null) { const i = +t.dataset.ps; if (i === done.length) { done.push(i); bad = null; } else { miss++; bad = i; } }
+      else if (t.hasAttribute('data-again2')) start(); else return; draw(); };
   };
   const p = P.find((x) => x.id === which); if (p) return one(p);
-  mount(el, html`<div class="phead"><h1>Pathways</h1><p class="muted">Step through the key physiology and biochemistry chains, one step at a time.</p></div><div class="grid wide section">${P.map((x) => html`<a class="card link" href="#/pathways/${x.id}"><h3>${x.title}</h3><p class="small muted">${x.steps.length} steps · ${x.lec}</p></a>`)}</div>`);
-}
-
-// ------------------------------------------------------------------ compare tables
-function compare(el, notes, b, title) {
-  const T = [];
-  for (const l of b.lectures) for (const s of notes[l.code]?.slides || []) { const t = s.table; if (!t || t[1].length < 2) continue; const h = t[0]; if (h[1] === 'Origin') continue; if (h[0] === '' || h.length >= 3) T.push({ lec: l.code, s: s.s, t: plain(s.t), h, rows: t[1], subj: l.subject || 'Other' }); }
-  let f = ''; let cover = false;
-  const draw = () => {
-    const m = (x) => !f || (x.t + ' ' + x.h.join(' ') + ' ' + x.rows.flat().join(' ')).toLowerCase().includes(f);
-    const subs = [...new Set(T.map((x) => x.subj))];
-    mount(el.querySelector('#ct'), html`${subs.map((sj) => { const L = T.filter((x) => x.subj === sj && m(x)); return L.length ? html`<section class="section"><h2>${sj}</h2><div class="stack">${L.map((x) => html`<article class="card"><div class="spread"><h3 style="margin:0">${x.t}</h3>${src(x.lec, x.s, title(x.lec))}</div><div class="scroll" style="margin-top:8px"><table class="small"><thead><tr>${x.h.map((c) => html`<th>${rich(c)}</th>`)}</tr></thead><tbody>${x.rows.map((r) => html`<tr>${r.map((c, j) => (j === 0 ? html`<td><b>${rich(c)}</b></td>` : html`<td><span class="cell ${cover ? 'hid' : ''}" data-flip>${rich(c)}</span></td>`))}</tr>`)}</tbody></table></div></article>`)}</div></section>` : ''; })}`);
-  };
-  mount(el, html`<div class="phead"><h1>Tell them apart</h1><p class="muted">Every side-by-side comparison from the lecture notes in one place (${T.length} tables). Turn on “Cover the answers” and tap a cell to check yourself.</p></div>
-    <div class="spread"><label class="field" style="max-width:380px;margin:0"><span class="sr">Filter</span><input id="cf" type="search" placeholder="Filter… e.g. gout, nerve, fracture"></label><button class="btn" data-cover aria-pressed="false">${icon('eye')} Cover the answers</button></div><div id="ct"></div>`);
-  draw();
-  on(el, 'input', '#cf', (e) => { f = e.target.value.trim().toLowerCase(); draw(); });
-  on(el, 'click', '[data-cover]', (e, t) => { cover = !cover; t.setAttribute('aria-pressed', cover); draw(); });
-  on(el, 'click', '[data-flip]', (e, t) => t.classList.toggle('hid'));
+  mount(el, html`<div class="phead"><h1>Pathways</h1><p class="muted">The key physiology and biochemistry chains. Walk through one step at a time, then put the steps back in order yourself.</p></div><div class="grid wide section">${P.map((x) => html`<a class="card link pcard" href="#/pathways/${x.id}"><h3>${x.title}</h3><ol class="pmini">${x.steps.slice(0, 3).map((st) => html`<li>${st[0]}</li>`)}${x.steps.length > 3 ? html`<li class="muted">… ${x.steps.length - 3} more</li>` : ''}</ol><p class="small muted" style="margin:0">${x.steps.length} steps · ${x.lec}</p></a>`)}</div>`);
 }
 
 // ------------------------------------------------------------------ mind maps
