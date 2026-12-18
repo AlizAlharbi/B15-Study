@@ -1,14 +1,39 @@
-The bone, muscle, artery, vein and organ meshes in this folder (*.bin) are derived from BodyParts3D.
+The 3D packs in this folder (*.bin) are the lab models of the B15 Study site. They are built from two open sources
+and are shared under the Creative Commons Attribution-ShareAlike 4.0 International licence (CC BY-SA 4.0):
+https://creativecommons.org/licenses/by-sa/4.0/
+You may copy, change and reuse them, also commercially, if you give the credits below and share what you make from
+them under the same licence. The atlas plates the site draws from these packs are shared under the same licence.
+
+1. BodyParts3D: the bones, muscles, arteries, veins and organs.
 
   BodyParts3D, (c) The Database Center for Life Science licensed under CC Attribution 4.0 International
   https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html
   https://creativecommons.org/licenses/by/4.0/
 
-Source: release 4.0, polygon data "isa_BP3D_4.0_obj_99" (polygon reduction rate 99%).
-Changes made: the structures of the right upper limb, right lower limb, pelvis and lower trunk were cut the way
-each anatomy-lab specimen is cut (one pack per specimen, or one per whole limb), moved and scaled (1 unit = 5 cm),
-simplified and stored as 16-bit points. Left specimens are shown mirrored by the page.
-The scan has no peripheral nerves and only a few ligaments. Nerves, ligaments, joint capsules, menisci, retinacula,
-aponeuroses, the dural sac and a few muscles the scan lacks (latissimus dorsi, quadratus lumborum, internal oblique,
-transversus abdominis, rectus abdominis, extensor digitorum brevis) are original drawings laid along their course
-on the scanned parts; the page marks each of them as drawn.
+  Source: release 4.0, polygon data "isa_BP3D_4.0_obj_99" (polygon reduction rate 99%).
+
+2. Z-Anatomy: the muscles and ligaments the BodyParts3D release lacks. Every such part is flagged "za" in the site's
+   data and shown with a "Z-Anatomy" mark on the page.
+
+  Z-Anatomy - The libre 3D atlas of anatomy - CC BY-SA 4.0 (itself based on BodyParts3D)
+  https://www.z-anatomy.com   https://github.com/Z-Anatomy/Models-of-human-anatomy
+  https://creativecommons.org/licenses/by-sa/4.0/
+
+  Source: the human model "Z-Anatomy.zip" (Startup.blend), release fetched in December 2026.
+  Parts taken: latissimus dorsi, rectus abdominis, internal abdominal oblique, transversus abdominis, quadratus
+  lumborum, extensor digitorum brevis, articular capsule of the glenohumeral joint, annular ligament of the radius,
+  radial collateral ligament (elbow), extensor retinaculum of the wrist, sacrotuberous, sacrospinous, anterior and
+  posterior sacro-iliac and pubofemoral ligaments, obturator membrane, medial and lateral menisci, anterior and
+  posterior cruciate ligaments. None of the Z-Anatomy reference models that carry a non-commercial licence
+  (brain, inner ear, kidney) is used.
+
+Changes made to both: the structures of the right upper limb, right lower limb, pelvis and lower trunk were cut the
+way each anatomy-lab specimen is cut (one pack per specimen, or one per whole limb), moved and scaled (1 unit = 5 cm),
+simplified and stored as 16-bit points. Left specimens are shown mirrored by the page. Z-Anatomy stands in a different
+pose from the BodyParts3D release used here, so each Z-Anatomy part was carried over by the transforms fitted between
+the bones and muscles the two bodies share (the menisci follow the tibia, the obturator membrane the hip bone), then
+smoothed by subdivision where its mesh was coarse.
+
+Still drawn by hand, and marked "drawn" on the page: the nerves, the remaining ligaments, retinacula, aponeuroses and
+fasciae, the rectus sheath, the dural sac, the elbow capsule (cut and turned up as in the specimen) and the arteries
+the scan lacks. They are original drawings laid along their course on the scanned parts.
