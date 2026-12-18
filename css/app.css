@@ -1878,3 +1878,18 @@ body.in-hall { overflow: hidden; } body.in-hall main.fade-in, body.in-hall .fade
   .xm-prev, .xm-next { min-width: 0; padding: 0 18px; height: 48px; font-size: 1.05rem; }
   .xm-pal button { width: 44px; height: 40px; } .xm-pal button::before { width: 30px; height: 30px; }
 }
+
+/* OSCE clips (animated WebP made for the site) */
+.osce-cbtns { margin-top: 8px; gap: 6px; }
+.osce-clips { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; }
+.osce-clip { margin: 10px 0 0; max-width: 480px; width: 100%; }
+.osce-clips .osce-clip { margin: 0; flex: 1 1 300px; }
+.osce-clip img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: var(--radius-s); border: 1px solid var(--line); background: #FAF7F0; }
+.osce-clip figcaption { font-size: .85rem; margin-top: 6px; }
+.osce-gal { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.osce-gcard .osce-clip { margin: 0; max-width: none; }
+.osce-step > .muted.small { max-width: 170px; }
+@media (max-width: 640px) {
+  .osce-step { grid-template-columns: 30px minmax(0, 1fr); gap: 10px; padding: 12px; }
+  .osce-step > .muted.small { grid-column: 2; max-width: none; }
+}
