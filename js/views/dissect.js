@@ -1,4 +1,5 @@
-// Virtual dissection: a limb region with real scanned muscles, vessels and bones (BodyParts3D).
+// Virtual dissection: a limb region with real scanned muscles, vessels and bones (BodyParts3D), the parts the scan lacks
+// from the open atlas Z-Anatomy (GEO src 'z'), and nerves and a few arteries drawn along their course (src 'd').
 // Explore (tap, remove, peel a layer, isolate a group), a tour group by group, and a quiz.
 // What is said about a muscle comes from the lecture notes (../lab3d/body.info.js); the page adds nothing of its own.
 import { html, mount, icon, on, $, $$, shuffle, rich } from '../ui.js';
@@ -9,15 +10,17 @@ import { INFO } from '../lab3d/body.info.js';
 
 export const CREDIT = 'BodyParts3D, © The Database Center for Life Science, licensed under CC Attribution 4.0 International';
 const tint = (i) => `hsl(${2 + ((i * 5) % 14)}, ${46 + ((i * 7) % 12)}%, ${43 + ((i * 11) % 15)}%)`;
-const KCOL = { bone: KINDS.bone[1], artery: KINDS.artery[1], vein: KINDS.vein[1], lig: '#C9D3D8' };
-const KNAME = { bone: 'Bone', muscle: 'Muscle', artery: 'Artery', vein: 'Vein', lig: 'Ligament or fascia' };
-const LAYERS = [['muscle', 'Muscles'], ['artery', 'Arteries'], ['vein', 'Veins'], ['lig', 'Ligaments'], ['bone', 'Bones']];
+export const CREDIT_Z = 'Z-Anatomy, the libre 3D atlas of anatomy, CC BY-SA 4.0';
+const KCOL = { bone: KINDS.bone[1], artery: KINDS.artery[1], vein: KINDS.vein[1], lig: '#C9D3D8', nerve: KINDS.nerve[1] };
+const KNAME = { bone: 'Bone', muscle: 'Muscle', artery: 'Artery', vein: 'Vein', lig: 'Ligament or fascia', nerve: 'Nerve' };
+const LAYERS = [['muscle', 'Muscles'], ['nerve', 'Nerves'], ['artery', 'Arteries'], ['vein', 'Veins'], ['lig', 'Ligaments'], ['bone', 'Bones']];
+const SRC = { z: ['Z-Anatomy', 'Not in the scan: a real model from the open atlas Z-Anatomy (CC BY-SA 4.0), fitted onto the scan'], d: ['drawn', 'Not in the scan: drawn along its course on the scanned parts'] };
 
 export function bodyParts(r) {
   const info = INFO[r.id] || {};
   return Object.entries(GEO[r.id] || {}).map(([id, g], i) => {
     const ctx = g.group === 'ctx';
-    return { id, name: r.names[id] || id, kind: g.kind, group: g.group, layer: g.layer || 0, mesh: id, shapes: [], info: info[id] || null,
+    return { id, name: r.names[id] || id, kind: g.kind, group: g.group, layer: g.layer || 0, mesh: id, shapes: [], info: info[id] || null, src: g.src || '',
       color: g.kind === 'muscle' ? (ctx ? '#8C7A76' : tint(i)) : KCOL[g.kind], opacity: ctx ? 0.28 : 1, pick: !ctx, ctx };
   });
 }
@@ -31,7 +34,8 @@ export async function render(el, r) {
   const kinds = LAYERS.filter(([x]) => parts.some((p) => p.kind === x));
   const axisBones = Object.entries(GEO[r.id]).filter(([id, g]) => g.kind === 'bone' && !['ribs', 'spine', 'sacrum'].includes(id)).map(([, g]) => g.c);
   const mid = [0, 2].map((i) => axisBones.reduce((a, c) => a + c[i], 0) / Math.max(1, axisBones.length));
-  const facing = (id) => { const c = GEO[r.id][id]?.c; return c ? -Math.atan2(c[0] - mid[0], c[2] - mid[1]) : 0; }; // turn of the model that brings this part to the front
+  const walled = r.id === 'shoulder-arm'; // the chest wall closes the inner side: look at a part near the trunk from the front or the back, not through the ribs
+  const facing = (id) => { const c = GEO[r.id][id]?.c; if (!c) return 0; let dx = c[0] - mid[0]; const dz = c[2] - mid[1]; if (walled && dx > 0) dx *= 0.2; return -Math.atan2(dx, dz || 1e-3); }; // turn of the model that brings this part to the front
   const turnTo = (id) => { st?.view(-0.05, facing(id), undefined); };
   mount(el, html`<p><a href="#/3d">${icon('left')} All 3D models</a></p>
     <div><p class="deyebrow">Virtual dissection</p><h1 style="margin:.1em 0 .2em">${r.title}</h1><p class="muted" style="margin:0;max-width:74ch">${r.side} Drag to turn, pinch or scroll to zoom, drag with two fingers to move it.</p></div>
@@ -47,9 +51,9 @@ export async function render(el, r) {
       </div></div>
       <aside class="card" id="panel" aria-live="polite"></aside>
     </div>
-    <section class="section"><div class="spread"><h2 style="margin:0">Every part</h2><label class="search" style="flex:1;max-width:340px">${icon('search')}<input type="search" id="find" placeholder="Find a muscle, artery, bone…" aria-label="Find a part"></label></div>
+    <section class="section"><div class="spread"><h2 style="margin:0">Every part</h2><label class="search" style="flex:1;max-width:340px">${icon('search')}<input type="search" id="find" placeholder="Find a muscle, nerve, artery, bone…" aria-label="Find a part"></label></div>
       <div id="list" style="margin-top:12px">${groups.map(([g, t]) => html`<div class="dgroup" data-g="${g}"><div class="dgh"><b>${t}</b><button class="btn ghost sm" data-iso="${g}" aria-pressed="false">Only these</button></div><div class="chips wrap">${listed.filter((p) => p.group === g).map((p) => html`<button class="chip" data-n="${p.id}"><i class="dot" style="background:${p.color}"></i>${p.name}</button>`)}</div></div>`)}</div>
-      <p class="small muted" style="margin-top:14px">The muscles, vessels and bones are real: they come from a scan of a human body (${CREDIT}; the meshes were cut to the region and simplified). The scan does not hold every structure, for example latissimus dorsi and the nerves are missing. What is written about each muscle comes from lectures ${r.lecs.join(' and ')}.</p></section>
+      <p class="small muted" style="margin-top:14px">The muscles, vessels and bones are real: they come from a scan of a human body (${CREDIT}; the meshes were cut to the region and simplified). The scan does not hold every structure. The parts tagged “Z-Anatomy” are real models from the open atlas ${CREDIT_Z}, fitted onto the scan. The nerves and the arteries tagged “drawn” are not in the scan: they are drawn along their course on the scanned parts. This model is shared under CC BY-SA 4.0. What is written about each muscle comes from lectures ${r.lecs.join(' and ')}.</p></section>
     <div class="spread section">${k > 0 ? html`<a class="btn" href="#/3d/${BODY[k - 1].id}">${icon('left')} ${BODY[k - 1].title}</a>` : html`<span></span>`}${k < BODY.length - 1 ? html`<a class="btn" href="#/3d/${BODY[k + 1].id}">${BODY[k + 1].title} ${icon('right')}</a>` : ''}</div>`);
 
   const stageEl = $('#stage', el); const panel = $('#panel', el); const hint = $('#hint', el);
@@ -65,7 +69,7 @@ export async function render(el, r) {
   const vis = (p) => !off.has(p.kind) && !removed.has(p.id) && !(p.kind === 'muscle' && !p.ctx && p.layer <= cut) && !(p.ctx && cut > 0);
   function apply() {
     st?.show(vis);
-    st?.paint((p) => (p.id === sel ? 2 : iso && p.group !== iso && p.kind !== 'bone' ? 0 : ghost && p.kind === 'muscle' ? 4 : 1));
+    st?.paint((p) => (p.id === sel ? 2 : iso && p.group !== iso && p.kind !== 'bone' ? 0 : ghost && (p.kind === 'muscle' || p.kind === 'lig') ? 4 : 1));
     st?.labelsFor((p) => p.id === sel);
     $('#unpeel', el).disabled = cut === 0; $('#peel', el).disabled = cut >= maxLayer;
     $('#peelT', el).textContent = cut === 0 ? '' : cut >= maxLayer ? 'All muscles removed' : `${cut} ${cut === 1 ? 'layer' : 'layers'} removed`;
@@ -73,12 +77,12 @@ export async function render(el, r) {
     for (const b of $$('[data-iso]', el)) b.setAttribute('aria-pressed', String(b.dataset.iso === iso));
   }
   const srcLine = (p) => (p.info?.lec ? html`<p class="small" style="margin:10px 0 0"><a href="#/lecture/${p.info.lec}">Lecture ${p.info.lec}${p.info.s ? `, slide ${p.info.s}` : ''}</a></p>` : '');
-  const infoHTML = (p) => html`<h2 style="margin-top:0">${p.name}</h2><span class="pill" style="background:${p.color};color:${p.kind === 'muscle' || p.kind === 'artery' || p.kind === 'vein' ? '#fff' : '#111'}">${p.kind === 'muscle' ? gname[p.group] : KNAME[p.kind]}</span>
+  const infoHTML = (p) => html`<h2 style="margin-top:0">${p.name}</h2><span class="pill" style="background:${p.color};color:${p.kind === 'muscle' || p.kind === 'artery' || p.kind === 'vein' ? '#fff' : '#111'}">${p.kind === 'muscle' ? gname[p.group] : KNAME[p.kind]}</span>${SRC[p.src] ? html` <span class="pill" title="${SRC[p.src][1]}">${SRC[p.src][0]}</span>` : ''}
     ${p.info?.rows?.length ? html`<dl style="margin:12px 0 0">${p.info.rows.map(([h, t]) => html`<dt class="small muted">${h}</dt><dd style="margin:0 0 8px">${rich(t)}</dd>`)}</dl>` : ''}${p.info?.note ? html`<p class="small" style="margin:8px 0 0">${rich(p.info.note)}</p>` : ''}${srcLine(p)}`;
   const removedHTML = () => (removed.size ? html`<div style="margin-top:14px"><p class="small muted" style="margin:0 0 6px">Removed (${removed.size})</p><div class="chips wrap">${[...removed].map((id) => html`<button class="chip" data-back="${id}">${icon('plus')} ${byId.get(id).name}</button>`)}</div></div>` : '');
   function home() {
     mount(panel, html`<h2 style="margin-top:0">Dissect it yourself</h2>
-      <ul class="tips"><li><b>Tap</b> a muscle, vessel or bone to see what it is.</li><li><b>Remove</b> it to see what lies under it, or use <b>Peel a layer</b> to take off everything on the surface at once.</li><li><b>Only these</b> in the list below shows one group on the bones.</li></ul>
+      <ul class="tips"><li><b>Tap</b> a muscle, nerve, vessel or bone to see what it is.</li><li><b>Remove</b> it to see what lies under it, or use <b>Peel a layer</b> to take off everything on the surface at once.</li><li><b>Only these</b> in the list below shows one group on the bones.</li></ul>
       ${removed.size || cut || iso || off.size ? html`<button class="btn" data-act="reset">${icon('refresh')} Put everything back</button>` : ''}${removedHTML()}`);
   }
   function select(id, fly) {

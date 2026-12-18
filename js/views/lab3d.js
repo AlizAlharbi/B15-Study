@@ -2,7 +2,7 @@
 // explore (tap a part), layers, step by step, and a quiz. The models themselves are data in ../lab3d/scenes.js.
 import { html, mount, icon, on, $, $$, shuffle, rich } from '../ui.js';
 import { createStage, loadBones, webglOK, KINDS, colorOf } from '../lab3d/engine.js';
-import { SCENES } from '../lab3d/scenes.js';
+import { SCENES, ZPARTS } from '../lab3d/scenes.js';
 import { render as plexusPage } from './plexus3d.js';
 import { BODY } from '../lab3d/body.js';
 
@@ -25,10 +25,10 @@ export async function render(el, params) {
 
 function hub(el) {
   const all = ALL();
-  mount(el, html`<header class="phead"><h1>3D models</h1><p class="muted" style="max-width:70ch">Turn each model, tap a part to see what it is, then let it walk you through step by step or quiz you. The bones are real: they come from a scanned human skeleton. The muscles, nerves, vessels and ligaments are drawn over them from the lecture each model belongs to, so their positions and relations are right but their shapes are simplified.</p></header>
+  mount(el, html`<header class="phead"><h1>3D models</h1><p class="muted" style="max-width:70ch">Turn each model, tap a part to see what it is, then let it walk you through step by step or quiz you. The bones are real: they come from a scanned human skeleton. The muscles, nerves, vessels and ligaments are drawn over them from the lecture each model belongs to, so their positions and relations are right but their shapes are simplified. The virtual dissection is different: its muscles and vessels are real scans, with real joints, ligaments and menisci from the open atlas Z-Anatomy and the nerves drawn along their course.</p></header>
     <a class="card link" href="#/models" style="display:block;margin-top:18px"><b>${icon('cube')} Lab models in 3D</b><br><span class="muted small">The 15 specimens of the anatomy lab rebuilt in 3D, with a pin on every structure the lab photos label, a spot test, past OSPE questions and an atlas.</span></a>
     <nav class="chips section" aria-label="Jump to"><a class="chip" href="#m3-dissect" data-m3j="dissect">Virtual dissection <small>${BODY.length}</small></a>${REGIONS.filter((r) => all.some((s) => s.region === r)).map((r, i) => html`<a class="chip" href="#m3-${i}" data-m3j="${i}">${r} <small>${all.filter((s) => s.region === r).length}</small></a>`)}</nav>
-    <section class="section" id="m3-dissect"><h2>Virtual dissection <span class="count-pill">${BODY.length}</span></h2><p class="muted" style="max-width:70ch;margin-top:-4px">Real scanned muscles, arteries and veins on the real bones. Take a muscle off to see what lies under it, peel layer by layer, and get quizzed on names, nerves and actions.</p>
+    <section class="section" id="m3-dissect"><h2>Virtual dissection <span class="count-pill">${BODY.length}</span></h2><p class="muted" style="max-width:70ch;margin-top:-4px">Real scanned muscles, arteries and veins on the real bones, now with the nerves, latissimus dorsi, the joint capsules, ligaments and menisci. Take a muscle off to see what lies under it, peel layer by layer, and get quizzed on names, nerves and actions.</p>
       <div class="grid m3d">${BODY.map((s) => html`<a class="card link deck" href="#/3d/${s.id}"><img src="icons/3d/${s.id}.webp" alt="" loading="lazy"><span class="deckt"><b>${s.title}</b><span class="muted small">${s.teaser}</span><span class="small m3d-l">Lectures ${s.lecs.join(', ')}</span></span></a>`)}</div></section>
     ${REGIONS.filter((r) => all.some((s) => s.region === r)).map((r, i) => html`<section class="section" id="m3-${i}"><h2>${r} <span class="count-pill">${all.filter((s) => s.region === r).length}</span></h2>
       <div class="grid m3d">${all.filter((s) => s.region === r).map((s) => html`<a class="card link deck" href="#/3d/${s.id}"><img src="icons/3d/${s.id}.webp" alt="" loading="lazy"><span class="deckt"><b>${s.title}</b><span class="muted small">${s.teaser}</span><span class="small m3d-l">Lecture ${s.lec}</span></span></a>`)}</div></section>`)}`);
@@ -54,7 +54,7 @@ function scenePage(el, sc, bones) {
     </div>
     <section class="section"><h2>Every part</h2><div class="chips wrap" id="list">${listed.map((p) => html`<button class="chip" data-n="${p.id}"><i class="dot" style="background:${colorOf(p)}"></i>${p.name}</button>`)}</div>
       ${sc.hy ? html`<div class="note info" style="margin-top:14px"><b>High-yield:</b> ${rich(sc.hy)}</div>` : ''}
-      <p class="small muted" style="margin-top:12px">Built from ${sc.src}. ${bones ? 'The bones are real scans (BodyParts3D, © The Database Center for Life Science, licensed under CC Attribution 4.0 International). The soft parts are drawn, not scanned.' : 'A drawing in 3D, not to scale.'}</p></section>
+      <p class="small muted" style="margin-top:12px">Built from ${sc.src}. ${bones ? 'The bones are real scans (BodyParts3D, © The Database Center for Life Science, licensed under CC Attribution 4.0 International). ' + (ZPARTS[sc.id] ? `The ${ZPARTS[sc.id].map((id) => sc.parts.find((x) => x.id === id)?.name.toLowerCase()).filter(Boolean).join(', ')} are real models from the open atlas Z-Anatomy (CC BY-SA 4.0), fitted onto the scanned bones; this model is shared under CC BY-SA 4.0. The other soft parts are drawn.` : 'The soft parts are drawn, not scanned.') : 'A drawing in 3D, not to scale.'}</p></section>
     <div class="spread section">${k > 0 ? html`<a class="btn" href="#/3d/${all[k - 1].id}">${icon('left')} ${all[k - 1].title}</a>` : html`<span></span>`}${k < all.length - 1 ? html`<a class="btn" href="#/3d/${all[k + 1].id}">${all[k + 1].title} ${icon('right')}</a>` : ''}</div>`);
 
   const stageEl = $('#stage', el); const panel = $('#panel', el); const hint = $('#hint', el);

@@ -18,6 +18,7 @@ export const INFO = {
     deltoid: m('5.02', '8', 'Lateral clavicle, acromion and spine of the scapula', 'Deltoid tuberosity', 'Axillary nerve', 'Middle fibres: main abductor from about 15° to 90°. Anterior fibres: flex and medially rotate. Posterior fibres: extend and laterally rotate'),
     serratus: m('5.02', '9', 'Ribs 1 to 8 or 9', 'Medial border and inferior angle of the scapula', 'Long thoracic nerve', 'Protraction and upward rotation of the scapula'),
     pecmin: m('5.02', '9', 'Ribs 3–5', 'Coracoid process', 'Medial pectoral nerve', 'Depresses the shoulder; lifts the ribs'),
+    lat: m('5.02', '12', 'T7–T12, lumbar fascia, iliac crest and ribs', 'Floor of the bicipital groove', 'Thoracodorsal nerve (C6–8)', 'Extends, adducts and medially rotates the arm (climbing, swimming)', 'Bicipital groove from lateral to medial: pectoralis major (lateral lip), latissimus dorsi (floor), teres major (medial lip).'),
     trapezius: m('5.02', '10', 'Skull, ligamentum nuchae and the spines of C7–T12', 'Lateral clavicle, acromion and spine of the scapula', 'Accessory nerve (XI)', 'Elevates, retracts, depresses and rotates the scapula upward'),
     rhmin: m('5.02', '11', 'Spines of C7–T1', 'Medial border of the scapula, at the spine', 'Dorsal scapular nerve', 'Retracts the scapula and rotates it downward'),
     rhmaj: m('5.02', '11', 'Spines of T2–T5', 'Medial border of the scapula, below the spine', 'Dorsal scapular nerve', 'Retracts the scapula and rotates it downward'),
@@ -95,6 +96,7 @@ export const INFO = {
     itt: { lec: '2.06', s: '4, 6', rows: [['What attaches to it', 'Tensor fasciae latae, and most fibres of gluteus maximus (its posterior part).']] },
   },
   'leg-foot': {
+    edb: m('3.01', '21', 'Superolateral calcaneus', 'Long extensor tendons of toes 2–4', 'Deep fibular nerve (lateral terminal branch)', ''),
     ta: m('3.01', '15', 'Lateral tibia and interosseous membrane', 'Medial cuneiform and base of the 1st metatarsal', 'Deep fibular nerve', '**Dorsiflexion and inversion**', 'Shin splints: tibialis anterior strain from overuse.'),
     edl: m('3.01', '16', 'Lateral tibial condyle and upper fibula', 'Middle and distal phalanges of the lateral four toes', 'Deep fibular nerve', 'Extends the toes and dorsiflexes the ankle'),
     ft: m('3.01', '16', 'Lower fibula', 'Dorsum of the base of the 5th metatarsal', 'Deep fibular nerve', 'Dorsiflexes and **everts**', 'The only evertor supplied by the **deep** fibular nerve.'),

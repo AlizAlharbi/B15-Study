@@ -8,3 +8,13 @@ Source: release 4.0, polygon data "isa_BP3D_4.0_obj_99" (polygon reduction rate 
 Changes made: each bone was moved, turned and scaled into the coordinates of one teaching model, cut to the
 region that model shows, simplified in places and stored as 16-bit points. Some models show the lumbar
 vertebrae set upright one above the other, without the natural curve of the spine.
+
+knee-ligaments.bin also holds the medial and lateral menisci, the anterior and posterior cruciate ligaments and the
+fibular collateral ligament, taken from Z-Anatomy and fitted onto the scanned bones:
+
+  Z-Anatomy - The libre 3D atlas of anatomy - CC BY-SA 4.0 (itself based on BodyParts3D)
+  https://www.z-anatomy.com   https://github.com/Z-Anatomy/Models-of-human-anatomy
+  https://creativecommons.org/licenses/by-sa/4.0/
+
+That pack is therefore shared under CC BY-SA 4.0: you may copy, change and reuse it, also commercially, if you give
+both credits and share what you make from it under the same licence. The other packs hold BodyParts3D bones only.

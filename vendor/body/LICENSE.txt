@@ -1,11 +1,39 @@
-The bone, muscle, tendon, ligament, artery and vein meshes in this folder (*.bin) are derived from BodyParts3D.
+The 3D packs in this folder (*.bin) are the four regions of the virtual dissection of the B15 Study site. They are
+built from two open sources and are shared under the Creative Commons Attribution-ShareAlike 4.0 International
+licence (CC BY-SA 4.0): https://creativecommons.org/licenses/by-sa/4.0/
+You may copy, change and reuse them, also commercially, if you give the credits below and share what you make from
+them under the same licence.
+
+1. BodyParts3D: the bones, muscles, tendons, arteries and veins, and the ligaments and fascia not listed under 2.
 
   BodyParts3D, (c) The Database Center for Life Science licensed under CC Attribution 4.0 International
   https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html
   https://creativecommons.org/licenses/by/4.0/
 
-Source: release 4.0, polygon data "isa_BP3D_4.0_obj_99" (polygon reduction rate 99%).
+  Source: release 4.0, polygon data "isa_BP3D_4.0_obj_99" (polygon reduction rate 99%).
+
+2. Z-Anatomy: parts the BodyParts3D release lacks. Each is marked src "z" in js/lab3d/body.geo.js and shown with a
+   "Z-Anatomy" mark on the page.
+
+  Z-Anatomy - The libre 3D atlas of anatomy - CC BY-SA 4.0 (itself based on BodyParts3D)
+  https://www.z-anatomy.com   https://github.com/Z-Anatomy/Models-of-human-anatomy
+  https://creativecommons.org/licenses/by-sa/4.0/
+
+  Source: the human model "Z-Anatomy.zip" (Startup.blend), release fetched in December 2026.
+  Parts taken: latissimus dorsi, extensor digitorum brevis; articular capsules of the glenohumeral and elbow joints,
+  glenoid labrum, coracohumeral, transverse humeral, conoid and trapezoid ligaments, annular ligament of the radius,
+  radial collateral ligament (elbow), extensor retinaculum of the wrist; sacrotuberous, sacrospinous, anterior and
+  posterior sacro-iliac and pubofemoral ligaments, obturator membrane, acetabular labrum; medial and lateral menisci,
+  anterior and posterior cruciate ligaments, fibular collateral ligament; anterior and posterior tibiofibular,
+  anterior and posterior talofibular, calcaneofibular, tibionavicular, tibiocalcaneal and posterior tibiotalar
+  ligaments. None of the Z-Anatomy reference models that carry a non-commercial licence is used.
+
+3. Drawn by the site (marked src "d"): the nerves, and the profunda femoris, obturator, superior and inferior
+   gluteal and internal pudendal arteries. They are tubes drawn along the course of each structure on the scanned
+   parts; they are not scans.
+
 Changes made: the structures of the right limbs were cut to one region each (shoulder and arm, forearm and hand,
-hip and thigh, leg and foot), moved and scaled into the coordinates of that model, simplified and stored as
-16-bit points. The dissection layers were worked out from the meshes. The scan has no peripheral nerves and no
-latissimus dorsi; the page says so.
+hip and thigh, leg and foot), moved and scaled into the coordinates of that model, simplified and stored as 16-bit
+points. The Z-Anatomy parts were fitted onto the BodyParts3D scan (each was carried over with the fit of the
+neighbouring bones and muscles, which the two sets share), some were smoothed by subdivision. The dissection
+layers were worked out from the meshes.

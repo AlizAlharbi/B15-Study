@@ -1,20 +1,21 @@
 // Virtual dissection: the four limb regions. The meshes are real (BodyParts3D scan, packed by build/body3d.py);
 // this file gives every mesh its name and its group, and INFO (body.info.js) adds what the lectures say about it.
+// Parts the scan lacks: real models from Z-Anatomy (GEO src 'z') and nerves / a few arteries drawn on the scan (src 'd').
 // Rule: every text about a muscle comes from the lecture notes. Where a lecture gives nothing, nothing is shown.
 
-const A = 'Arteries'; const Vn = 'Veins'; const B = 'Bones'; const L = 'Ligaments and fascia';
+const A = 'Arteries'; const Vn = 'Veins'; const B = 'Bones'; const L = 'Ligaments and fascia'; const J = 'Joints and ligaments'; const N = 'Nerves';
 
 export const BODY = [
   {
     id: 'shoulder-arm', title: 'Shoulder and arm', region: 'Upper limb', lecs: ['5.02', '5.04'],
-    teaser: 'Chest wall to elbow: the rotator cuff, deltoid, biceps and triceps on the real bones.',
+    teaser: 'Chest wall to elbow: the rotator cuff, deltoid, latissimus dorsi, biceps and triceps, with the brachial plexus and the shoulder joint.',
     side: 'Right shoulder and arm, seen from the front. The chest is on your right.',
     view: { x: -0.05, y: 0.35, fit: 1.02 }, views: [['Front', -0.05, 0.2], ['Side', 0, 1.45], ['Back', -0.05, Math.PI - 0.2]],
-    groups: [['pect', 'Front: trunk to limb'], ['back', 'Back: trunk to scapula'], ['cuff', 'Rotator cuff'], ['shoulder', 'Scapula to humerus'], ['arm-ant', 'Arm, anterior compartment'], ['arm-post', 'Arm, posterior compartment'], ['art', A], ['vein', Vn], ['bones', B]],
+    groups: [['pect', 'Front: trunk to limb'], ['back', 'Back: trunk to scapula'], ['cuff', 'Rotator cuff'], ['shoulder', 'Scapula to humerus'], ['arm-ant', 'Arm, anterior compartment'], ['arm-post', 'Arm, posterior compartment'], ['nerve', N], ['art', A], ['vein', Vn], ['lig', J], ['bones', B]],
     names: {
       clavicle: 'Clavicle', scapula: 'Scapula', humerus: 'Humerus', radius: 'Radius', ulna: 'Ulna', ribs: 'Ribs and sternum', spine: 'Vertebral column (C7 to T12)',
       pecmaj: 'Pectoralis major', pecmin: 'Pectoralis minor', subclavius: 'Subclavius', serratus: 'Serratus anterior',
-      trapezius: 'Trapezius', rhmaj: 'Rhomboid major', rhmin: 'Rhomboid minor', levscap: 'Levator scapulae',
+      trapezius: 'Trapezius', lat: 'Latissimus dorsi', rhmaj: 'Rhomboid major', rhmin: 'Rhomboid minor', levscap: 'Levator scapulae',
       subscap: 'Subscapularis', supra: 'Supraspinatus', infra: 'Infraspinatus', tmin: 'Teres minor',
       deltoid: 'Deltoid', tmaj: 'Teres major', coraco: 'Coracobrachialis',
       bicepsL: 'Biceps brachii, long head', bicepsS: 'Biceps brachii, short head', brachialis: 'Brachialis',
@@ -25,14 +26,18 @@ export const BODY = [
       'a.thdorsal': 'Thoracodorsal artery', 'a.thacr': 'Thoraco-acromial artery', 'a.latthor': 'Lateral thoracic artery', 'a.suprascap': 'Suprascapular artery', 'a.dscap': 'Dorsal scapular artery',
       'a.suc': 'Superior ulnar collateral artery', 'a.iuc': 'Inferior ulnar collateral artery', 'a.fore': 'Arteries of the forearm (cut)',
       'v.axillary': 'Axillary vein', 'v.cephalic': 'Cephalic vein', 'v.basilic': 'Basilic vein', 'v.brachial': 'Brachial vein', 'v.cubital': 'Median cubital vein', 'v.other': 'Other veins',
+      'cap.shoulder': 'Capsule of the shoulder joint', labrum: 'Glenoid labrum', 'l.ch': 'Coracohumeral ligament', 'l.th': 'Transverse humeral ligament', 'l.conoid': 'Coracoclavicular ligament: conoid part', 'l.trapezoid': 'Coracoclavicular ligament: trapezoid part',
+      'n.roots': 'Brachial plexus: roots (C5 to T1)', 'n.trunks': 'Brachial plexus: trunks and divisions', 'n.cordL': 'Lateral cord', 'n.cordP': 'Posterior cord', 'n.cordM': 'Medial cord',
+      'n.musc': 'Musculocutaneous nerve', 'n.median': 'Median nerve', 'n.ulnar': 'Ulnar nerve', 'n.radial': 'Radial nerve', 'n.axillary': 'Axillary nerve', 'n.suprascap': 'Suprascapular nerve', 'n.longthoracic': 'Long thoracic nerve',
+      'n.latpec': 'Lateral pectoral nerve', 'n.medpec': 'Medial pectoral nerve', 'n.mbc': 'Medial cutaneous nerve of the arm', 'n.pcna': 'Posterior cutaneous nerve of the arm', 'n.slcn': 'Superior lateral cutaneous nerve of the arm',
     },
   },
   {
     id: 'forearm-hand', title: 'Forearm and hand', region: 'Upper limb', lecs: ['6.01', '6.03'],
-    teaser: 'Flexors and extensors layer by layer, down to the small muscles of the hand.',
+    teaser: 'Flexors and extensors layer by layer, down to the small muscles of the hand, with the median, ulnar and radial nerves.',
     side: 'Right forearm and hand, seen from the front (palm side). The thumb is on your left.',
     view: { x: -0.05, y: 0.25, fit: 1.02 }, views: [['Front (palm)', -0.05, 0.1], ['Thumb side', 0, 1.45], ['Back', -0.05, Math.PI]],
-    groups: [['fa-ant-s', 'Forearm front: superficial'], ['fa-ant-i', 'Forearm front: intermediate'], ['fa-ant-d', 'Forearm front: deep'], ['fa-post-s', 'Forearm back: superficial'], ['fa-post-d', 'Forearm back: deep'], ['thenar', 'Thenar muscles'], ['hypo', 'Hypothenar muscles'], ['hand-deep', 'Hand: adductor, lumbricals, interossei'], ['lig', L], ['art', A], ['vein', Vn], ['bones', B]],
+    groups: [['fa-ant-s', 'Forearm front: superficial'], ['fa-ant-i', 'Forearm front: intermediate'], ['fa-ant-d', 'Forearm front: deep'], ['fa-post-s', 'Forearm back: superficial'], ['fa-post-d', 'Forearm back: deep'], ['thenar', 'Thenar muscles'], ['hypo', 'Hypothenar muscles'], ['hand-deep', 'Hand: adductor, lumbricals, interossei'], ['lig', L], ['nerve', N], ['art', A], ['vein', Vn], ['bones', B]],
     names: {
       humerus: 'Humerus', radius: 'Radius', ulna: 'Ulna', scaphoid: 'Scaphoid', lunate: 'Lunate', triquetrum: 'Triquetrum', pisiform: 'Pisiform', trapezium: 'Trapezium', trapezoid: 'Trapezoid', capitate: 'Capitate', hamate: 'Hamate', metacarpals: 'Metacarpals', phalanges: 'Phalanges',
       pt: 'Pronator teres', fcr: 'Flexor carpi radialis', pl: 'Palmaris longus', fcu: 'Flexor carpi ulnaris', fds: 'Flexor digitorum superficialis', fdp: 'Flexor digitorum profundus', fpl: 'Flexor pollicis longus', pq: 'Pronator quadratus',
@@ -44,14 +49,17 @@ export const BODY = [
       'a.brachial': 'Brachial artery', 'a.radial': 'Radial artery', 'a.ulnar': 'Ulnar artery', 'a.cio': 'Common interosseous artery', 'a.aio': 'Anterior interosseous artery', 'a.recurrent': 'Arteries around the elbow',
       'a.sarch': 'Superficial palmar arch', 'a.darch': 'Deep palmar arch', 'a.princeps': 'Princeps pollicis artery', 'a.radind': 'Radialis indicis artery', 'a.digital': 'Palmar digital and metacarpal arteries', 'a.dcarpal': 'Dorsal carpal branches',
       'v.cephalic': 'Cephalic vein', 'v.basilic': 'Basilic vein', 'v.cubital': 'Median cubital vein', 'v.antebrachial': 'Median vein of the forearm', 'v.deep': 'Deep veins (radial, ulnar, brachial)', 'v.hand': 'Veins of the hand',
+      'cap.elbow': 'Capsule of the elbow joint', 'l.anular': 'Anular ligament of the radius', 'l.rcl': 'Radial (lateral) collateral ligament', extret: 'Extensor retinaculum',
+      'n.median': 'Median nerve', 'n.ulnar': 'Ulnar nerve', 'n.ulnarD': 'Dorsal branch of the ulnar nerve', 'n.radialS': 'Superficial branch of the radial nerve', 'n.radialD': 'Deep branch of the radial nerve (posterior interosseous nerve)',
+      'n.musc': 'Musculocutaneous nerve (lateral cutaneous nerve of the forearm)', 'n.pacn': 'Posterior cutaneous nerve of the forearm',
     },
   },
   {
     id: 'hip-thigh', title: 'Hip and thigh', region: 'Lower limb', lecs: ['2.06', '2.07'],
-    teaser: 'Gluteal muscles, the short rotators, quadriceps, adductors and hamstrings.',
+    teaser: 'Gluteal muscles, the short rotators, quadriceps, adductors and hamstrings, with the sciatic and femoral nerves, the pelvic ligaments and the knee joint.',
     side: 'Right hip and thigh, seen from the front. The midline of the body is on your right.',
     view: { x: -0.05, y: 0.3, fit: 1.02 }, views: [['Front', -0.05, 0.15], ['Side', 0, 1.45], ['Back', -0.05, Math.PI - 0.15], ['Inner side', 0, -1.45]],
-    groups: [['glut', 'Gluteal region'], ['rot', 'Short lateral rotators'], ['th-ant', 'Thigh, anterior compartment'], ['th-med', 'Thigh, medial compartment'], ['th-post', 'Thigh, posterior compartment (hamstrings)'], ['lig', L], ['art', A], ['vein', Vn], ['bones', B]],
+    groups: [['glut', 'Gluteal region'], ['rot', 'Short lateral rotators'], ['th-ant', 'Thigh, anterior compartment'], ['th-med', 'Thigh, medial compartment'], ['th-post', 'Thigh, posterior compartment (hamstrings)'], ['nerve', N], ['art', A], ['vein', Vn], ['lig', J], ['bones', B]],
     names: {
       hip: 'Hip bone', sacrum: 'Sacrum and coccyx', femur: 'Femur', patella: 'Patella', tibia: 'Tibia', fibula: 'Fibula',
       gmax: 'Gluteus maximus', gmed: 'Gluteus medius', gmin: 'Gluteus minimus', tfl: 'Tensor fasciae latae',
@@ -62,22 +70,31 @@ export const BODY = [
       ctx: 'Leg muscles (cut)', itt: 'Iliotibial tract',
       'a.iliac': 'Common and external iliac arteries', 'a.femoral': 'Femoral artery', 'a.lcf': 'Lateral circumflex femoral artery', 'a.popliteal': 'Popliteal artery', 'a.genicular': 'Genicular arteries',
       'v.iliac': 'Common and external iliac veins', 'v.femoral': 'Femoral vein', 'v.deepfem': 'Deep femoral and circumflex veins', 'v.gsv': 'Great saphenous vein', 'v.popliteal': 'Popliteal vein', 'v.ssv': 'Small saphenous vein',
+      'a.profunda': 'Profunda femoris artery (deep artery of the thigh)', 'a.obturator': 'Obturator artery', 'a.supglut': 'Superior gluteal artery', 'a.infglut': 'Inferior gluteal artery', 'a.pudendal': 'Internal pudendal artery',
+      'l.sacrotuberous': 'Sacrotuberous ligament', 'l.sacrospinous': 'Sacrospinous ligament', 'l.antsi': 'Anterior sacro-iliac ligament', 'l.postsi': 'Posterior sacro-iliac ligaments', 'l.pubofemoral': 'Pubofemoral ligament', obtmembrane: 'Obturator membrane', labrum: 'Acetabular labrum',
+      'men.med': 'Medial meniscus', 'men.lat': 'Lateral meniscus', 'l.acl': 'Anterior cruciate ligament (ACL)', 'l.pcl': 'Posterior cruciate ligament (PCL)', 'l.lcl': 'Fibular (lateral) collateral ligament',
+      'n.lst': 'Lumbosacral trunk (L4, L5)', 'n.sacral': 'Sacral plexus (ventral rami S1 to S4)', 'n.femoral': 'Femoral nerve', 'n.saphenous': 'Saphenous nerve', 'n.obturator': 'Obturator nerve', 'n.lfc': 'Lateral cutaneous nerve of the thigh',
+      'n.sciatic': 'Sciatic nerve', 'n.tibial': 'Tibial nerve', 'n.cfn': 'Common fibular nerve', 'n.supglut': 'Superior gluteal nerve', 'n.infglut': 'Inferior gluteal nerve', 'n.pudendal': 'Pudendal nerve', 'n.pcnt': 'Posterior cutaneous nerve of the thigh',
     },
   },
   {
     id: 'leg-foot', title: 'Leg and foot', region: 'Lower limb', lecs: ['3.01', '3.05'],
-    teaser: 'The three compartments of the leg and the muscles of the sole.',
+    teaser: 'The three compartments of the leg and the muscles of the sole, with the nerves and the ankle ligaments.',
     side: 'Right leg and foot, seen from the front. The big toe side is on your right.',
     view: { x: -0.05, y: 0.35, fit: 1.02 }, views: [['Front', -0.05, 0.15], ['Outer side', 0, 1.45], ['Back', -0.05, Math.PI - 0.15], ['Sole', -1.35, 0]],
-    groups: [['leg-ant', 'Leg, anterior compartment'], ['leg-lat', 'Leg, lateral compartment'], ['leg-post-s', 'Leg, posterior: superficial'], ['leg-post-d', 'Leg, posterior: deep'], ['foot-dorsum', 'Dorsum of the foot'], ['sole', 'Sole of the foot'], ['lig', L], ['art', A], ['vein', Vn], ['bones', B]],
+    groups: [['leg-ant', 'Leg, anterior compartment'], ['leg-lat', 'Leg, lateral compartment'], ['leg-post-s', 'Leg, posterior: superficial'], ['leg-post-d', 'Leg, posterior: deep'], ['foot-dorsum', 'Dorsum of the foot'], ['sole', 'Sole of the foot'], ['nerve', N], ['art', A], ['vein', Vn], ['lig', J], ['bones', B]],
     names: {
       femur: 'Femur', patella: 'Patella', tibia: 'Tibia', fibula: 'Fibula', calcaneus: 'Calcaneus', talus: 'Talus', navicular: 'Navicular', cuboid: 'Cuboid', cuneiforms: 'Cuneiforms', metatarsals: 'Metatarsals', phalanges: 'Phalanges',
       ta: 'Tibialis anterior', ehl: 'Extensor hallucis longus', edl: 'Extensor digitorum longus', ft: 'Fibularis tertius', fl: 'Fibularis longus', fb: 'Fibularis brevis',
       gastro: 'Gastrocnemius', soleus: 'Soleus', plantaris: 'Plantaris', popliteus: 'Popliteus', fdl: 'Flexor digitorum longus', fhl: 'Flexor hallucis longus', tp: 'Tibialis posterior',
-      ehb: 'Extensor hallucis brevis', abh: 'Abductor hallucis', fdb: 'Flexor digitorum brevis', adm: 'Abductor digiti minimi', qp: 'Quadratus plantae (flexor accessorius)', lumbricals: 'Lumbricals', fhb: 'Flexor hallucis brevis', adh: 'Adductor hallucis', fdm: 'Flexor digiti minimi brevis', pint: 'Plantar interossei',
+      ehb: 'Extensor hallucis brevis', edb: 'Extensor digitorum brevis', abh: 'Abductor hallucis', fdb: 'Flexor digitorum brevis', adm: 'Abductor digiti minimi', qp: 'Quadratus plantae (flexor accessorius)', lumbricals: 'Lumbricals', fhb: 'Flexor hallucis brevis', adh: 'Adductor hallucis', fdm: 'Flexor digiti minimi brevis', pint: 'Plantar interossei',
       ctx: 'Thigh muscles (cut)', tendo: 'Calcaneal (Achilles) tendon', lpl: 'Long plantar ligament', iom: 'Interosseous membrane',
       'a.popliteal': 'Popliteal artery', 'a.at': 'Anterior tibial artery', 'a.pt': 'Posterior tibial artery', 'a.dp': 'Dorsalis pedis artery and its branches', 'a.plantar': 'Plantar arteries and plantar arch', 'a.genicular': 'Genicular arteries',
       'v.popliteal': 'Popliteal vein', 'v.gsv': 'Great saphenous vein', 'v.ssv': 'Small saphenous vein', 'v.deep': 'Deep veins of the leg', 'v.arch': 'Venous arches of the foot',
+      'men.med': 'Medial meniscus', 'men.lat': 'Lateral meniscus', 'l.acl': 'Anterior cruciate ligament (ACL)', 'l.pcl': 'Posterior cruciate ligament (PCL)', 'l.lcl': 'Fibular (lateral) collateral ligament',
+      'l.atifl': 'Anterior tibiofibular ligament', 'l.ptifl': 'Posterior tibiofibular ligament', 'l.atfl': 'Anterior talofibular ligament', 'l.cfl': 'Calcaneofibular ligament', 'l.ptfl': 'Posterior talofibular ligament', 'l.deltoid': 'Medial (deltoid) ligament',
+      'n.tibial': 'Tibial nerve', 'n.medplantar': 'Medial plantar nerve', 'n.latplantar': 'Lateral plantar nerve', 'n.cfn': 'Common fibular nerve', 'n.dfn': 'Deep fibular nerve', 'n.sfn': 'Superficial fibular nerve',
+      'n.saphenous': 'Saphenous nerve', 'n.sural': 'Sural nerve', 'n.msc': 'Medial sural cutaneous nerve', 'n.lsc': 'Lateral sural cutaneous nerve',
     },
   },
 ];

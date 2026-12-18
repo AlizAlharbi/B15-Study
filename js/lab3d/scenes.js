@@ -363,13 +363,15 @@ export const SCENES = [shoulder, cubital, carpal, snuff, femoral, plexus, knee, 
 
 // Real bones. Where a pack of BodyParts3D meshes exists (vendor/bones/<id>.bin, made by build/bones3d.py in the
 // model's own coordinates), these parts are drawn from it; the simple shapes above are only the fallback.
+export const ZPARTS = { 'knee-ligaments': ['mm', 'lm', 'acl', 'pcl', 'lcl'] }; // parts of a model that are Z-Anatomy meshes
 const REAL = {
   'shoulder-spaces': { scap: 'scap', hum: 'hum' },
   'cubital-fossa': { hum: 'hum', radius: 'radius', ulna: 'ulna' },
   'carpal-tunnel': { trapm: 'trapm', scaph: 'scaph', floor: 'floor', ham: 'ham', pisi: 'pisi' },
   snuffbox: { radius: 'radius', scaph: 'scaph', trapm: 'trapm', mc1: 'mc1', rest: 'rest' },
   'femoral-triangle': { pelvis: 'pelvis', femur: 'femur' },
-  'knee-ligaments': { femur: 'femur', tibia: 'tibia', fibula: 'fibula', pat: 'pat' },
+  // menisci, cruciates and the fibular collateral ligament are real models too: Z-Anatomy (CC BY-SA 4.0), fitted onto the scanned bones (build/labspec/knee_z.py)
+  'knee-ligaments': { femur: 'femur', tibia: 'tibia', fibula: 'fibula', pat: 'pat', mm: 'mm', lm: 'lm', acl: 'acl', pcl: 'pcl', lcl: 'lcl' },
   'popliteal-fossa': { femur: 'femur', tibia: 'tibia', fibula: 'fibula' },
   'lumbar-disc': { L3: 'L3', L4: 'L4', L5: 'L5', S1: 'S1', arch: ['L3arch', 'L4arch', 'L5arch', 'S1arch'] },
 };
