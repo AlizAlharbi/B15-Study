@@ -92,7 +92,7 @@ export function runQuiz(el, opts) {
       })}</div></details>`;
   }
   const hallOn = () => !!opts.hall && mode === 'exam' && !st.done;
-  // Exam-hall look: laid out like the computer-based exam software the college uses (Examplify): a dark top bar with
+  // Exam-hall look: laid out like a computer-based exam screen: a dark top bar with
   // the student, the exam and the clock, Exam controls and a Tool kit; the question list down the left with a filter;
   // grey answer rows with an eye to cross a choice out; a colour highlighter; timers and alarms, an overview and notes
   // in the tool kit; Previous / Next in the bottom bar. No colours for right or wrong until submitted.
@@ -152,7 +152,7 @@ export function runQuiz(el, opts) {
       <footer class="xm-foot"><span>${st.i + 1} OF ${qs.length} QUESTIONS</span><span class="xm-ver">${pt ? pt.name.toUpperCase() : 'B15 STUDY MOCK'}</span><span class="xm-grow"></span><button class="xm-prev" data-prev ${st.i === 0 ? 'disabled' : ''}>Previous</button><button class="xm-next" data-next>${st.i === qs.length - 1 ? 'Review' : 'Next'}</button></footer>`;
   }
   const paceHTML = () => { const p = paceInfo(); return p ? html`<span class="pill pace ${p.cls}" id="pace" title="At 2 minutes a question, how many you have answered against how many you should have by now">${p.t}</span>` : ''; };
-  // The review screen before submitting, like the exam software's: every question with its state, jump to any.
+  // The review screen before submitting, as computer-based exams have: every question with its state, jump to any.
   function reviewView() {
     const f = st.rvF || 'all'; const un = qs.filter((q) => !q.short && st.ans[q.id] == null).length;
     const show = (x) => f === 'all' || (f === 'un' ? st.ans[x.id] == null : f === 'flag' ? st.flags.has(x.id) : f === 'unsure' ? st.conf[x.id] && st.conf[x.id] !== 'sure' : true);
