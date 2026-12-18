@@ -1430,3 +1430,48 @@ svg.dsvg { display: block; width: 100%; height: auto; max-height: 75dvh; vertica
 .hynums { margin: 0; display: grid; gap: 12px; } .hynums > div { display: grid; grid-template-columns: minmax(140px, 1fr) 2fr; gap: 12px; } .hynums dt { font-weight: 650; } .hynums dd { margin: 0; } .hynums .hyans { margin-top: 0; }
 @media (max-width: 640px) { .hynums > div { grid-template-columns: 1fr; gap: 2px; } .hyl { grid-template-columns: 32px 1fr; } .hyme { grid-column: 2; justify-items: start; grid-auto-flow: column; gap: 8px; } }
 .hy-q > .spread { flex-wrap: nowrap; }
+/* ---------- Nerve injuries v2 ---------- */
+.nvwrap { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 900px) { .nvwrap { grid-template-columns: 1fr; } .nvlist { max-height: none; position: static; } }
+.nvlist { display: grid; gap: 6px; position: sticky; top: 76px; max-height: calc(100dvh - 96px); overflow: auto; padding-right: 4px; }
+.nvitem { display: grid; gap: 2px; text-align: start; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); border-left: 4px solid var(--k); background: var(--paper); font: inherit; color: var(--ink); cursor: pointer; transition: background var(--dur), border-color var(--dur); }
+.nvitem small { color: var(--muted); font-size: .78rem; line-height: 1.35; }
+.nvitem:hover { background: color-mix(in srgb, var(--k) 6%, var(--paper)); }
+.nvitem.on { background: color-mix(in srgb, var(--k) 12%, var(--paper)); border-color: var(--k); }
+.nvd { padding: clamp(16px, 2.6vw, 28px); border-radius: 18px; background: var(--paper); border: 1px solid var(--line); border-top: 5px solid var(--k); }
+.nvroots { font-weight: 800; font-size: 1.1rem; color: var(--k); background: color-mix(in srgb, var(--k) 12%, transparent); padding: 6px 12px; border-radius: 10px; white-space: nowrap; }
+.nvd h3 { font-size: .78rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 0 0 6px; }
+.nvgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; } .nvgrid p { margin: 0; line-height: 1.55; }
+.nvchips { display: flex; flex-wrap: wrap; gap: 6px; } .nvchips span { padding: 4px 10px; border-radius: 999px; background: var(--soft); font-size: .88rem; }
+.nvline { display: flex; gap: 0; overflow-x: auto; padding: 8px 2px 4px; position: relative; }
+.nvpt { flex: 1 0 140px; display: grid; justify-items: center; gap: 4px; text-align: center; padding: 0 8px 10px; border: 0; background: none; font: inherit; color: var(--ink); cursor: pointer; position: relative; }
+.nvpt::before { content: ''; position: absolute; top: 9px; left: 0; right: 0; height: 4px; background: color-mix(in srgb, var(--k) 30%, var(--line)); }
+.nvpt:first-child::before { left: 50%; } .nvpt:last-child::before { right: 50%; } .nvpt:only-child::before { display: none; }
+.nvpt i { position: relative; width: 22px; height: 22px; border-radius: 50%; background: var(--paper); border: 4px solid color-mix(in srgb, var(--k) 45%, var(--line)); transition: transform var(--dur), background var(--dur); }
+.nvpt.on i { background: var(--k); border-color: var(--k); transform: scale(1.15); }
+.nvpt b { font-size: .88rem; line-height: 1.3; } .nvpt small { font-size: .78rem; color: var(--k); font-weight: 650; }
+.nvinj { margin-top: 10px; border-left: 4px solid var(--k); }
+.nvsign { font-size: 1.35rem; font-weight: 750; color: var(--k); margin: 4px 0 10px; }
+.nvinj dl { margin: 0; display: grid; gap: 8px; } .nvinj dl > div { display: grid; grid-template-columns: 120px 1fr; gap: 10px; } .nvinj dt { font-weight: 650; color: var(--muted); font-size: .88rem; } .nvinj dd { margin: 0; line-height: 1.5; }
+@media (max-width: 560px) { .nvinj dl > div { grid-template-columns: 1fr; gap: 2px; } }
+.nvpics { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; } .nvpics a { display: grid; gap: 4px; text-decoration: none; } .nvpics img { width: 100%; border-radius: 10px; border: 1px solid var(--line); }
+.nvwall { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.nvsc { min-height: 120px; display: grid; place-items: center; gap: 6px; text-align: center; padding: 16px; border-radius: 16px; border: 1px solid var(--line); border-bottom: 4px solid var(--k); background: var(--paper); font: inherit; color: var(--ink); cursor: pointer; }
+.nvsc b { font-size: 1.1rem; } .nvsc .ans { display: none; } .nvsc.open .ans { display: grid; gap: 2px; color: var(--k); font-weight: 650; } .nvsc.open .ans small { color: var(--muted); font-weight: 500; }
+.nvsc:not(.open)::after { content: 'Which nerve? Tap'; font-size: .75rem; color: var(--muted); }
+/* ---------- Muscle drill v2 ---------- */
+.mhero { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 16px 20px; border-radius: 18px; background: var(--paper); border: 1px solid var(--line); }
+.mhero > div:first-child { display: grid; } .mhero > div:first-child b { font-size: 1.6rem; line-height: 1.1; } .mhero > div:first-child span { font-size: .8rem; color: var(--muted); }
+.mcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.mcard { padding: 14px 16px; border-radius: 16px; background: var(--paper); border: 1px solid var(--line); border-top: 4px solid var(--k); }
+.mcard h3 { margin: 0; font-size: 1.05rem; } .mcard.got { border-color: color-mix(in srgb, #3E8E7E 40%, var(--line)); border-top-color: var(--k); }
+.mcard dl, .mflash dl { margin: 10px 0 0; display: grid; gap: 6px; } .mcard dl > div { display: grid; grid-template-columns: 74px 1fr; gap: 8px; font-size: .9rem; line-height: 1.45; }
+.mcard dt { color: var(--muted); font-weight: 650; font-size: .8rem; } .mcard dd { margin: 0; }
+.mval { cursor: pointer; border-radius: 6px; } .mval.hid { color: transparent; background: color-mix(in srgb, var(--muted) 18%, transparent); user-select: none; }
+.mnerve { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; } .mnerve h3 { margin: 0 0 10px; font-size: 1rem; }
+.mflash { max-width: 640px; margin-inline: auto; padding: clamp(18px, 3vw, 30px); border-radius: 20px; background: var(--paper); border: 1px solid var(--line); border-top: 6px solid var(--k); }
+.mflash h2 { margin: 4px 0 6px; font-size: 1.7rem; }
+.mflash dl > div { display: grid; grid-template-columns: 90px 1fr; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--soft); }
+.mflash dl > div.on { background: color-mix(in srgb, var(--k) 10%, var(--paper)); } .mflash dt { font-weight: 650; color: var(--muted); } .mflash dd { margin: 0; }
+.mflash dl > div:not(.on) dd { color: var(--muted); letter-spacing: .2em; }
+.mflash .btn { margin-top: 14px; }

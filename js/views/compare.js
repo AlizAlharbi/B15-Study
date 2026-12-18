@@ -119,7 +119,7 @@ function detail(el, it, tab, { title, score, saveScore, C }) {
       ${tab === 'cover' ? html`<div class="spread section"><p class="small muted" style="margin:0">Say each answer out loud, then tap it to check.</p><span class="row"><button class="btn sm" data-all="1">Show all</button><button class="btn sm" data-all="0">Hide all</button></span></div>` : ''}
       ${it.lead?.length ? html`<p class="small muted section">${it.lead.map((x) => html`${rich(x)} `)}</p>` : ''}
       <div class="section">${view(it, tab === 'cover')}</div>
-      ${im ? html`<figure class="cmpfig section"><img data-img="${im}" alt="Slide ${it.s} of lecture ${it.lec}" loading="lazy"><figcaption class="small muted">The slide: ${it.lec} · slide ${it.s}</figcaption></figure>` : ''}
+      ${im ? html`<figure class="cmpfig section"><img data-img="${im}" alt="Slide ${it.s} of lecture ${it.lec}"><figcaption class="small muted">The slide: ${it.lec} · slide ${it.s}</figcaption></figure>` : ''}
       <div class="row section">${Q.length ? html`<button class="btn primary" data-tab="quiz">${icon('bolt')} Quiz me on this</button>` : ''}<a class="btn" href="#/lecture/${encodeURIComponent(it.lec)}/${it.s}">${icon('book')} Open the notes</a></div>${foot()}`);
     D.hydrate(el);
   };

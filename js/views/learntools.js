@@ -29,35 +29,90 @@ export async function render(el, rest, ctx) {
 }
 
 // ------------------------------------------------------------------ nerves
+// Master–detail: pick a nerve on the left; on the right its roots, course, the muscles and skin it supplies, and
+// "where it can be hurt" drawn as a line from proximal to distal (tap a point for the sign and what is lost),
+// with the slide pictures it comes from. Three ways to practise: the sign wall (sign → which nerve), clinic cases
+// (cause + sign → nerve, then where) and a mixed quiz.
+const slideImg = (lec, s) => { const m = D.manifest()?.img || {}; const c = lec.replace(/\./g, '-'); return [`ai_${c}_${s}.webp`, `sl_${c}_${s}.webp`].find((n) => m[n]) || null; };
+const NCOL = ['#3D7EA6', '#C0713B', '#4A6650', '#7B5EA7', '#B8505B', '#3E8E7E', '#A88A2C', '#5C6F91'];
 function nerves(el, N, bid) {
-  let limb = 'upper';
-  const card = (n) => html`<article class="card nerve" id="n-${n.id}"><div class="spread"><h3 style="margin:0">${n.name}</h3><span class="pill">${n.roots}</span></div>
-    <p class="small muted" style="margin:4px 0 8px">${n.origin}</p><p class="small"><b>Course:</b> ${n.course}</p>
-    <p class="small"><b>Muscles:</b> ${n.motor.join(' · ')}</p><p class="small"><b>Skin:</b> ${n.skin}</p>
-    ${n.injuries.length ? html`<div class="scroll"><table class="small"><thead><tr><th>Where it is hurt</th><th>Cause</th><th>Sign</th><th>What is lost</th></tr></thead><tbody>${n.injuries.map((i) => html`<tr><td>${i.site}</td><td>${i.causes}</td><td><b>${i.sign}</b></td><td>${i.loss}</td></tr>`)}</tbody></table></div>` : ''}
-    ${n.hack ? html`<div class="hack small"><b>Memory hack:</b> ${n.hack}</div>` : ''}<p class="small" style="margin:8px 0 0">From ${srcs(n.refs)}</p></article>`;
+  let limb = store.get('ui:nvLimb', 'upper'); let sel = null; let pt = 0; let f = '';
+  const key = 'nv:' + bid; const seenSigns = () => store.get(key, {});
+  const L = () => N.filter((n) => n.limb === limb);
+  const real = (x) => x && x !== '—';
+  const detail = (n) => {
+    const inj = n.injuries; const i0 = inj[pt] || inj[0]; const col = NCOL[N.indexOf(n) % NCOL.length];
+    const pics = [...new Map(n.refs.map((r) => [r.lec + r.s, r])).values()].map((r) => ({ ...r, im: slideImg(r.lec, r.s) })).filter((r) => r.im).slice(0, 3);
+    return html`<article class="nvd" style="--k:${col}"><div class="spread"><div><h2 style="margin:0">${n.name}</h2><p class="muted small" style="margin:4px 0 0">${n.origin}</p></div><span class="nvroots">${n.roots}</span></div>
+      <div class="nvgrid section"><section><h3>Course</h3><p>${n.course}</p></section>
+        <section><h3>Muscles it moves</h3><div class="nvchips">${n.motor.map((m) => html`<span>${m}</span>`)}</div></section>
+        <section><h3>Skin it feels</h3><p>${n.skin}</p></section></div>
+      ${inj.length ? html`<section class="section"><h3>Where it can be hurt</h3><p class="small muted" style="margin-top:0">From the top of the nerve down. Tap a point.</p>
+        <div class="nvline" role="tablist">${inj.map((x, k) => html`<button role="tab" class="nvpt ${k === pt ? 'on' : ''}" data-pt="${k}" aria-selected="${k === pt}"><i></i><b>${x.site.replace(/\s*\(.*\)$/, '')}</b>${real(x.sign) ? html`<small>${x.sign}</small>` : ''}</button>`)}</div>
+        <div class="nvinj card"><p class="small muted" style="margin:0">${i0.site}</p>${real(i0.sign) ? html`<p class="nvsign">${i0.sign}</p>` : ''}
+          <dl><div><dt>Cause</dt><dd>${i0.causes}</dd></div><div><dt>What is lost</dt><dd>${i0.loss}</dd></div></dl></div></section>` : html`<p class="note small section">The lecture names no injury pattern for this nerve.</p>`}
+      ${n.hack ? html`<div class="hack section"><b>Memory hack:</b> ${n.hack}</div>` : ''}
+      <p class="row section"><a class="btn sm" href="#/muscles">${icon('muscle')} Its muscles in the drill</a>${n.limb === 'upper' ? html`<a class="btn sm" href="#/3d/brachial-plexus">${icon('cube')} Brachial plexus in 3D</a>` : html`<a class="btn sm" href="#/3d">${icon('cube')} Lower limb in 3D</a>`}<a class="btn sm" href="#/dermatomes">${icon('map')} Dermatomes</a></p>
+      ${pics.length ? html`<section class="section"><h3>On the slides</h3><div class="nvpics">${pics.map((r) => html`<a href="#/lecture/${encodeURIComponent(r.lec)}/${r.s}"><img data-img="${r.im}" alt="Slide ${r.s} of ${r.lec}"><span class="small muted">${r.lec} · slide ${r.s}</span></a>`)}</div></section>` : html`<p class="small section">From ${srcs(n.refs)}</p>`}</article>`;
+  };
   function list() {
-    mount(el, html`<div class="phead"><h1>Nerve injuries</h1><p class="muted">Each nerve: where it runs, what it supplies, where it is hurt and the sign you see. Every line is from the lecture slides named under it.</p></div>
-      <div class="spread"><div class="seg" role="group"><button data-limb="upper" aria-pressed="${limb === 'upper'}">Upper limb</button><button data-limb="lower" aria-pressed="${limb === 'lower'}">Lower limb</button></div>
-        <button class="btn primary" data-quiz>${icon('play')} Quiz me (10)</button></div>
-      <div class="chips section">${N.filter((n) => n.limb === limb).map((n) => html`<a class="chip" href="#n-${n.id}">${n.name.replace(/ nerve$/, '')}</a>`)}</div>
-      <div class="stack section">${N.filter((n) => n.limb === limb).map(card)}</div>`);
+    const ns = L().filter((n) => !f || (n.name + ' ' + n.roots + ' ' + n.motor.join(' ') + ' ' + n.injuries.map((i) => i.sign + ' ' + i.causes).join(' ')).toLowerCase().includes(f));
+    if (!sel || sel.limb !== limb) sel = ns[0] || L()[0];
+    mount(el, html`<div class="phead"><h1>Nerve injuries</h1><p class="muted">Pick a nerve: where it runs, what it moves and feels, and the sign you see when it is hurt at each point. Every line is from the slides shown.</p></div>
+      <div class="spread"><div class="seg" role="group" aria-label="Limb"><button data-limb="upper" aria-pressed="${limb === 'upper'}">Upper limb</button><button data-limb="lower" aria-pressed="${limb === 'lower'}">Lower limb</button></div>
+        <span class="row"><button class="btn" data-mode="wall">${icon('cards')} Sign wall</button><button class="btn" data-mode="clinic">${icon('steth')} Clinic cases</button><button class="btn primary" data-quiz>${icon('play')} Quiz me (10)</button></span></div>
+      <div class="nvwrap section"><aside class="nvlist"><label class="field" style="margin:0 0 8px"><span class="sr">Find</span><input id="nvf" type="search" placeholder="Find a nerve, muscle or sign…" value="${f}" autocomplete="off"></label>
+        ${ns.map((n) => html`<button class="nvitem ${n === sel ? 'on' : ''}" data-nv="${n.id}" style="--k:${NCOL[N.indexOf(n) % NCOL.length]}"><b>${n.name}</b><small>${n.roots}${n.injuries.filter((i) => real(i.sign)).length ? ' · ' + [...new Set(n.injuries.filter((i) => real(i.sign)).map((i) => i.sign.replace(/\s*\(.*\)$/, '')))].join(', ') : ''}</small></button>`)}
+        ${!ns.length ? html`<p class="small muted">Nothing matches.</p>` : ''}</aside>
+        <div id="nvd">${sel ? detail(sel) : ''}</div></div>`);
+    D.hydrate(el);
+  }
+  // sign wall: every sign as a card; say the nerve and the site, tap to check
+  function wall() {
+    const signs = N.flatMap((n) => n.injuries.filter((i) => real(i.sign)).map((i) => ({ n, i })));
+    mount(el, html`<p><button class="btn ghost sm" data-back>${icon('left')} Nerve injuries</button></p><div class="phead"><h1>Sign wall</h1><p class="muted">Each card is a sign from the lectures. Say the nerve and where it was hurt, then tap to check.</p></div>
+      <div class="nvwall">${signs.map(({ n, i }) => html`<button class="nvsc" data-flip style="--k:${NCOL[N.indexOf(n) % NCOL.length]}"><b>${i.sign}</b><span class="ans"><span>${n.name}</span><small>${i.site}</small></span></button>`)}</div>`);
+  }
+  // clinic cases: the cause and the sign → which nerve; then → where along it
+  function clinic() {
+    const cases = shuffle(N.flatMap((n) => n.injuries.filter((i) => real(i.sign) && real(i.causes)).map((i) => ({ n, i })))).slice(0, 8);
+    let k = 0; let right = 0; let total = 0; let stage = 0; let pick = null;
+    const draw = () => {
+      if (k >= cases.length) { mount(el, html`<p><button class="btn ghost sm" data-back>${icon('left')} Nerve injuries</button></p><div class="card" style="text-align:center"><h1>${right} / ${total}</h1><p class="muted">One mark for the nerve, one for the site when the lecture gives more than one.</p><div class="row" style="justify-content:center"><button class="btn primary" data-mode="clinic">${icon('redo')} New cases</button><button class="btn" data-back>Back</button></div></div>`); return; }
+      const { n, i } = cases[k]; const others = N.filter((x) => x.limb === n.limb && x !== n && !x.injuries.some((j) => j.sign === i.sign));
+      const nch = cases[k].nch ||= shuffle([n.name, ...shuffle(others).slice(0, 3).map((o) => o.name)]);
+      const sites = n.injuries.map((x) => x.site);
+      mount(el, html`<p><button class="btn ghost sm" data-back>${icon('left')} Nerve injuries</button></p><div class="spread"><b>Clinic case ${k + 1} of ${cases.length}</b><span class="pill ok">${right} right</span></div>
+        <article class="card section nvcase"><p class="small muted" style="margin:0">The story</p><p class="q">${i.causes.split(/,\s*/)[0].replace(/^./, (c) => c.toUpperCase())}. On examination: <b>${i.sign.toLowerCase()}</b>.</p>
+          <p><b>${stage === 0 ? 'Which nerve is hurt?' : 'Where along it?'}</b></p>
+          <div class="opts">${(stage === 0 ? nch : sites).map((c) => { const ans = stage === 0 ? n.name : i.site; return html`<button class="opt ${pick ? (c === ans ? 'right' : c === pick ? 'wrong' : '') : ''}" data-cc="${c}" ${pick ? 'disabled' : ''}><span class="t">${c}</span></button>`; })}</div>
+          ${pick ? html`<div class="note small section"><b>${n.name}</b> at ${i.site}: ${i.loss}. ${n.hack ? html`<br><span class="muted">${n.hack}</span>` : ''}<br><span class="muted">From ${srcs(n.refs)}</span></div><button class="btn primary section" data-cnext>Next ${icon('right')}</button>` : ''}</article>`);
+    };
+    el.onclick = (e) => { const t = e.target.closest('[data-cc]'); if (t && !pick) { const { n, i } = cases[k]; pick = t.dataset.cc; total++; if (pick === (stage === 0 ? n.name : i.site)) right++; draw(); } else if (e.target.closest('[data-cnext]')) { pick = null; if (stage === 0 && cases[k].n.injuries.length > 1) stage = 1; else { stage = 0; k++; } draw(); } };
+    draw();
   }
   function quiz() {
-    // questions: sign → nerve; site/cause → sign; muscle → nerve; skin → nerve
+    // questions: sign → nerve; muscle → nerve; skin → nerve
     const pool = [];
     for (const n of N) {
       const others = N.filter((x) => x.id !== n.id && x.limb === n.limb);
-      for (const i of n.injuries) if (i.sign && i.sign !== '—') pool.push({ q: `Which nerve injury gives “${i.sign}”${i.site && i.site !== '—' ? ` (lesion at: ${i.site.toLowerCase()})` : ''}?`, a: n.name, ch: [n.name, ...shuffle(others.filter((o) => !o.injuries.some((j) => j.sign === i.sign))).slice(0, 3).map((o) => o.name)], n });
+      for (const i of n.injuries) if (real(i.sign)) pool.push({ q: `Which nerve injury gives “${i.sign}”${real(i.site) ? ` (lesion at: ${i.site.toLowerCase()})` : ''}?`, a: n.name, ch: [n.name, ...shuffle(others.filter((o) => !o.injuries.some((j) => j.sign === i.sign))).slice(0, 3).map((o) => o.name)], n });
       for (const mu of n.motor.slice(0, 3)) if (!/except|all /i.test(mu)) pool.push({ q: `Which nerve supplies ${mu.replace(/\s*\(.*\)$/, '')}?`, a: n.name, ch: [n.name, ...shuffle(others.filter((o) => !o.motor.some((x) => x.toLowerCase().includes(mu.toLowerCase().split(' (')[0])))).slice(0, 3).map((o) => o.name)], n });
-      if (n.skin && n.skin !== '—') pool.push({ q: `Numb skin over: ${n.skin.toLowerCase()}. Which nerve?`, a: n.name, ch: [n.name, ...shuffle(others.filter((o) => o.skin !== n.skin)).slice(0, 3).map((o) => o.name)], n });
+      if (real(n.skin)) pool.push({ q: `Numb skin over: ${n.skin.toLowerCase()}. Which nerve?`, a: n.name, ch: [n.name, ...shuffle(others.filter((o) => o.skin !== n.skin)).slice(0, 3).map((o) => o.name)], n });
     }
     const qs = shuffle(pool).slice(0, 10).map((x) => ({ ...x, ch: shuffle([...new Set(x.ch)]) }));
-    runMini(el, 'Nerve injuries · quiz', qs, (x) => html`${x.n.hack ? html`<div class="hack small">${x.n.hack}</div>` : ''}<p class="small">From ${srcs(x.n.refs)}</p>`, list);
+    runMini(el, 'Nerve injuries · quiz', qs, (x) => html`${x.n.hack ? html`<div class="hack small">${x.n.hack}</div>` : ''}<p class="small">From ${srcs(x.n.refs)}</p>`, () => { el.onclick = null; list(); });
   }
   list();
-  on(el, 'click', '[data-limb]', (e, t) => { limb = t.dataset.limb; list(); });
+  on(el, 'click', '[data-limb]', (e, t) => { limb = t.dataset.limb; store.set('ui:nvLimb', limb); sel = null; pt = 0; list(); });
+  on(el, 'click', '[data-nv]', (e, t) => { sel = N.find((n) => n.id === t.dataset.nv); pt = 0; for (const b2 of el.querySelectorAll('[data-nv]')) b2.classList.toggle('on', b2 === t); mount(el.querySelector('#nvd'), detail(sel)); D.hydrate(el); if (innerWidth < 900) el.querySelector('#nvd').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  on(el, 'click', '[data-pt]', (e, t) => { pt = +t.dataset.pt; mount(el.querySelector('#nvd'), detail(sel)); D.hydrate(el); });
+  on(el, 'input', '#nvf', (e) => { f = e.target.value.trim().toLowerCase(); const pos = e.target.selectionStart; list(); const i2 = el.querySelector('#nvf'); i2.focus(); i2.setSelectionRange(pos, pos); });
+  on(el, 'click', '[data-mode]', (e, t) => { el.onclick = null; t.dataset.mode === 'wall' ? wall() : clinic(); });
+  on(el, 'click', '[data-back]', () => { el.onclick = null; list(); });
+  on(el, 'click', '[data-flip]', (e, t) => t.classList.toggle('open'));
   on(el, 'click', '[data-quiz]', quiz);
+  void seenSigns;
 }
 
 // a tiny multiple-choice runner for the Learn quizzes
@@ -83,26 +138,75 @@ export function runMini(el, name, qs, explain, back, onDone) {
 
 // ------------------------------------------------------------------ muscles
 function muscles(el, M, bid) {
-  const regions = [...new Set(M.map((m) => m.region))]; let reg = store.get('ui:mreg', 'all');
+  const regions = [...new Set(M.map((m) => m.region))]; let reg = store.get('ui:mreg', 'all'); if (reg !== 'all' && !regions.includes(reg)) reg = 'all';
+  let tab = store.get('ui:mtab', 'cards'); let cover = false; let f = '';
   const F = { o: 'Origin', i: 'Insertion', n: 'Nerve', a: 'Action' };
-  const list = () => {
-    const ms = M.filter((m) => reg === 'all' || m.region === reg);
-    mount(el, html`<div class="phead"><h1>Muscle drill</h1><p class="muted">Origin, insertion, nerve and action for ${M.length} muscles, copied from the lecture notes. A dash means the lecture does not give it.</p></div>
-      <div class="spread"><label class="field" style="max-width:260px;margin:0"><span class="sr">Region</span><select id="mreg"><option value="all">All regions</option>${regions.map((r) => html`<option ${reg === r ? 'selected' : ''}>${r}</option>`)}</select></label>
-        <span class="row"><button class="btn" data-drill="n">${icon('play')} Drill nerves</button><button class="btn" data-drill="a">Drill actions</button><button class="btn primary" data-drill="mix">Mixed drill</button></span></div>
-      <div class="scroll section"><table class="small mtable"><thead><tr><th>Muscle</th><th>Origin</th><th>Insertion</th><th>Nerve</th><th>Action</th><th></th></tr></thead><tbody>${ms.map((m) => html`<tr><td><b>${m.name}</b></td><td>${m.o || '—'}</td><td>${m.i || '—'}</td><td>${m.n || '—'}</td><td>${m.a || '—'}</td><td>${src(m.lec, m.s)}</td></tr>`)}</tbody></table></div>`);
+  const KEY = 'mdr:' + bid; const sc = () => store.get(KEY, {});
+  const mark = (name, good) => { const s0 = sc(); const o = s0[name] || { r: 0, w: 0 }; good ? o.r++ : o.w++; o.last = good ? 1 : 0; s0[name] = o; store.set(KEY, s0); };
+  const known = (m) => sc()[m.name]?.last === 1;
+  const RCOL = ['#3D7EA6', '#C0713B', '#4A6650', '#7B5EA7', '#B8505B', '#3E8E7E'];
+  const rcol = (r) => RCOL[regions.indexOf(r) % RCOL.length];
+  const pick = () => M.filter((m) => (reg === 'all' || m.region === reg) && (!f || (m.name + ' ' + m.o + ' ' + m.i + ' ' + m.n + ' ' + m.a).toLowerCase().includes(f)));
+  const val = (m, k) => (m[k] ? html`<span class="mval ${cover ? 'hid' : ''}" data-flip>${m[k]}</span>` : html`<span class="muted">—</span>`);
+  const body = () => {
+    const ms = pick(); if (!ms.length) return html`<p class="muted">Nothing matches.</p>`;
+    if (tab === 'nerve') {
+      const by = new Map(); for (const m of ms) { const k = (m.n || 'Not given').replace(/\s*\(.*\)$/, ''); if (!by.has(k)) by.set(k, []); by.get(k).push(m); }
+      return html`<div class="mnerve">${[...by].sort((x, y) => y[1].length - x[1].length).map(([n, L]) => html`<section class="card"><h3>${n} <span class="count-pill">${L.length}</span></h3><div class="nvchips">${L.map((m) => html`<span title="${m.a || ''}">${m.name}</span>`)}</div></section>`)}</div>`;
+    }
+    if (tab === 'table') return html`<div class="scroll"><table class="small mtable"><thead><tr><th>Muscle</th><th>Origin</th><th>Insertion</th><th>Nerve</th><th>Action</th><th></th></tr></thead><tbody>${ms.map((m) => html`<tr><td><b>${m.name}</b></td><td>${val(m, 'o')}</td><td>${val(m, 'i')}</td><td>${val(m, 'n')}</td><td>${val(m, 'a')}</td><td>${src(m.lec, m.s)}</td></tr>`)}</tbody></table></div>`;
+    return html`<div class="mcards">${ms.map((m) => html`<article class="mcard ${known(m) ? 'got' : ''}" style="--k:${rcol(m.region)}"><div class="spread"><h3>${m.name}</h3>${known(m) ? html`<span class="small ok">${icon('check')}</span>` : ''}</div><span class="small muted">${m.region}</span>
+      <dl>${['o', 'i', 'n', 'a'].map((k) => html`<div><dt>${F[k]}</dt><dd>${val(m, k)}</dd></div>`)}</dl><p class="small" style="margin:8px 0 0">${src(m.lec, m.s)}</p></article>`)}</div>`;
   };
-  const drill = (f) => {
+  const list = () => {
+    el.onclick = null;
+    const ms = M.filter((m) => reg === 'all' || m.region === reg); const kn = ms.filter(known).length;
+    mount(el, html`<div class="phead"><h1>Muscle drill</h1><p class="muted">Origin, insertion, nerve and action for ${M.length} muscles, copied from the lecture notes. A dash means the lecture does not give it.</p></div>
+      <div class="mhero"><div><b>${kn}</b><span>of ${ms.length} known${reg === 'all' ? '' : ' in ' + reg.toLowerCase()}</span></div><div class="tcbar" style="flex:1;min-width:120px"><i style="width:${ms.length ? (100 * kn) / ms.length : 0}%"></i></div>
+        <span class="row"><button class="btn primary" data-flash>${icon('cards')} Flash through</button><button class="btn" data-drill="mix">${icon('play')} Mixed drill</button><button class="btn" data-drill="n">Nerves</button><button class="btn" data-drill="a">Actions</button><button class="btn" data-drill="o">Origins</button><button class="btn" data-drill="i">Insertions</button></span></div>
+      <div class="chips section" role="group" aria-label="Region"><button class="chip" data-reg="all" aria-pressed="${reg === 'all'}">All <small>${M.length}</small></button>${regions.map((r) => html`<button class="chip" data-reg="${r}" aria-pressed="${reg === r}">${r} <small>${M.filter((m) => m.region === r).length}</small></button>`)}</div>
+      <div class="spread section" style="gap:10px"><label class="field" style="margin:0;flex:1;max-width:360px"><span class="sr">Find</span><input id="mf" type="search" placeholder="Find a muscle, bone or nerve…" value="${f}" autocomplete="off"></label>
+        <span class="row"><div class="seg" role="group" aria-label="View">${[['cards', 'Cards'], ['nerve', 'By nerve'], ['table', 'Table']].map(([k, t]) => html`<button data-tab="${k}" aria-pressed="${tab === k}">${t}</button>`)}</div>${tab !== 'nerve' ? html`<button class="btn ${cover ? 'primary' : ''}" data-cover aria-pressed="${cover}">${icon('eye')} Cover</button>` : ''}</span></div>
+      <div id="mbody" class="section">${body()}</div>`);
+  };
+  const drill = (k0) => {
     const ms = M.filter((m) => reg === 'all' || m.region === reg);
-    const qs = shuffle(ms.flatMap((m) => (f === 'mix' ? ['o', 'i', 'n', 'a'] : [f]).filter((k) => m[k]).map((k) => ({ m, k })))).slice(0, 12).map(({ m, k }) => {
+    const order = shuffle(ms).sort((x, y) => known(x) - known(y));
+    const qs = order.flatMap((m) => (k0 === 'mix' ? shuffle(['o', 'i', 'n', 'a']).slice(0, 1) : [k0]).filter((k) => m[k]).map((k) => ({ m, k }))).slice(0, 12).map(({ m, k }) => {
       const wrong = shuffle([...new Set(M.filter((x) => x.region === m.region && x[k] && x[k] !== m[k]).map((x) => x[k]))]).slice(0, 3);
       return { q: `${m.name}: ${F[k].toLowerCase()}?`, a: m[k], ch: shuffle([m[k], ...wrong]), m };
     }).filter((x) => x.ch.length >= 3);
+    let n0 = 0;
     runMini(el, 'Muscle drill', qs, (x) => html`<span class="small">${x.m.name} · from ${src(x.m.lec, x.m.s)}</span>`, list);
+    void n0;
+  };
+  // flash through: one muscle at a time; say all four, reveal, mark
+  const flash = () => {
+    const ms = shuffle(M.filter((m) => reg === 'all' || m.region === reg)).sort((x, y) => known(x) - known(y)).slice(0, 15);
+    let k = 0; let open = 0; let got = 0;
+    const draw = () => {
+      if (k >= ms.length) { mount(el, html`<div class="card" style="text-align:center"><h1>${got} / ${ms.length}</h1><p class="muted">Muscles you knew all four for.</p><div class="row" style="justify-content:center"><button class="btn primary" data-flash>${icon('redo')} Next 15</button><button class="btn" data-mback>Back</button></div></div>`); return; }
+      const m = ms[k];
+      mount(el, html`<div class="spread"><button class="btn ghost sm" data-mback>${icon('left')} Muscle drill</button><span class="small muted">${k + 1} / ${ms.length}</span></div>
+        <article class="mflash section" style="--k:${rcol(m.region)}"><span class="small muted">${m.region}</span><h2>${m.name}</h2><p class="small muted">Say its origin, insertion, nerve and action, then reveal them one by one.</p>
+        <dl>${['o', 'i', 'n', 'a'].map((f2, j) => html`<div class="${j < open ? 'on' : ''}"><dt>${F[f2]}</dt><dd>${j < open ? (m[f2] || '—') : '·  ·  ·'}</dd></div>`)}</dl>
+        ${open < 4 ? html`<button class="btn primary" data-open>Reveal ${F[['o', 'i', 'n', 'a'][open]].toLowerCase()} ${icon('right')}</button>` : html`<div class="row"><button class="btn" data-fm="0">Not yet</button><button class="btn primary" data-fm="1">${icon('check')} I knew all four</button></div>`}
+        <p class="small" style="margin:12px 0 0">${src(m.lec, m.s)}</p></article>`);
+    };
+    el.onclick = (e) => { if (e.target.closest('[data-open]')) { open++; draw(); } else { const t = e.target.closest('[data-fm]'); if (t) { const good = t.dataset.fm === '1'; mark(ms[k].name, good); if (good) got++; k++; open = 0; draw(); } } };
+    draw();
   };
   list();
-  on(el, 'change', '#mreg', (e) => { reg = e.target.value; store.set('ui:mreg', reg); list(); });
+  on(el, 'click', '[data-reg]', (e, t) => { reg = t.dataset.reg; store.set('ui:mreg', reg); list(); });
+  on(el, 'click', '[data-tab]', (e, t) => { tab = t.dataset.tab; store.set('ui:mtab', tab); list(); });
+  on(el, 'click', '[data-cover]', () => { cover = !cover; list(); });
+  on(el, 'click', '[data-flip]', (e, t) => t.classList.toggle('hid'));
+  on(el, 'input', '#mf', (e) => { f = e.target.value.trim().toLowerCase(); mount(el.querySelector('#mbody'), body()); });
   on(el, 'click', '[data-drill]', (e, t) => drill(t.dataset.drill));
+  on(el, 'click', '[data-flash]', () => flash());
+  on(el, 'click', '[data-mback]', () => list());
+  // drill answers count toward "known"
+  el.addEventListener('click', (e) => { const t = e.target.closest('.opt[data-c]'); if (!t || t.disabled) return; const q = el.querySelector('.q')?.textContent || ''; const m = M.find((x) => q.startsWith(x.name + ':')); if (m) setTimeout(() => mark(m.name, t.classList.contains('right')), 0); }, true);
 }
 
 // ------------------------------------------------------------------ dermatomes, myotomes, reflexes
