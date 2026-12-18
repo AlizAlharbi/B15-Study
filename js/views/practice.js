@@ -24,22 +24,54 @@ export async function render(el, params) {
     if (cfg.filter === 'noted') { const nt = store.qnotes(bid); p = p.filter((q) => nt[q.id]); }
     return p;
   }
+  // the lecture's week from the block schedule; PBL cases and others go last
+  const weekOf = new Map(b.lectures.map((l) => [l.code, l.week]));
+  const wk = (c) => weekOf.get(c) ?? (c.startsWith('Case') ? 'PBL' : 'Other');
+  const weeks = [...new Set(tps.map((t) => wk(t.code)))];
+  const weekNow = (() => { const today = new Date().toISOString().slice(0, 10); const L = b.lectures.filter((l) => l.date && l.date <= today).sort((x, y) => (x.date < y.date ? 1 : -1)); return L[0]?.week || null; })();
+  let find = '';
+  function quickSets() {
+    const qst = store.qstat(bid);
+    const missed = qs.filter((q) => qst[q.id]?.wrongLast);
+    const fresh = qs.filter((q) => !qst[q.id]?.a);
+    const smart = [...shuffle(missed).slice(0, 8), ...[...fresh].sort((a2, b2) => b2.n - a2.n).slice(0, 40)].filter((q, i, a2) => a2.indexOf(q) === i);
+    const thisWk = weekNow ? qs.filter((q) => weekOf.get(q.lec) === weekNow) : [];
+    return {
+      smart: { q: shuffle(smart.slice(0, 20)), t: 'Smart 20', d: 'Missed ones back, then the most asked you have not done', i: 'bolt', k: '#C2502E' },
+      missed: { q: shuffle(missed).slice(0, 40), t: 'Missed last time', d: `${missed.length} to put right`, i: 'redo', k: '#B3423A' },
+      hot: { q: qs.filter((q) => q.n >= 3).sort((a2, b2) => b2.n - a2.n).slice(0, 30), t: 'Asked 3 times or more', d: `${qs.filter((q) => q.n >= 3).length} questions, most asked first`, i: 'star', k: '#B7791F' },
+      week: { q: shuffle(thisWk).slice(0, 20), t: `This week${weekNow ? ` (week ${weekNow})` : ''}`, d: `${thisWk.length} questions from this week's lectures`, i: 'cal', k: '#3D7EA6' },
+      rand: { q: shuffle(qs).slice(0, 20), t: 'Random 20', d: 'Any lecture, any paper', i: 'shuffle', k: '#4A6650' },
+    };
+  }
   function setup() {
     const qst = store.qstat(bid); const p = pool();
-    mount(el, html`<h1>Question bank</h1>
-      <p class="muted">${qs.length} questions from every MSK midterm and final paper (all batches), grouped by lecture, ranked by how often they were asked. Every answer has a short “why”. Tutor mode shows the answer as soon as you pick.</p>
+    const answered = qs.filter((q) => qst[q.id]?.a); const right = answered.filter((q) => !qst[q.id].wrongLast).length;
+    const Q = quickSets();
+    const acc = (code) => { const m = qs.filter((q) => q.lec === code && qst[q.id]?.a); return m.length >= 3 ? m.filter((q) => !qst[q.id].wrongLast).length / m.length : null; };
+    const card = (t) => { const done = qs.filter((q) => q.lec === t.code && qst[q.id]?.a).length; const on2 = cfg.sel.includes(t.code); const a2 = acc(t.code);
+      return html`<button class="pqcard" data-t="${t.code}" aria-pressed="${on2}" data-k="${(t.code + ' ' + t.title).toLowerCase()}">
+        <span class="row" style="gap:6px"><span class="pill block">${t.code}</span>${a2 != null ? html`<span class="pqacc ${a2 >= 0.8 ? 'g' : a2 >= 0.6 ? 'a' : 'r'}" title="Right last time">${Math.round(a2 * 100)}%</span>` : ''}</span>
+        <b>${t.title}</b><span class="bar"><i style="width:${pct(done, t.n)}%"></i></span><span class="muted small">${done}/${t.n} done · asked ${t.occ}×</span></button>`; };
+    mount(el, html`<div class="phead"><h1>Question bank</h1>
+      <p class="muted">${qs.length} questions from every MSK midterm and final paper (all batches), grouped by lecture, ranked by how often they were asked. Every answer has a short “why”. Tutor mode shows the answer as soon as you pick.</p></div>
+      <div class="pqstats"><div><b>${answered.length}</b><span>of ${qs.length} done</span></div><div><b>${answered.length ? Math.round(right / answered.length * 100) + '%' : '–'}</b><span>right last time</span></div><div><b>${Q.missed.d.split(' ')[0]}</b><span>missed to put right</span></div><a href="#/practice/weak"><b>${icon('target')}</b><span>My weakest lectures</span></a></div>
+      <section class="section"><h2>Start quickly</h2><div class="fcquick">${Object.entries(Q).filter(([, v]) => v.q.length).map(([k, v]) => html`<button class="fcq" data-quick="${k}" style="--k:${v.k}">${icon(v.i)}<b>${v.t}</b><span>${v.d}</span></button>`)}</div></section>
       <section class="card section stack">
-        <div class="spread"><h2 style="margin:0">1 · Lectures</h2><div class="row"><button class="btn sm" data-all>All</button><button class="btn sm" data-none>Clear</button></div></div>
-        <div class="grid tight" role="group" aria-label="Lectures">${tps.map((t) => { const done = qs.filter((q) => q.lec === t.code && qst[q.id]?.a).length; const on2 = cfg.sel.includes(t.code); return html`<button class="card" style="text-align:start;cursor:pointer;padding:12px;border-color:${on2 ? 'var(--block)' : 'var(--line)'};background:${on2 ? 'color-mix(in srgb, var(--block) 9%, var(--paper))' : 'var(--paper)'}" data-t="${t.code}" aria-pressed="${on2}">
-          <span class="pill block">${t.code}</span><div style="font-weight:600;font-size:.9rem;margin:6px 0">${t.title}</div><div class="bar"><i style="width:${pct(done, t.n)}%"></i></div><div class="muted small" style="margin-top:4px">${done}/${t.n} done · asked ${t.occ}×</div></button>`; })}</div>
+        <div class="spread"><h2 style="margin:0">Or build your own · 1 · Lectures</h2><div class="row"><input class="pqfind" type="search" placeholder="Find a lecture" value="${find}" aria-label="Find a lecture"><button class="btn sm" data-none>Clear</button></div></div>
+        ${weeks.map((w) => { const ts = tps.filter((t) => wk(t.code) === w); const all = ts.every((t) => cfg.sel.includes(t.code));
+          return html`<div class="pqweek" data-wk="${w}"><div class="spread"><h3>${typeof w === 'number' || /^\d+$/.test(w) ? `Week ${w}` : w === 'PBL' ? 'PBL cases' : 'Other papers'}${w === weekNow ? html` <span class="pill info">this week</span>` : ''}</h3><button class="btn sm" data-wsel="${w}" aria-pressed="${all}">${all ? 'Unselect week' : 'Select week'}</button></div>
+            <div class="pqgrid" role="group" aria-label="Week ${w}">${ts.map(card)}</div></div>`; })}
         <h2 style="margin:8px 0 0">2 · Which questions</h2>
         <div class="chips">${[['all', 'All'], ['new', 'Not done yet'], ['missed', 'Missed last time'], ['star', 'Starred'], ['hot', 'Repeated ×2+'], ['own', 'Our midterm B15/11'], ['noted', 'With my notes']].map(([k, t]) => html`<button class="chip" data-f="${k}" aria-pressed="${cfg.filter === k}">${t}</button>`)}</div>
         <label class="check"><input type="checkbox" id="ai" ${cfg.ai ? 'checked' : ''}> Include questions whose choices were rebuilt by AI (◆ — the answer is still the bank’s)</label>
         <div class="row"><label class="field" style="max-width:180px">How many<select id="cnt">${[10, 20, 40, 60, 100, 0].map((n) => html`<option value="${n}" ${cfg.count === n ? 'selected' : ''}>${n || 'All'}</option>`)}</select></label>
           <label class="field" style="max-width:240px">Order<select id="ord"><option value="rank" ${cfg.order === 'rank' ? 'selected' : ''}>Most repeated first</option><option value="random" ${cfg.order === 'random' ? 'selected' : ''}>Shuffled</option></select></label></div>
-        <div class="spread"><b>${p.length} questions match</b><button class="btn primary" data-start ${p.length ? '' : 'disabled'}>${icon('play')} Start tutor mode</button></div>
-      </section>`);
+      </section>
+      <div class="pqbar"><span><b>${p.length}</b> questions match${cfg.sel.length ? html` <span class="muted small">· ${cfg.sel.length} lecture${cfg.sel.length > 1 ? 's' : ''}</span>` : html` <span class="muted small">· all lectures</span>`}</span><button class="btn primary" data-start ${p.length ? '' : 'disabled'}>${icon('play')} Start<span class="pqlong"> tutor mode</span></button></div>`);
+    filt();
   }
+  function filt() { for (const c of el.querySelectorAll('.pqcard')) c.hidden = !!find && !c.dataset.k.includes(find); for (const w of el.querySelectorAll('.pqweek')) w.hidden = ![...w.querySelectorAll('.pqcard')].some((c) => !c.hidden); }
   function start(list) {
     store.set('practice:cfg', { ...cfg, sel: pre ? saved.sel : cfg.sel });
     let p = list || pool();
@@ -53,6 +85,9 @@ export async function render(el, params) {
   on(el, 'click', '[data-all]', () => { cfg.sel = []; setup(); });
   on(el, 'click', '[data-none]', () => { cfg.sel = []; setup(); });
   on(el, 'click', '[data-f]', (e, t) => { cfg.filter = t.dataset.f; setup(); });
+  on(el, 'click', '[data-wsel]', (e, t) => { const w = t.dataset.wsel; const cs = tps.filter((x) => String(wk(x.code)) === w).map((x) => x.code); const all = cs.every((c) => cfg.sel.includes(c)); cfg.sel = all ? cfg.sel.filter((c) => !cs.includes(c)) : [...new Set([...cfg.sel, ...cs])]; setup(); });
+  on(el, 'click', '[data-quick]', (e, t) => { const v = quickSets()[t.dataset.quick]; if (!v?.q.length) return; const box = document.createElement('div'); el.replaceChildren(box); stop?.(); stop = runQuiz(box, { bid, qs: v.q, mode: 'tutor', title: v.t, onExit: () => { stop?.(); stop = null; setup(); }, onRetry: (w) => start(w) }); });
+  el.addEventListener('input', (e) => { if (e.target.classList.contains('pqfind')) { find = e.target.value.trim().toLowerCase(); filt(); } });
   el.addEventListener('change', (e) => {
     if (e.target.id === 'ai') { cfg.ai = e.target.checked; setup(); }
     if (e.target.id === 'cnt') cfg.count = +e.target.value;
