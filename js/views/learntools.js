@@ -21,7 +21,7 @@ export async function render(el, rest, ctx) {
   const title = (c) => b.lectures.find((l) => l.code === c)?.title || c;
   if (v === 'nerves') return nerves(el, await D.need('nerves'), bid);
   if (v === 'muscles') return muscles(el, await D.need('muscles'), bid);
-  if (v === 'dermatomes') return derm(el, await D.need('derm'));
+  if (v === 'dermatomes') return derm(el, await D.need('derm'), await D.data('dermmap').catch(() => null));
   if (v === 'labvalues') return labs(el, await D.need('labvalues'));
   if (v === 'pathways') return pathways(el, await D.need('pathways'), rest?.[0]);
   if (v === 'compare') return compare(el, await D.need('notes'), b, title);
@@ -266,48 +266,83 @@ function story(d, limb) {
     <p class="small muted" style="margin:4px 0 12px">${S.say} <i>A study trick; the roots are the lecture's.</i></p>
     <ol class="mstep">${steps.map((x, i) => html`<li style="--i:${i}"><span class="mic" aria-hidden="true">${x.ic}</span><b class="mroot">${x.root.replace(/\s*\(.*$/, '')}</b><span class="mact">${x.act}</span><span class="small muted">${x.mv}</span></li>`)}</ol></section>`;
 }
-function derm(el, Dm) {
-  let limb = 'upper';
+// The body map is traced from the lecture's own dermatome figures (6.04 slide 40, 4.01 slide 41; build/dermmap/),
+// front and back, so every border is where the lecture draws it. Tap an area: its root, the lecture's test spot,
+// and the movements and reflexes of the same root.
+const ORDER = ['C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'T1', 'T2', 'T3', 'L1', 'L2', 'L3', 'L4', 'L5', 'S1', 'S2', 'S3', 'S4', 'S5'];
+const RCX = { ...RC, C4: '#C9A27E', S4: '#9A8F86' };
+const EXTRA = { C4: 'Top of the shoulder (in the lecture figure; not one of its test areas)', S4: 'Around the anus with S5 and the coccygeal segment (in the lecture figure)' };
+const inRange = (txt, r) => { // "C5–C6", "L5/S1", "C6–C8 (mainly C7)" contain r?
+  const t = String(txt).replace(/\(.*?\)/g, ''); const ids = [...t.matchAll(/([CTLS])(\d)/g)].map((m) => m[1] + m[2]);
+  if (ids.includes(r)) return true;
+  const m = t.match(/([CTLS]\d)\s*[–-]\s*([CTLS]?\d)/); if (!m) return false;
+  const a = ORDER.indexOf(m[1]); const b = ORDER.indexOf(/^\d/.test(m[2]) ? m[1][0] + m[2] : m[2]); const k = ORDER.indexOf(r);
+  return a >= 0 && b >= 0 && k >= a && k <= b;
+};
+const DHACK = {
+  upper: [['Make a 6 with your thumb and index finger: the thumb is C6. The middle finger is C7, the little finger C8.', '6.04 slide 40 (lecture hack)'], ['Going round the arm from the top: C5 on the outside of the arm, C6 down to the thumb, C7 the middle finger, C8 the little finger, then back up the inside with T1 (forearm) and T2 (arm).', 'read off the lecture figure'], ['5, 6, pick up sticks (biceps); 7, 8, lay them straight (triceps).', '6.04 slide 42 (lecture rhyme)']],
+  lower: [['Stand and trace: L1 pocket, L2 side, L3 knee, L4 inside of shin and big toe, L5 top of foot, S1 little toe and sole, S2 back of thigh, S3 bottom fold.', '4.01 slide 41 (lecture hack)'], ['You sit on S2 and S3: back of the thigh and the gluteal fold.', 'read off the lecture figure'], ['1, 2, buckle my shoe (ankle jerk S1–S2); 3, 4, kick the door (knee jerk L3–L4).', '4.01 slide 43 (lecture rhyme)']],
+};
+function dmapSVG(M, labels) {
+  const paths = Object.entries(M.p).flatMap(([k, ps]) => ps.map((d) => `<path class="dz" data-r="${k.slice(1)}" data-v="${k[0]}" d="${d}" style="--rc:${RCX[k.slice(1)] || '#999'}"><title>${k.slice(1)}</title></path>`)).join('');
+  const lab = labels ? Object.entries(M.c).map(([k, [x, y, r]]) => `<text class="dzl" data-r="${k.slice(1)}" x="${x}" y="${y}" style="font-size:${Math.max(M.w / 52, 9, Math.min(r * 0.9, M.w / 26))}px">${k.slice(1)}</text>`).join('') : '';
+  const xs = Object.entries(M.c).reduce((a, [k, [x]]) => { (a[k[0]] ||= []).push(x); return a; }, {});
+  const cap = Object.entries(xs).map(([v, arr]) => `<text class="dzc" x="${arr.reduce((p, q) => p + q, 0) / arr.length}" y="${M.h + Math.max(11, M.w / 40) + 6}" style="font-size:${Math.max(11, M.w / 40)}px">${v === 'a' ? 'Front' : 'Back'}</text>`).join('');
+  return `<svg class="dsvg2" viewBox="0 0 ${M.w} ${M.h + Math.max(11, M.w / 40) + 12}" role="img" aria-label="Dermatome map traced from the lecture figure">${paths}${M.o.map((d) => `<path class="dzo" d="${d}"/>`).join('')}${lab}${cap}</svg>`;
+}
+function derm(el, Dm, DM) {
+  let limb = store.get('ui:dmLimb', 'upper'); let labels = true; let fig = false; let sel = null;
   const L = { upper: 'Upper limb', lower: 'Lower limb' };
+  const rootsOf = () => (DM?.[limb] ? [...new Set(Object.keys(DM[limb].p).map((k) => k.slice(1)))].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)) : Dm[limb].dermatomes.map((x) => x[0]));
+  const card = (r) => {
+    const d = Dm[limb]; const a = d.dermatomes.find((x) => x[0] === r); const my = d.myotomes.filter((m) => inRange(m[1], r)); const rf = d.reflexes.filter((m) => inRange(m[1], r));
+    return html`<div class="dmi" style="--rc:${RCX[r] || '#999'}"><b class="dmroot">${r}</b>
+      <p><span class="muted small">Skin${a ? ' (the lecture’s test spot)' : ''}</span><br>${a ? a[1] : EXTRA[r] || 'Shown in the lecture figure'}</p>
+      ${my.length ? html`<p><span class="muted small">Movements with ${r}</span><br>${my.map((m) => html`<span class="dmtag">${m[0]} <small>${m[1].replace(/\s*\(.*\)$/, '')}</small></span>`)}</p>` : ''}
+      ${rf.length ? html`<p><span class="muted small">Reflex</span><br>${rf.map((m) => html`<span class="dmtag">${m[0]} <small>${m[1]}</small></span>`)}</p>` : ''}</div>`;
+  };
+  let mq = null;
   const draw = () => {
-    const d = Dm[limb];
-    mount(el, html`<div class="phead"><h1>Dermatomes & myotomes</h1><p class="muted">Tap a body area to see its root, or tap the root to check yourself. From ${srcs(d.refs)}.</p></div>
-      <div class="spread"><div class="seg" role="group">${Object.entries(L).map(([k, t]) => html`<button data-limb="${k}" aria-pressed="${limb === k}">${t}</button>`)}</div><button class="btn primary" data-quiz>${icon('play')} Quiz me</button></div>
+    const d = Dm[limb]; const M = DM?.[limb]; const im = M && D.manifest()?.img?.[M.fig.img] ? M.fig.img : null;
+    mount(el, html`<div class="phead"><h1>Dermatomes & myotomes</h1><p class="muted">The map is traced from the lecture's own figure (${M ? src(M.fig.lec, M.fig.s) : srcs(d.refs)}), front and back, so every border is where the lecture puts it. Tap an area.</p></div>
+      <div class="spread"><div class="seg" role="group" aria-label="Limb">${Object.entries(L).map(([k, t]) => html`<button data-limb="${k}" aria-pressed="${limb === k}">${t}</button>`)}</div>
+        <span class="row"><button class="btn" data-labels aria-pressed="${labels}">${labels ? 'Hide labels' : 'Show labels'}</button>${im ? html`<button class="btn" data-fig aria-pressed="${fig}">${icon('image')} ${fig ? 'Hide' : 'Show'} the lecture figure</button>` : ''}<button class="btn primary" data-mapquiz>${icon('target')} Find it on the map</button><button class="btn" data-quiz>${icon('play')} Quiz (10)</button></span></div>
       ${d.note ? html`<p class="note warn small section">${d.note}</p>` : ''}
-      <section class="section dmap-wrap"><h2>On the body</h2><p class="small muted" style="margin-top:-6px">Tap a coloured area, or a root below. Only the areas named in the lecture are coloured; grey parts are not covered by it.</p>
-        <div class="dmap">${raw(MAPS[limb](d))}<div class="dmap-side"><div class="dmap-roots">${d.dermatomes.map(([r]) => html`<button class="chip" data-root="${r}" style="--rc:${RC[r] || '#888'}"><i></i>${r}</button>`)}</div><div class="dmap-info" id="dminfo"><p class="muted small" style="margin:0">Pick an area to see its root.</p></div><button class="btn sm" data-mapquiz>${icon('target')} Quiz me on the map</button></div></div></section>
+      <section class="section dmap2 ${mq ? 'quiz' : ''} ${sel ? 'hassel' : ''}">
+        <div class="dmap2-fig">${M ? raw(dmapSVG(M, labels && !mq)) : raw(MAPS[limb](d))}${fig && im ? html`<figure class="dmap2-orig"><img data-img="${im}" alt="The lecture figure"><figcaption class="small muted">The lecture figure · ${M.fig.lec} slide ${M.fig.s}</figcaption></figure>` : ''}</div>
+        <aside class="dmap2-side"><div class="dmap-roots">${rootsOf().map((r) => html`<button class="chip" data-root="${r}" style="--rc:${RCX[r] || '#888'}" aria-pressed="${sel === r}"><i></i>${r}</button>`)}</div>
+          <div id="dminfo" class="dmap2-info">${mq ? '' : sel ? card(sel) : html`<p class="muted small" style="margin:0">Tap an area or a root to see where it is, the lecture's test spot, and its movements and reflex.</p>`}</div></aside>
+      </section>
+      <details class="hacks section"><summary>${icon('spark')} Memory hacks <span class="muted small">(${DHACK[limb].length})</span></summary><ul>${DHACK[limb].map(([t, w]) => html`<li>${t} <span class="muted small">· ${w}</span></li>`)}</ul>${story(d, limb) ? html`<p class="muted small" style="margin:8px 0 0">For the myotomes there is a story further down.</p>` : ''}</details>
       <section class="section"><h2>Dermatomes (skin)</h2><div class="tapgrid">${d.dermatomes.map(([r, a]) => html`<button class="tap" data-flip><b>${a}</b><span class="ans">${r}</span></button>`)}</div></section>
       <section class="section"><h2>Myotomes (movement)</h2><div class="tapgrid">${d.myotomes.map(([m, r]) => html`<button class="tap" data-flip><b>${m}</b><span class="ans">${r}</span></button>`)}</div></section>
       ${story(d, limb)}
-      <section class="section"><h2>Reflexes</h2><div class="tapgrid">${d.reflexes.map(([m, r]) => html`<button class="tap" data-flip><b>${m}</b><span class="ans">${r}</span></button>`)}</div></section>
-      ${d.hack ? html`<div class="hack small section"><b>Memory hack:</b> ${d.hack}</div>` : ''}${REFLEX_RHYME[limb] ? html`<div class="hack small section"><b>Reflex rhyme:</b> ${REFLEX_RHYME[limb]}</div>` : ''}`);
+      <section class="section"><h2>Reflexes</h2><div class="tapgrid">${d.reflexes.map(([m, r]) => html`<button class="tap" data-flip><b>${m}</b><span class="ans">${r}</span></button>`)}</div></section>`);
+    paint(); D.hydrate(el);
   };
-  const quiz = () => {
-    const d = Dm[limb]; const rows = [...d.dermatomes.map(([r, a]) => ({ q: `Which root supplies the skin of: ${a.toLowerCase()}?`, a: r, pool: d.dermatomes.map((x) => x[0]) })), ...d.dermatomes.map(([r, a]) => ({ q: `Where is the ${r} dermatome tested?`, a, pool: d.dermatomes.map((x) => x[1]) })), ...d.myotomes.map(([m, r]) => ({ q: `Which root(s) for ${m.toLowerCase()}?`, a: r, pool: d.myotomes.map((x) => x[1]) })), ...d.reflexes.map(([m, r]) => ({ q: `Roots of the ${m.toLowerCase()}${/jerk|reflex/i.test(m) ? '' : ' reflex'}?`, a: r, pool: [...d.reflexes.map((x) => x[1]), 'C5–C6', 'L3–L4', 'S1–S2', 'C7'] }))];
-    const qs = shuffle(rows).slice(0, 10).map((x) => ({ ...x, ch: shuffle([x.a, ...shuffle([...new Set(x.pool.filter((p) => p !== x.a))]).slice(0, 3)]) }));
-    runMini(el, `${L[limb]} roots`, qs, () => html`<span class="small">From ${srcs(Dm[limb].refs)}</span>`, draw);
-  };
-  let mq = null; // map quiz: { left: [roots], cur, right, n }
+  const paint = () => { for (const z of el.querySelectorAll('.dz, .dzl')) z.classList.toggle('on', !!sel && z.dataset.r === sel); };
   const info = (h) => mount(el.querySelector('#dminfo'), h);
-  const pick = (r) => {
-    el.querySelectorAll('.dz').forEach((z) => z.classList.toggle('on', z.dataset.r === r));
-    el.querySelectorAll('[data-root]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.root === r)));
+  const quiz = () => {
+    const d = Dm[limb]; const rows = [...d.dermatomes.map(([r, a]) => ({ q: `Which root supplies the skin of: ${a.toLowerCase()}?`, a: r, pool: d.dermatomes.map((x) => x[0]) })), ...d.dermatomes.map(([r, a]) => ({ q: `Where is the ${r} dermatome tested?`, a, pool: d.dermatomes.map((x) => x[1]) })), ...d.myotomes.map(([m, r]) => ({ q: `Which root(s) for ${m.toLowerCase()}?`, a: r, pool: d.myotomes.map((x) => x[1]) }))];
+    const qs = shuffle(rows).slice(0, 10).map((x) => ({ ...x, ch: shuffle([x.a, ...shuffle([...new Set(x.pool.filter((p) => p !== x.a))]).slice(0, 3)]) }));
+    runMini(el, `${L[limb]} roots`, qs, () => html`<span class="small">From ${srcs(Dm[limb].refs)}</span>`, () => { el.onclick = null; draw(); });
   };
-  const show = (r) => { const a = Dm[limb].dermatomes.find((x) => x[0] === r); pick(r); info(html`<p style="margin:0"><b style="color:${RC[r]}">${r}</b> · ${a ? a[1] : ''}</p>`); };
   const askNext = () => {
-    if (!mq.left.length) { info(html`<p style="margin:0"><b>${mq.right} / ${mq.n}</b> found on the map.</p>`); pick(null); el.querySelector('.dmap').classList.remove('quiz'); mq = null; return; }
-    mq.cur = mq.left.shift(); pick(null); info(html`<p style="margin:0">Tap the area of <b>${mq.cur}</b> <span class="muted small">(${mq.n - mq.left.length} of ${mq.n})</span></p>`);
+    if (!mq.left.length) { const r0 = mq.right; const n0 = mq.n; mq = null; sel = null; draw(); info(html`<p style="margin:0"><b>${r0} / ${n0}</b> found on the map.</p>`); return; }
+    mq.cur = mq.left.shift(); sel = null; paint(); info(html`<p style="margin:0">Tap the <b>${mq.cur}</b> dermatome <span class="muted small">(${mq.n - mq.left.length} of ${mq.n})</span></p>`);
   };
   draw();
   on(el, 'click', '.dz', (e, t) => {
-    if (!mq) return show(t.dataset.r);
-    const ok = t.dataset.r === mq.cur; if (ok) mq.right++;
-    show(mq.cur); info(html`<p style="margin:0">${ok ? html`<b class="ok">Right.</b>` : html`<b class="err">That was ${t.dataset.r}.</b>`} ${mq.cur} is here: ${Dm[limb].dermatomes.find((x) => x[0] === mq.cur)[1]}.</p><button class="btn sm primary" data-mqnext style="margin-top:8px">Next</button>`);
+    if (!mq) { sel = sel === t.dataset.r ? null : t.dataset.r; paint(); for (const b2 of el.querySelectorAll('[data-root]')) b2.setAttribute('aria-pressed', String(b2.dataset.root === sel)); el.querySelector('.dmap2').classList.toggle('hassel', !!sel); return info(sel ? card(sel) : html`<p class="muted small" style="margin:0">Tap an area or a root.</p>`); }
+    const ok = t.dataset.r === mq.cur; if (ok) mq.right++; sel = mq.cur; paint();
+    info(html`<p style="margin:0 0 8px">${ok ? html`<b class="ok">Right.</b>` : html`<b class="err">That was ${t.dataset.r}.</b>`} Here is ${mq.cur}.</p>${card(mq.cur)}<button class="btn sm primary" data-mqnext style="margin-top:8px">Next</button>`);
   });
-  on(el, 'click', '[data-root]', (e, t) => { if (!mq) show(t.dataset.root); });
-  on(el, 'click', '[data-mapquiz]', () => { const rs = shuffle(Dm[limb].dermatomes.map((x) => x[0])); mq = { left: rs, n: rs.length, right: 0 }; el.querySelector('.dmap').classList.add('quiz'); askNext(); });
+  on(el, 'click', '[data-root]', (e, t) => { if (mq) return; sel = sel === t.dataset.root ? null : t.dataset.root; draw(); });
+  on(el, 'click', '[data-labels]', () => { labels = !labels; draw(); });
+  on(el, 'click', '[data-fig]', () => { fig = !fig; draw(); });
+  on(el, 'click', '[data-mapquiz]', () => { const rs = shuffle(Dm[limb].dermatomes.map((x) => x[0]).filter((r) => !DM?.[limb] || rootsOf().includes(r))); mq = { left: rs, n: rs.length, right: 0 }; sel = null; draw(); askNext(); });
   on(el, 'click', '[data-mqnext]', () => askNext());
-  on(el, 'click', '[data-limb]', (e, t) => { limb = t.dataset.limb; mq = null; draw(); });
+  on(el, 'click', '[data-limb]', (e, t) => { limb = t.dataset.limb; store.set('ui:dmLimb', limb); mq = null; sel = null; draw(); });
   on(el, 'click', '[data-storyhide]', (e, t) => { const on2 = t.getAttribute('aria-pressed') !== 'true'; t.setAttribute('aria-pressed', String(on2)); t.closest('.mstory').classList.toggle('cover', on2); });
   on(el, 'click', '.mstory.cover .mroot', (e, t) => t.classList.toggle('show'));
   on(el, 'click', '[data-flip]', (e, t) => t.classList.toggle('on'));

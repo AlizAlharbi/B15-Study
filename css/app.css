@@ -1494,3 +1494,37 @@ svg.dsvg { display: block; width: 100%; height: auto; max-height: 75dvh; vertica
 .pstep:hover { border-color: var(--cat, var(--block)); } .pstep.bad { border-color: #B8505B; background: color-mix(in srgb, #B8505B 10%, var(--paper)); animation: shake .3s; }
 @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 .pmini { margin: 8px 0 10px; padding-inline-start: 18px; font-size: .88rem; display: grid; gap: 2px; color: var(--ink); }
+
+/* dermatome map traced from the lecture figures */
+.dmap2 { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(240px, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 820px) { .dmap2 { grid-template-columns: 1fr; } }
+.dmap2-fig { display: grid; gap: 14px; justify-items: center; background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
+.dsvg2 { width: 100%; max-width: 560px; height: auto; display: block; }
+.dmap2 .dsvg2[role=img] { width: 100%; height: auto; }
+.dsvg2 .dz { fill: var(--rc); fill-opacity: .62; stroke: none; cursor: pointer; transition: fill-opacity .2s, filter .2s; }
+.dsvg2 .dz:hover { fill-opacity: .85; }
+.dmap2.hassel .dsvg2 .dz:not(.on) { fill-opacity: .22; }
+.dsvg2 .dz.on { fill-opacity: .95; }
+.dmap2.quiz .dsvg2 .dz:not(.on) { fill: #b9b2a6; fill-opacity: .45; }
+.dsvg2 .dzo { fill: none; stroke: #5b4636; stroke-width: 1.6; stroke-linejoin: round; pointer-events: none; opacity: .85; }
+.dsvg2 .dzl { text-anchor: middle; dominant-baseline: central; font-weight: 700; fill: #2b241d; paint-order: stroke; stroke: rgba(255,255,255,.85); stroke-width: 3px; pointer-events: none; }
+.dmap2.hassel .dsvg2 .dzl:not(.on) { opacity: .35; }
+.dsvg2 .dzc { text-anchor: middle; font-size: 13px; fill: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+.dmap2-orig { margin: 0; width: 100%; max-width: 560px; text-align: center; }
+.dmap2-orig img { width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
+.dmap2-side { display: grid; gap: 14px; position: sticky; top: 90px; }
+@media (max-width: 820px) { .dmap2-side { position: static; } }
+.dmap2-info { padding: 14px; border-radius: 12px; background: var(--paper); border: 1px solid var(--line); min-height: 60px; }
+.dmap2-info .ok { color: #2f7d4f; } .dmap2-info .err { color: #c0392b; }
+.dmi { border-inline-start: 4px solid var(--rc); padding-inline-start: 12px; }
+.dmi p { margin: 10px 0 0; }
+.dmroot { font-size: 1.5rem; color: var(--ink); }
+.dmtag { display: inline-flex; gap: 6px; align-items: baseline; padding: 3px 9px; margin: 4px 6px 0 0; border-radius: 999px; background: color-mix(in srgb, var(--rc) 16%, transparent); font-size: .9rem; }
+.dmtag small { color: var(--muted); }
+.dmap-roots .chip[aria-pressed=true] { outline: 2px solid var(--rc); outline-offset: 1px; }
+details.hacks { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; background: var(--paper); }
+details.hacks > summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; align-items: center; gap: 8px; }
+details.hacks > summary::-webkit-details-marker { display: none; }
+details.hacks > summary::after { content: ''; flex: none; width: 8px; height: 8px; margin-inline-start: auto; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg) translateY(-3px); transition: transform .2s; }
+details.hacks[open] > summary::after { transform: rotate(-135deg) translateY(-3px); }
+details.hacks ul { margin: 10px 0 0; padding-inline-start: 20px; display: grid; gap: 8px; }
