@@ -146,12 +146,17 @@ const VIEWS = {
 function throttled() { const wait = store.get('lockwait', 0); return Date.now() < wait ? `Too many tries. Wait ${Math.ceil((wait - Date.now()) / 1000)} s.` : ''; }
 function missed() { const fails = store.get('fails', 0) + 1; store.set('fails', fails); if (fails >= 5) store.set('lockwait', Date.now() + Math.min(300, 15 * 2 ** (fails - 5)) * 1000); }
 function showLock(note, tab = 'in') {
+  // get-code.html's "Redeem my code" leaves { code, name, badge } in this tab: the code is checked at once and the
+  // account form opens with the name and badge number filled in
+  let pre = null; try { pre = JSON.parse(sessionStorage.getItem('b15:gc:pre') || 'null'); sessionStorage.removeItem('b15:gc:pre'); } catch { pre = null; }
+  const sent = pre?.code || '';
+  if (sent) tab = 'code';
   let step = null; // { code } once a personal code was accepted and the account is being made
   const draw = (msg, bad) => {
     const body = step ? html`
         <p class="muted" style="margin-bottom:4px"><b>Your code is right.</b> Now make your account. The code works once: after this you log in on any device with your badge number and password.</p>
-        <label class="field" for="nm">Your name<input id="nm" autocomplete="name" maxlength="40" required></label>
-        <label class="field" for="bd">Badge number<input id="bd" inputmode="numeric" autocomplete="username" placeholder="e.g. 961999" maxlength="14" required></label>
+        <label class="field" for="nm">Your name<input id="nm" autocomplete="name" maxlength="40" value="${pre?.name || ''}" required></label>
+        <label class="field" for="bd">Badge number<input id="bd" inputmode="numeric" autocomplete="username" placeholder="e.g. 961999" maxlength="14" value="${pre?.badge || ''}" required></label>
         <label class="field" for="pw">Password <small>8 characters or more, with at least one letter</small><input id="pw" type="password" autocomplete="new-password" maxlength="64" required></label>
         <label class="field" for="pw2">Password again<input id="pw2" type="password" autocomplete="new-password" maxlength="64" required></label>
         <button class="btn primary" style="width:100%;margin-top:6px" id="go">${icon('check')} Create my account</button>
@@ -161,8 +166,9 @@ function showLock(note, tab = 'in') {
         <label class="field" for="pw">Password<input id="pw" type="password" autocomplete="current-password" maxlength="64" required></label>
         <button class="btn primary" style="width:100%;margin-top:6px" id="go">${icon('lock')} Log in</button>`
       : html`
-        <label class="field" for="code">Your code<input id="code" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" required></label>
-        <button class="btn primary" style="width:100%;margin-top:6px" id="go">${icon('right')} Continue</button>`;
+        <label class="field" for="code">Your code<input id="code" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${sent}" required></label>
+        <button class="btn primary" style="width:100%;margin-top:6px" id="go">${icon('right')} Continue</button>
+        <a class="small" href="get-code.html" style="display:block;margin-top:10px">No code yet? Get one</a>`;
     mount(app, html`<main class="lock" id="main">
       <form class="card fade-in" id="lockf" novalidate>
         <img class="logo img" src="icons/logo-512.webp" alt="B15/11 College of Medicine emblem" width="120" height="120">
@@ -172,9 +178,10 @@ function showLock(note, tab = 'in') {
         ${body}
         <p id="lockmsg" class="small ${bad ? 'err' : 'muted'}" style="margin-top:12px" role="alert">${msg || (step ? 'Your password never leaves this device: it locks your saved work before it is sent.' : tab === 'in' ? 'First time here? Choose “I have a code”.' : 'Type the code exactly as you received it.')}</p>
       </form></main>`);
-    $('#lockf input')?.focus();
+    (step && pre?.badge ? $('#pw') : $('#lockf input'))?.focus();
   };
   draw(note, !!note);
+  if (sent) setTimeout(() => $('#lockf')?.requestSubmit(), 0);
   app.onclick = (e) => {
     const t = e.target.closest('[data-tab]'); if (t) { tab = t.dataset.tab; return draw(); }
     if (e.target.closest('#back')) { step = null; tab = 'code'; draw(); }

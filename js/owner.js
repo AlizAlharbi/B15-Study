@@ -7,7 +7,7 @@ import { html, mount, icon, on, $, toast, confirmBox, download, debounce } from 
 const app = document.getElementById('app');
 const HOME = 'https://b15study.com';
 let fb = null; let sess = null; let db = null;
-let rows = []; let dek = null; let kv = ''; let filter = 'all'; let q = ''; let fresh = []; let page = sessionStorage.getItem('b15:otab') || 'codes';
+let rows = []; let dek = null; let kv = ''; let gate = null; let gateCode = ''; let filter = 'all'; let q = ''; let fresh = []; let page = sessionStorage.getItem('b15:otab') || 'codes';
 
 // ----- sign-in (Firebase email + password, over plain HTTPS)
 const authURL = (svc, path) => `${fb.authHost ? `${fb.authHost}/${svc}` : `https://${svc}`}/v1/${path}?key=${encodeURIComponent(fb.apiKey || 'none')}`;
@@ -36,13 +36,16 @@ async function token() {
 // ----- data
 const kvOf = async (dekB64) => (await X.sha256Hex('kv:' + dekB64)).slice(0, 8);
 async function load() {
-  const [adm, codes, accts, keys] = await Promise.all([db.list('adm'), db.list('codes', ['u', 'x', 'ut', 't', 'kv']), db.list('acct', ['c', 'n', 'b', 't', 'moved', 'dv']), db.get('cfg/keys')]);
+  const [adm, codes, accts, keys, g, gp] = await Promise.all([db.list('adm'), db.list('codes', ['u', 'x', 'ut', 't', 'kv']), db.list('acct', ['c', 'n', 'b', 't', 'moved', 'dv']), db.get('cfg/keys'), db.get('cfg/gate'), db.get('cfg/gatep')]);
   const k = X.fromDoc(keys); dek = k.dek ? X.unb64(k.dek) : null; kv = k.dek ? await kvOf(k.dek) : '';
+  gate = g ? X.fromDoc(g) : null; gateCode = gp ? X.fromDoc(gp).g || '' : '';
+  // the content was locked with a new key: the self-serve page gets it too, so its new codes carry the new key
+  if (gate && dek && gateCode && gate.kv !== kv) await saveGate(gateCode, gate.on);
   const cm = new Map(codes.map((c) => [c.id, c])); const am = new Map();
   for (const a of accts) if (!a.moved) am.set(a.c, a);
   const all = new Map(); for (const a of accts) (all.get(a.c) || all.set(a.c, []).get(a.c)).push(a.id);
   rows = adm.map((m) => { const c = cm.get(m.id) || {}; const a = am.get(m.id);
-    return { cid: m.id, code: m.code, z: m.z, label: m.n || '', made: m.t || 0, price: m.price || '', via: m.via || '', missing: !cm.has(m.id), used: !!c.u, cancelled: !!c.x, usedAt: c.ut || 0, kv: c.kv || '',
+    return { cid: m.id, code: m.code, z: m.z, label: m.n || '', self: !!m.self, req: m.r || '', made: m.t || 0, price: m.price || '', via: m.via || '', missing: !cm.has(m.id), used: !!c.u, cancelled: !!c.x, usedAt: c.ut || 0, kv: c.kv || '',
       acct: a ? { name: a.n, badge: a.b, last: a.t, devices: Object.values(a.dv || {}).filter((t) => t > Date.now() - 30 * 86400000).length } : null, acctIds: all.get(m.id) || [] }; })
     .sort((x, y) => y.made - x.made || x.label.localeCompare(y.label));
 }
@@ -75,7 +78,18 @@ async function setCancelled(r, x) {
 async function reopen(r) {
   await db.commit([{ path: `codes/${r.cid}`, set: { u: false, a: '', ut: 0, z: r.z, w: await X.wrap(await X.codeKey(r.code), dek, r.cid), kv }, only: ['u', 'a', 'ut', 'z', 'w', 'kv'] }, ...r.acctIds.map((id) => ({ path: `acct/${id}`, del: true }))]);
 }
-const removeCode = (r) => db.commit([{ path: `codes/${r.cid}`, del: true }, { path: `adm/${r.cid}`, del: true }, ...r.acctIds.map((id) => ({ path: `acct/${id}`, del: true }))]);
+// deleting a self-serve code also frees its badge number, so that student can ask the page again
+const removeCode = (r) => db.commit([{ path: `codes/${r.cid}`, del: true }, { path: `adm/${r.cid}`, del: true }, ...(r.req ? [{ path: `req/${r.req}`, del: true }] : []), ...r.acctIds.map((id) => ({ path: `acct/${id}`, del: true }))]);
+// the self-serve page (get-code.html): its entry code opens a copy of the content key kept in cfg/gate
+async function saveGate(code, on) {
+  const k = await X.gateKeys(code);
+  await db.commit([
+    { path: 'cfg/gate', set: { w: await X.wrap(k.key, dek, 'gate'), h: await X.sha256Hex(k.p), on: !!on, kv, t: Date.now() } },
+    { path: 'cfg/gatep', set: { g: X.normCode(code) } },
+  ]);
+  gate = { on: !!on, kv }; gateCode = X.normCode(code);
+}
+const gateURL = () => new URL('get-code.html', location.href).href;
 // after the content was locked with a new key: every code's record gets the new key, wrapped the way it was
 async function rekey(list, onStep) {
   let n = 0;
@@ -127,11 +141,20 @@ function draw() {
       ${fresh.length ? html`<div class="note ok section"><b>${fresh.length} new code${fresh.length > 1 ? 's' : ''}.</b> <button class="btn sm" id="copynew">${icon('copy')} Copy them all</button>
         <ul class="newcodes">${fresh.map((f) => html`<li><code>${X.prettyCode(f.code)}</code> ${f.label}</li>`)}</ul></div>` : ''}
     </section>
+    <section class="card section"><h2 style="margin-top:0">${icon('users')} Self-serve code page</h2>
+      <p class="muted small" style="margin-top:0">Students open <a href="${gateURL()}" target="_blank" rel="noopener">${gateURL()}</a>, type the entry code, then their name and badge number, and get their own one-time code at once (one per badge number). Anyone who has the entry code can get a code, so give it only to students who should have access. They show here with the label “self-serve”.</p>
+      <div class="row"><label class="row small" style="gap:6px">Entry code <input id="gcode" value="${gateCode || 'B1511MSK'}" autocapitalize="characters" spellcheck="false" style="width:160px"></label>
+        <span class="pill ${gate?.on ? 'ok' : ''}">${gate?.on ? 'Open' : gate ? 'Closed' : 'Not set up'}</span>
+        <button class="btn sm primary" id="gsave" ${dek ? '' : 'disabled'}>${gate?.on ? 'Save the entry code' : 'Open the page'}</button>
+        ${gate?.on ? html`<button class="btn sm" id="gclose">Close the page</button>` : ''}
+        <button class="btn sm ghost" id="gcopy">${icon('copy')} Copy the link</button></div>
+      <p class="small muted" style="margin-bottom:0">${rows.filter((r) => r.self).length} code${rows.filter((r) => r.self).length === 1 ? '' : 's'} made by the page so far. Deleting one lets that badge number ask again.</p>
+    </section>
     <section class="section">
       <div class="toolbar"><label class="search">${icon('search')}<input type="search" id="oq" placeholder="Search name, badge number or code" value="${q}" aria-label="Search"></label></div>
       <div class="chips" style="margin-top:12px">${[['all', 'All'], ['unused', 'Not used yet'], ['used', 'Used'], ['cancelled', 'Cancelled']].map(([k, t]) => html`<button class="chip" data-f="${k}" aria-pressed="${filter === k}">${t} <span class="muted small">${n[k]}</span></button>`)}</div>
       <div class="codes" id="codes">${list.length ? list.map((r) => { const s = stateOf(r); return html`<article class="card coderow" data-cid="${r.cid}">
-        <div class="cr-main"><b>${r.label || 'No name'}</b><code>${X.prettyCode(r.code)}</code>
+        <div class="cr-main"><b>${r.label || 'No name'}</b>${r.self ? html` <span class="pill">self-serve</span>` : ''}<code>${X.prettyCode(r.code)}</code>
           <span class="pill ${s === 'used' ? 'ok' : s === 'cancelled' ? 'bad' : ''}">${s === 'used' ? 'Used' : s === 'cancelled' ? 'Cancelled' : 'Not used yet'}</span></div>
         <div class="cr-sub small muted">${r.acct ? html`Account: <b>${r.acct.name}</b> · badge ${r.acct.badge} · ${r.acct.devices} device${r.acct.devices === 1 ? '' : 's'} in 30 days · last sync ${when(r.acct.last)}` : r.used ? 'Used, but it has no account now.' : `Made ${when(r.made)}`}${r.acct && r.acct.devices > 3 ? html` <span class="pill bad">many devices</span>` : ''}</div>
         <div class="row cr-acts">${s === 'unused' ? html`<button class="btn sm" data-a="msg">${icon('copy')} Copy message</button><button class="btn sm" data-a="code">Copy code</button><button class="btn sm ghost" data-a="del">Delete</button>` : ''}
@@ -163,6 +186,13 @@ on(app, 'click', '#makeblank', async (e, t) => {
   t.disabled = true; t.textContent = 'Making…';
   await act(async () => { fresh = await makeCodes(Array(k).fill('')); filter = 'unused'; }, `${k} code${k > 1 ? 's' : ''} made`);
 });
+on(app, 'click', '#gsave', (e, t) => {
+  const g = X.normCode($('#gcode').value); if (g.length < 6) return toast('The entry code needs at least 6 letters or digits', 4000);
+  t.disabled = true; t.textContent = 'Saving…';
+  act(() => saveGate(g, true), 'The page is open with entry code ' + g);
+});
+on(app, 'click', '#gclose', () => act(() => db.patch('cfg/gate', { on: false }, { only: ['on'] }), 'The page is closed'));
+on(app, 'click', '#gcopy', () => copy(gateURL(), 'Link copied'));
 on(app, 'click', '#copynew', () => copy(lines(fresh), 'All new codes copied'));
 on(app, 'click', '#csv', () => download('\ufeff' + [['For', 'Code', 'State', 'Account name', 'Badge', 'Devices (30 days)', 'Last sync', 'Made'], ...rows.map((r) => [r.label, X.prettyCode(r.code), stateOf(r), r.acct?.name || '', r.acct?.badge || '', r.acct?.devices ?? '', when(r.acct?.last), when(r.made)])].map((l) => l.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\r\n'), `b15-codes-${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv'));
 on(app, 'click', '#rekey', async (e, t) => {

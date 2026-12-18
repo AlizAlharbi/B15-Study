@@ -259,7 +259,7 @@ const appFiles = [];
   for (const f of fs.readdirSync(path.join(ROOT, rel)).sort()) {
     const r = rel ? `${rel}/${f}` : f; const st = fs.statSync(path.join(ROOT, r));
     if (st.isDirectory()) { if (rel || ['css', 'js', 'icons', 'vendor'].includes(f)) walk(r); }
-    else if (rel || ['index.html', 'owner.html', 'sw.js', 'manifest.webmanifest'].includes(f)) appFiles.push(r);
+    else if (rel || ['index.html', 'owner.html', 'get-code.html', 'sw.js', 'manifest.webmanifest'].includes(f)) appFiles.push(r);
   }
 })('');
 const appHash = createHash('sha256');

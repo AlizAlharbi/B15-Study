@@ -28,6 +28,13 @@ async function pbkdf(text, salt, iter, bits) {
 export const codeKey = (code) => pbkdf(normCode(code), 'b15code:kc:v1', CODE_ITER, 256);
 /** The key that opens a used code's record: needs the code and the record's one-time value z, which is wiped at redeeming. */
 export const heldKey = (code, z) => pbkdf(normCode(code) + ':' + z, 'b15code:kd:v1', CODE_ITER, 256);
+/** The self-serve page's entry code -> the key that opens cfg/gate's copy of the content key, and the proof p
+ *  (sha256(p) is in cfg/gate, so the database rules let only someone holding the entry code ask for a code). */
+export async function gateKeys(entry) {
+  const bits = await pbkdf(normCode(entry), 'b15gate:v1', ACCT_ITER, 512);
+  return { key: bits.slice(0, 32), p: hex(bits.slice(32)) };
+}
+export const reqId = (badge) => sha256Hex('b15req:' + badge);
 /** Badge number + password -> the account's key (base64) and its address (64 hex). */
 export async function deriveAccount(badge, password) {
   const bits = await pbkdf(normPass(password), `b15acct:v1:${badge}`, ACCT_ITER, 512);
