@@ -12,7 +12,7 @@ export async function render(el) {
   const stations = labs.flatMap((l) => l.stations.map((s, k) => ({ ...s, lab: l.lab, labTitle: l.title, key: `${l.lab}:${k}` })));
   const marks = () => store.get(`ospe:${bid}`, {});
   // Batch tests: every station a past batch sat, in its station order, as one timed paper (2 min a station).
-  const BATCHES = [['13 & 9', /13 & 9/], ['12 & 8', /12\/8|12 & 8/], ['10 & 6', /6 \(F\) & 10 \(M\)|10 & 6/], ['8 & 4', /8\/4|4 & 8|4\/8/], ['2 (F) & 6 (M)', /2 \(F\) & 6 \(M\)|2F \/ 6M/]];
+  const BATCHES = [['14 & 10', /14 & 10/], ['13 & 9', /13 & 9/], ['12 & 8', /12\/8|12 & 8/], ['10 & 6', /6 \(F\) & 10 \(M\)|10 & 6/], ['8 & 4', /8\/4|4 & 8|4\/8/], ['2 (F) & 6 (M)', /2 \(F\) & 6 \(M\)|2F \/ 6M/]];
   const stNo = (src) => { const m = /Station (\d+)/.exec(src); return m ? +m[1] : 99; };
   const batchSets = BATCHES.map(([name, re]) => ({ name, list: stations.filter((s) => re.test(s.src)).sort((a, c) => stNo(a.src) - stNo(c.src) || a.src.localeCompare(c.src)) })).filter((x) => x.list.length);
   const best = (name) => { const r = store.results(bid).filter((x) => String(x.title).startsWith(`OSPE batch ${name} ·`) && x.n); return r.length ? { best: Math.max(...r.map((x) => Math.round(x.right / x.n * 100))), last: Math.round(r[0].right / r[0].n * 100), n: r.length } : null; };
@@ -20,7 +20,7 @@ export async function render(el) {
   function home() {
     stop?.(); stop = null;
     const m = marks();
-    mount(el, html`<h1>OSPE anatomy</h1><p class="muted">Real stations from past batches (13 & 9, 12 & 8, 10 & 6, 8 & 4, 2F & 6M): sit a whole batch as a test, or study them filed under the lab they belong to, with answers and short explanations. In the exam you get <b>2 minutes per station</b> (block book §3.3).</p>
+    mount(el, html`<h1>OSPE anatomy</h1><p class="muted">Real stations from past batches (14 & 10, 13 & 9, 12 & 8, 10 & 6, 8 & 4, 2F & 6M): sit a whole batch as a test, or study them filed under the lab they belong to, with answers and short explanations. In the exam you get <b>2 minutes per station</b> (block book §3.3).</p>
       <div class="seg" role="group" aria-label="View" style="margin:12px 0"><button data-tab="batch" aria-pressed="${tab === 'batch'}">Batch tests</button><button data-tab="labs" aria-pressed="${tab === 'labs'}">By lab</button><button data-tab="exam" aria-pressed="${tab === 'exam'}">Simulator</button><button data-tab="past" aria-pressed="${tab === 'past'}">Original past papers</button></div>
       <div id="tb"></div>`);
     const tb = $('#tb', el);
