@@ -49,7 +49,7 @@ async function lecture(el, code, slideNo) {
     ${margins.length ? html`<div class="note info" style="margin-top:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1 1 260px"><b>Files for this lecture</b>${margins.some((f) => /margins/i.test(f.cat)) ? html` · the margins version has every past bank question beside its slide, with explanations and high-yield points.` : ''}</span>${margins.sort((x, y) => (/margins/i.test(y.cat) ? 1 : 0) - (/margins/i.test(x.cat) ? 1 : 0)).map((f) => html`<button class="btn ${/margins/i.test(f.cat) ? 'primary' : ''} sm" data-mf="${f.id}">${icon('eye')} ${/margins/i.test(f.cat) ? 'Margins' : /slides/i.test(f.cat) ? 'Original slides' : f.cat}${/\((text|graphic) version\)/.test(f.note || '') ? ' · ' + f.note.match(/\((text|graphic)/)[1] : ''}</button>`)}</div>` : ''}
     <div class="row" style="margin-top:14px"><span class="small muted">My checklist:</span><button class="tick" data-t="s" aria-pressed="${String(!!ck.s)}">${icon('check')} Studied</button><button class="tick rev" data-t="r" aria-pressed="${String(!!ck.r)}">${icon('check')} Revised</button></div>
 
-    ${n ? html`<div class="row" style="margin-top:12px"><a class="btn sm" href="#/mindmap/${encodeURIComponent(code)}">${icon('map')} Mind map</a><a class="btn sm" href="#/listen/${encodeURIComponent(code)}">${icon('volume')} Listen</a></div>` : ''}<div id="related"></div>
+    ${n ? html`<div class="row" style="margin-top:12px"><a class="btn sm" href="#/mindmap/${encodeURIComponent(code)}">${icon('map')} Mind map</a><a class="btn sm" href="#/listen/${encodeURIComponent(code)}">${icon('volume')} Listen</a></div>` : ''}<div id="related"></div><div id="tnotes"></div>
     <section class="section" id="my"><h2>${icon('note')} Doctor’s notes</h2><p class="muted small">What the doctor stressed in class — saved on this device. Use “Share” to send them to your group, or to the site owner to publish for everyone.</p><div id="ne"></div></section>
 
     ${n ? html`<section class="section"><h2>${icon('book')} Study notes (slide by slide)</h2><p class="muted small">From the annotated lecture “${n.source.replace(/_/g, ' ')}” (slides first; tags show anything added from textbooks).</p>
@@ -70,6 +70,13 @@ async function lecture(el, code, slideNo) {
   on(el, 'click', '[data-report]', (e, t) => { const q = lq.find((x) => x.id === t.dataset.report); if (q) reportMistake(q); });
   const ne = $('#ne', el);
   noteEditor(ne, b.block.id, code, l.title);
+  // the batch's important notes for this lecture (from the Telegram group), each with its sender
+  import('./inotes.js').then(async (m) => {
+    const d = await m.noteData(); const mine = await m.notesFor(code); const box = el.querySelector('#tnotes'); if (!d || !mine.length || !box) return;
+    mount(box, html`<section class="section"><h2>${icon('pin')} Important notes from the batch <span class="count-pill">${mine.length}</span></h2><p class="muted small">What the doctor said in class, as classmates posted it in the Important Notes group. <a href="#/inotes">All important notes</a></p>
+      <div class="tngrid">${mine.map((n) => m.noteCard(d, n, d.qs.filter((q) => q.tn === n.id).length, { compact: false }))}</div></section>`);
+    D.hydrate(box); m.bindPics(box, d);
+  }).catch(() => {});
   if (slideNo) { const d = el.querySelector(`#slide-${CSS.escape(slideNo)}`); if (d) { d.open = true; setTimeout(() => d.scrollIntoView({ block: 'start' }), 60); } }
   import('../crosslinks.js').then(async (m) => {
     const rel = await m.related(code); const box = el.querySelector('#related'); if (!rel.length || !box) return;

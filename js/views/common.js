@@ -10,7 +10,9 @@ export async function questions() { return (await D.data('questions')) || []; }
 /** AI practice questions (aiq.json): written from the lecture slides in the doctors' style. Not past-paper questions. */
 export async function aiQuestions() { return (await D.data('aiq').catch(() => null)) || []; }
 /** The bank and the AI practice questions together: for pages that look a question up by its number. */
-export async function allQuestions() { const [a, b] = await Promise.all([questions(), aiQuestions()]); return [...a, ...b]; }
+/** Questions written from the batch's important notes (bnotes.json), with the doctor's in-class quiz. */
+export async function noteQuestions() { return (await D.data('bnotes').catch(() => null))?.qs || []; }
+export async function allQuestions() { const [a, b, c] = await Promise.all([questions(), aiQuestions(), noteQuestions()]); return [...a, ...b, ...c]; }
 
 /** Topics that have bank questions, in schedule order, with counts. */
 export async function topics() {
@@ -24,7 +26,7 @@ export async function topics() {
   const rank = (c) => order.has(c) ? order.get(c) : (c.startsWith('Case') ? 500 + parseInt(c.slice(5)) : c === 'APP' ? 900 : 800);
   return [...m.values()].sort((a, b) => rank(a.code) - rank(b.code));
 }
-export const flagPills = (q) => html`${q.ai ? html`<span class="pill aiq" title="Written by AI from the lecture slides, in the doctors' style. Not a past exam question.">✦ AI practice question</span>` : ''}${q.flags.includes('ai') ? html`<span class="pill info" title="The bank kept only the answer; the other choices were written in the bank's style">◆ AI-written choices</span>` : ''}${q.flags.includes('wrong') ? html`<span class="pill bad" title="The bank's printed key disagrees with the slides/textbook">⚠ Bank key corrected</span>` : ''}${q.flags.includes('disputed') ? html`<span class="pill warn">⚑ Disputed — read the explanation</span>` : ''}${q.flags.includes('nokey') ? html`<span class="pill">No key in bank — answered from the lecture</span>` : ''}${q.own ? html`<span class="pill block">Our midterm B15/11</span>` : ''}`;
+export const flagPills = (q) => html`${q.tn ? html`<span class="pill tnq" title="Written from a note the batch shared in the Important Notes group, checked against the slides. Not a past exam question.">✎ From the important notes</span>` : ''}${q.ai ? html`<span class="pill aiq" title="Written by AI from the lecture slides, in the doctors' style. Not a past exam question.">✦ AI practice question</span>` : ''}${q.flags.includes('ai') ? html`<span class="pill info" title="The bank kept only the answer; the other choices were written in the bank's style">◆ AI-written choices</span>` : ''}${q.flags.includes('wrong') ? html`<span class="pill bad" title="The bank's printed key disagrees with the slides/textbook">⚠ Bank key corrected</span>` : ''}${q.flags.includes('disputed') ? html`<span class="pill warn">⚑ Disputed — read the explanation</span>` : ''}${q.flags.includes('nokey') ? html`<span class="pill">No key in bank — answered from the lecture</span>` : ''}${q.own ? html`<span class="pill block">Our midterm B15/11</span>` : ''}`;
 export const tierOf = (n) => (n >= 4 ? ['×' + n, 'bad'] : n === 3 ? ['×3', 'warn'] : n === 2 ? ['×2', 'info'] : ['×1', '']);
 export function emptyState(title, body) { return html`<div class="empty"><h3>${title}</h3><p>${body}</p></div>`; }
 
@@ -38,7 +40,7 @@ export const qFoot = (q) => html`<div class="qfoot"><button class="btn sm" data-
  */
 async function moreHTML(q) {
   const [ex, notes] = await Promise.all([D.data('explain').catch(() => null), D.data('notes').catch(() => null)]);
-  const e = q.ai ? q.src : ex?.[q.id]; const codes = q.lec.split(' + ');
+  const e = (q.ai || q.tn) ? q.src : ex?.[q.id]; const codes = q.lec.split(' + ');
   const ans = q.short ? q.key : `${q.key[0]}. ${(q.ch.find((c) => c[0] === q.key[0]) || [, ''])[1]}`;
   const slide = e?.s && !q.ai ? codes.map((c) => notes?.[c]?.slides.find((s) => s.s === e.s)).find(Boolean) : null;
   const pblN = /^Case (\d+)$/.exec(q.lec)?.[1];
@@ -52,12 +54,16 @@ async function moreHTML(q) {
         ${slide.hack ? html`<div class="hack small"><b>Memory hack:</b> ${rich(slide.hack)}</div>` : ''}
         ${slide.clin ? html`<div class="clin small" style="margin-top:8px"><b>Clinical link:</b> ${rich(slide.clin)}</div>` : ''}</div>` : ''}`
     : e ? html`<p style="margin:0 0 8px">This question could not be tied to one slide of <b>${q.lec} ${q.lecture}</b>. The whole lecture is here:</p><p style="margin:0"><button class="btn sm" data-openslide="${q.id}">${icon('eye')} Open the lecture file</button> <a class="btn sm" href="#/lecture/${encodeURIComponent(codes[0])}">${icon('book')} Lecture page</a></p>`
+    : q.tn ? html`<p style="margin:0">This question comes from the slide picture in the note below.</p>`
     : pblN ? html`<p style="margin:0">This is a PBL question, so it has no lecture slide. Its case summary is on the <a href="#/pbl/${pblN}">PBL case ${pblN} page</a>.</p>`
     : q.lec === 'APP' ? html`<p style="margin:0">This question is from older papers outside this year's lectures, so there is no slide to point to.</p>`
     : html`<p style="margin:0">The lecture file for <b>${q.lecture}</b> is not on the site yet. The slide number will show here as soon as the file is added.</p>`;
   const others = e ? q.ch.filter((c) => c[0] !== q.key[0] && e.others?.[c[0]]) : [];
   // AI questions: every choice in turn, as in the exam simulator's review: the right one in green with why it is
   // right, each other one with why it is wrong.
+  const fromNote = q.tn ? html`<h4>From the important notes</h4>${q.pic ? html`<button class="slidepic" data-notepic="${q.id}" aria-label="Open the quiz picture full screen"><img data-img="${q.pic}" alt="The question as asked in class"><span>${icon('zoom')} As asked in class</span></button>` : ''}<p style="margin:0">${q.papers.join(' · ')} · <a href="#/inotes/n/${q.tn}">Read the note</a></p>` : '';
+  if (q.tn && !q.short) return html`<h4>Why the answer is ${ans}</h4><p style="margin:0">${rich(q.why)}</p>
+    <h4>Where it is in the slides</h4>${where}${fromNote}`;
   if (q.ai && !q.short) return html`<h4>Every choice, explained</h4>
     <div class="exch">${q.ch.map(([l, t]) => { const right = l === q.key[0]; const w = right ? q.why : q.wrong?.[l]; return html`<div class="exch-row ${right ? 'ok' : ''}"><div class="exch-c"><b>${l}.</b> ${t} ${right ? html`<span class="pill ok">✓ correct</span>` : html`<span class="pill">✗</span>`}</div>${w ? html`<div class="exch-w">${rich(w)}</div>` : ''}</div>`; })}</div>
     <h4>Where it is in the slides</h4>${where}`;
@@ -73,14 +79,20 @@ async function moreHTML(q) {
 if (typeof document !== 'undefined' && !window.b15More) {
   window.b15More = true;
   document.addEventListener('click', async (ev) => {
-    const b = ev.target.closest?.('[data-more], [data-openslide], [data-slidepic]'); if (!b) return;
-    const qid = b.dataset.more || b.dataset.openslide || b.dataset.slidepic; const q = (await allQuestions()).find((x) => x.id === qid); if (!q) return;
+    const b = ev.target.closest?.('[data-more], [data-openslide], [data-slidepic], [data-notepic]'); if (!b) return;
+    const qid = b.dataset.more || b.dataset.openslide || b.dataset.slidepic || b.dataset.notepic; const q = (await allQuestions()).find((x) => x.id === qid); if (!q) return;
+    if (b.dataset.notepic) {
+      const { openViewer } = await import('./viewer.js');
+      openViewer([{ src: D.imgURL(q.pic), cap: q.papers.join(' · '), alt: 'The question as asked in class' }], { title: 'As asked in class' });
+      return;
+    }
     if (b.dataset.slidepic) {
-      const e = q.ai ? q.src : (await D.data('explain').catch(() => null))?.[qid]; if (!e?.img) return;
+      const e = (q.ai || q.tn) ? q.src : (await D.data('explain').catch(() => null))?.[qid]; if (!e?.img) return;
       const { openViewer } = await import('./viewer.js');
       openViewer([{ src: D.imgURL(e.img), cap: `${q.lec} ${q.lecture} · slide ${e.s}`, alt: `Slide ${e.s} of ${q.lecture}` }], { title: `Slide ${e.s}` });
       return;
     }
+    if (b.dataset.openslide && q.tn) { if (q.src?.s) location.hash = `#/lecture/${encodeURIComponent(q.lec.split(' + ').pop())}/${q.src.s}`; return; }
     if (b.dataset.openslide) {
       const e = q.ai ? q.src : (await D.data('explain').catch(() => null))?.[qid]; if (!e) return;
       const f = D.files().find((x) => x.name === e.file && x.order.startsWith('10_')) || D.files().find((x) => x.name === e.file);

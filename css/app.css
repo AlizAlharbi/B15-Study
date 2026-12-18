@@ -1671,3 +1671,26 @@ body.fabc .aifab:hover, body.fabc .aifab:focus-visible { padding: 12px 18px; gap
 .slb-stage img { display: block; max-width: none; background: #fff; border-radius: 6px; box-shadow: 0 10px 40px rgb(0 0 0 / .5); cursor: zoom-in; }
 .teach-learn.big .teach-fig { max-width: 1200px; } .teach-fig figcaption.spread { align-items: center; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 599px) { .slb-bar { gap: 6px; padding: 8px 10px; } .slb-bar .btn { min-height: 34px; padding: 4px 10px; } .slb-t { font-size: .9rem; } }
+
+/* Important notes (#/inotes): one card per note, coloured by subject */
+.tngrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 14px; align-items: start; }
+.tnstart { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.tnote { border-top: 4px solid var(--tn, var(--block)); }
+.tnote .tnsubj { background: color-mix(in srgb, var(--tn) 15%, transparent); color: color-mix(in srgb, var(--tn) 80%, var(--ink)); }
+.tndot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.tnpart + .tnpart { border-top: 1px dashed var(--line); margin-top: 12px; padding-top: 12px; }
+.tntext { white-space: normal; line-height: 1.6; overflow-wrap: anywhere; unicode-bidi: plaintext; }
+.tnby { margin: 8px 0 0; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.tnby svg { width: 15px; height: 15px; }
+.tnpics { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin-top: 10px; }
+.tnpic { padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--soft); cursor: zoom-in; aspect-ratio: 4 / 3; }
+.tnpic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tnmore { margin-top: 10px; } .tnmore summary { cursor: pointer; font-weight: 600; display: flex; gap: 6px; align-items: center; }
+.tncheck { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--info-bg); color: var(--ink); }
+.tncheck b { display: flex; gap: 6px; align-items: center; color: var(--info); } .tncheck b svg { width: 15px; height: 15px; }
+.tncheck ul { margin: 6px 0 0; padding-inline-start: 18px; }
+.pill.tnq { background: color-mix(in srgb, #C2410C 13%, transparent); color: #9A3412; }
+:root[data-theme="dark"] .pill.tnq { color: #FDBA74; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pill.tnq { color: #FDBA74; } }
+.tnote:target { outline: 2px solid var(--tn); outline-offset: 2px; }
+@media print { .tnote { break-inside: avoid; } }
