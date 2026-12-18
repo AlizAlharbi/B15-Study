@@ -1563,3 +1563,12 @@ details.hacks ul { margin: 10px 0 0; padding-inline-start: 20px; display: grid; 
 #gt { transition: width .1s linear, background .3s; } #gt.low { background: #c0392b; }
 .gstreak { animation: gpop .3s ease; } @keyframes gpop { from { transform: scale(.8); } to { transform: none; } }
 .oddsrc { display: block; margin-top: 4px; font-size: .78rem; color: var(--muted); }
+
+/* exam record */
+.exrec-g { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px; align-items: end; margin-top: 12px; }
+@media (max-width: 700px) { .exrec-g { grid-template-columns: 1fr; } }
+.exnums { display: grid; gap: 10px; } .exnums div { display: grid; } .exnums b { font-size: 1.6rem; line-height: 1.1; } .exnums span { font-size: .85rem; color: var(--muted); }
+svg.exbars { width: 100%; max-width: 560px; height: auto; justify-self: end; }
+.exbars rect.g { fill: #4f9a6a; } .exbars rect.a { fill: #d39a3a; } .exbars rect.r { fill: #c8574a; }
+.exbars text { font-size: 11px; text-anchor: middle; fill: var(--ink); font-weight: 650; } .exbars text.d { fill: var(--muted); font-weight: 400; font-size: 10px; }
+.exline { stroke: var(--line); stroke-dasharray: 3 3; }

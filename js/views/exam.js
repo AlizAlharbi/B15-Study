@@ -1,5 +1,5 @@
 import * as store from '../store.js';
-import { html, mount, icon, on, $, fmtDay, localISO, pct } from '../ui.js';
+import { html, mount, icon, on, $, fmtDay, localISO, pct, raw } from '../ui.js';
 import { block, questions, topics } from './common.js';
 import { runQuiz } from './quiz.js';
 
@@ -52,7 +52,17 @@ export async function render(el) {
   function home() {
     const active = store.get('exam:active', null); const hist = store.results(bid);
     const last = (key) => hist.find((r) => r.exam === 'paper:' + key);
-    mount(el, html`<h1>Exam simulator</h1><p class="muted">Timed like the real thing (block book: 2 minutes per MCQ). No answers until you submit. Your exam is saved if you leave — you can resume it.</p>
+    const ex = hist.filter((r) => r.mode === 'exam' && r.n >= 5).slice(0, 12).reverse();
+    const fin = b.block.exams?.find((x) => x.id === 'final' && x.date); const days = fin ? Math.ceil((new Date(fin.date + 'T00:00:00') - new Date(localISO() + 'T00:00:00')) / 864e5) : null;
+    const lecAgg = {}; for (const r of ex) for (const l of r.byLec || []) { const a = lecAgg[l.lec] || (lecAgg[l.lec] = { lec: l.lec, title: l.title, n: 0, r: 0 }); a.n += l.n; a.r += l.r; }
+    const weak = Object.values(lecAgg).filter((a) => a.n >= 4 && a.lec !== 'APP' && a.r / a.n < 0.75).sort((a, c) => a.r / a.n - c.r / c.n).slice(0, 4);
+    const pc = (r) => Math.round(r.right / r.n * 100); const last5 = ex.slice(-5); const avg = last5.length ? Math.round(last5.reduce((a, r) => a + pc(r), 0) / last5.length) : null;
+    const record = ex.length ? html`<section class="card section exrec"><div class="spread"><h2 style="margin:0">Your exam record</h2><span class="muted small">${ex.length} timed exam${ex.length > 1 ? 's' : ''}</span></div>
+      <div class="exrec-g"><div class="exnums"><div><b>${Math.max(...ex.map(pc))}%</b><span>best</span></div><div><b>${avg}%</b><span>average of your last ${last5.length}</span></div>${days != null && days >= 0 ? html`<div><b>${days}</b><span>day${days === 1 ? '' : 's'} to the final</span></div>` : ''}</div>
+      <svg class="exbars" viewBox="0 0 ${Math.max(ex.length, 10) * 40} 130" role="img" aria-label="Your last exams, percent right"><line x1="0" x2="${Math.max(ex.length, 10) * 40}" y1="${110 - 60 * 0.9}" y2="${110 - 60 * 0.9}" class="exline"/><text x="${Math.max(ex.length, 10) * 40 - 2}" y="${110 - 60 * 0.9 - 4}" class="d" style="text-anchor:end">60%</text>${raw(ex.map((r, i) => { const h = Math.max(3, pc(r) * 0.9); return `<g><rect x="${i * 40 + 8}" y="${110 - h}" width="24" height="${h}" rx="4" class="${pc(r) >= 75 ? 'g' : pc(r) >= 60 ? 'a' : 'r'}"><title>${r.title.replace(/[<&"]/g, '')} · ${r.right}/${r.n}</title></rect><text x="${i * 40 + 20}" y="${104 - h}">${pc(r)}</text><text x="${i * 40 + 20}" y="126" class="d">${new Date(r.at).getDate()}/${new Date(r.at).getMonth() + 1}</text></g>`; }).join(''))}</svg></div>
+      ${weak.length ? html`<p class="small" style="margin:6px 0 0"><span class="muted">Weakest in your exams:</span> ${weak.map((a) => html`<a class="chip" href="#/practice/${encodeURIComponent(a.lec)}">${a.lec} · ${Math.round(a.r / a.n * 100)}%</a> `)}</p>` : ''}</section>` : '';
+    mount(el, html`<div class="phead"><h1>Exam simulator</h1><p class="muted">Timed like the real thing (block book: 2 minutes per MCQ). No answers until you submit. Your exam is saved if you leave — you can resume it.</p></div>
+      ${record}
       ${Array.isArray(active?.qids) ? html`<div class="note info spread" style="margin-top:12px"><span><b>Unfinished exam:</b> ${active.title} · saved ${fmtDay(localISO(new Date(active.at || Date.now())))}</span><span class="row"><button class="btn primary sm" data-resume>${icon('play')} Resume</button><button class="btn sm" data-discard>Discard</button></span></div>` : ''}
       <div class="card section spread" style="margin-top:16px"><span><b>How the exam looks</b><br><span class="small muted">“Exam hall” copies the computer-based exam the college uses: questions down the side, round answer buttons, highlighter, notes, flag for review.</span></span>
         <div class="seg" role="group" aria-label="Exam look"><button data-look="hall" aria-pressed="${store.settings().hall !== false}">Exam hall</button><button data-look="b15" aria-pressed="${store.settings().hall === false}">B15 style</button></div></div>

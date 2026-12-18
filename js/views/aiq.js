@@ -19,9 +19,16 @@ export async function render(el, params) {
   const cfg = { ...saved, sel: pre ? [pre] : saved.sel };
   // EBM (and later CDT, PPD) sit in their own group, apart from the block lectures.
   const OTHER = /^(EBM|CDT|PPD)/i;
-  const groups = [{ key: 'lec', name: 'Lectures', items: tps.filter((t) => !OTHER.test(t.code)) }, { key: 'other', name: 'EBM, CDT, PPD', items: tps.filter((t) => OTHER.test(t.code)) }].filter((g) => g.items.length);
-  const card = (t, qst) => { const done = qs.filter((q) => q.lec === t.code && qst[q.id]?.a).length; const sel = cfg.sel.includes(t.code); return html`<button class="card" style="text-align:start;cursor:pointer;padding:12px;border-color:${sel ? 'var(--block)' : 'var(--line)'};background:${sel ? 'color-mix(in srgb, var(--block) 9%, var(--paper))' : 'var(--paper)'}" data-t="${t.code}" aria-pressed="${sel}">
-          <span class="pill block">${t.code}</span><div style="font-weight:600;font-size:.9rem;margin:6px 0">${t.title}</div><div class="bar"><i style="width:${pct(done, t.n)}%"></i></div><div class="muted small" style="margin-top:4px">${done}/${t.n} done</div></button>`; };
+  const weekOf = new Map(b.lectures.map((l) => [l.code, l.week]));
+  const wkOf = (c) => (OTHER.test(c) ? 'other' : weekOf.get(String(c).split('+')[0].trim()) ?? 'other');
+  const weeks = [...new Set(tps.map((t) => wkOf(t.code)))].sort((x, y) => (x === 'other') - (y === 'other') || x - y);
+  const weekNow = (() => { const today = new Date().toISOString().slice(0, 10); const L = b.lectures.filter((l) => l.date && l.date <= today).sort((x, y) => (x.date < y.date ? 1 : -1)); return L[0]?.week || null; })();
+  let find = '';
+  const card = (t, qst) => { const done = qs.filter((q) => q.lec === t.code && qst[q.id]?.a); const sel = cfg.sel.includes(t.code); const a2 = done.length >= 3 ? done.filter((q) => !qst[q.id].wrongLast).length / done.length : null;
+    return html`<button class="pqcard" data-t="${t.code}" aria-pressed="${sel}" data-k="${(t.code + ' ' + t.title).toLowerCase()}"><span class="row" style="gap:6px"><span class="pill block">${t.code}</span>${a2 != null ? html`<span class="pqacc ${a2 >= 0.8 ? 'g' : a2 >= 0.6 ? 'a' : 'r'}">${Math.round(a2 * 100)}%</span>` : ''}</span>
+      <b>${t.title}</b><span class="bar"><i style="width:${pct(done.length, t.n)}%"></i></span><span class="muted small">${done.length}/${t.n} done</span></button>`; };
+  const quick = () => { const qst = store.qstat(bid); const fresh = qs.filter((q) => !qst[q.id]?.a); const missed = qs.filter((q) => qst[q.id]?.wrongLast); const wk = weekNow ? qs.filter((q) => wkOf(q.lec) === weekNow) : [];
+    return { fresh: { q: shuffle(fresh).slice(0, 20), t: '20 I have not done', d: `${fresh.length} left to try`, i: 'spark', k: '#7A5AA6' }, missed: { q: shuffle(missed).slice(0, 30), t: 'Missed last time', d: `${missed.length} to put right`, i: 'redo', k: '#B3423A' }, week: { q: shuffle(wk).slice(0, 20), t: `This week${weekNow ? ` (week ${weekNow})` : ''}`, d: `${wk.length} questions`, i: 'cal', k: '#3D7EA6' }, rand: { q: shuffle(qs).slice(0, 20), t: 'Random 20', d: 'Any lecture', i: 'shuffle', k: '#4A6650' } }; };
   let stop = null;
 
   function pool() {
@@ -38,17 +45,22 @@ export async function render(el, params) {
     mount(el, html`<header class="phead"><h1>AI practice questions</h1>
       <p class="muted" style="max-width:72ch">${qs.length} new questions from ${tps.length} lectures, written in the style of our doctors' questions. Each answer has its explanation, the slide number, and the picture of that slide.</p></header>
       <div class="note aiq" role="note" style="margin-bottom:16px"><b>✦ Please read: AI-written questions.</b> ${AI_DISCLAIMER}</div>
+      ${(() => { const answered = qs.filter((q) => qst[q.id]?.a); const right = answered.filter((q) => !qst[q.id].wrongLast).length; return html`<div class="pqstats"><div><b>${answered.length}</b><span>of ${qs.length} done</span></div><div><b>${answered.length ? Math.round(right / answered.length * 100) + '%' : '–'}</b><span>right last time</span></div><div><b>${tps.length}</b><span>lectures covered</span></div><a href="#/mistakes"><b>${icon('redo')}</b><span>My mistakes</span></a></div>`; })()}
+      <section class="section"><h2>Start quickly</h2><div class="fcquick">${Object.entries(quick()).filter(([, v]) => v.q.length).map(([k, v]) => html`<button class="fcq" data-quick="${k}" style="--k:${v.k}">${icon(v.i)}<b>${v.t}</b><span>${v.d}</span></button>`)}</div></section>
       <section class="card section stack">
-        <div class="spread"><h2 style="margin:0">1 · Lectures</h2><div class="row"><button class="btn sm" data-all>All</button><button class="btn sm" data-none>Clear</button></div></div>
-        ${groups.map((g) => html`<div class="spread" style="margin-top:4px"><h3 style="margin:0">${g.name}</h3><button class="btn sm" data-g="${g.key}">Select this group</button></div>
-        <div class="grid tight" role="group" aria-label="${g.name}">${g.items.map((t) => card(t, qst))}</div>`)}
+        <div class="spread"><h2 style="margin:0">Or build your own · 1 · Lectures</h2><div class="row"><input class="pqfind" type="search" placeholder="Find a lecture" value="${find}" aria-label="Find a lecture"><button class="btn sm" data-none>Clear</button></div></div>
+        ${weeks.map((w) => { const ts = tps.filter((t) => wkOf(t.code) === w); const all = ts.every((t) => cfg.sel.includes(t.code));
+          return html`<div class="pqweek"><div class="spread"><h3>${w === 'other' ? 'EBM, CDT, PPD' : `Week ${w}`}${w === weekNow ? html` <span class="pill info">this week</span>` : ''}</h3><button class="btn sm" data-wsel="${w}" aria-pressed="${all}">${all ? 'Unselect week' : 'Select week'}</button></div><div class="pqgrid">${ts.map((t) => card(t, qst))}</div></div>`; })}
         <h2 style="margin:8px 0 0">2 · Which questions</h2>
         <div class="chips">${[['all', 'All'], ['new', 'Not done yet'], ['missed', 'Missed last time'], ['star', 'Starred']].map(([k, t]) => html`<button class="chip" data-f="${k}" aria-pressed="${cfg.filter === k}">${t}</button>`)}</div>
         <div class="row"><label class="field" style="max-width:180px">How many<select id="cnt">${[10, 20, 30, 50, 100, 0].map((n) => html`<option value="${n}" ${cfg.count === n ? 'selected' : ''}>${n || 'All'}</option>`)}</select></label>
           <label class="field" style="max-width:240px">Order<select id="ord"><option value="slide" ${cfg.order === 'slide' ? 'selected' : ''}>Lecture order (slide by slide)</option><option value="random" ${cfg.order === 'random' ? 'selected' : ''}>Shuffled</option></select></label></div>
-        <div class="spread"><b>${p.length} questions match</b><button class="btn primary" data-start ${p.length ? '' : 'disabled'}>${icon('play')} Start tutor mode</button></div>
-      </section>`);
+      </section>
+      <div class="pqbar"><span><b>${p.length}</b> questions match <span class="muted small">· ${cfg.sel.length ? `${cfg.sel.length} lecture${cfg.sel.length > 1 ? 's' : ''}` : 'all lectures'}</span></span><button class="btn primary" data-start ${p.length ? '' : 'disabled'}>${icon('play')} Start<span class="pqlong"> tutor mode</span></button></div>`);
+    filt();
   }
+  function filt() { for (const c of el.querySelectorAll('.pqcard')) c.hidden = !!find && !c.dataset.k.includes(find); for (const w of el.querySelectorAll('.pqweek')) w.hidden = ![...w.querySelectorAll('.pqcard')].some((c) => !c.hidden); }
+  function startList(list, title) { const box = document.createElement('div'); el.replaceChildren(box); stop?.(); stop = runQuiz(box, { bid, qs: list, mode: 'tutor', title, onExit: () => { stop?.(); stop = null; setup(); }, onRetry: (w) => startList(w, 'Retry missed questions') }); }
   function start() {
     store.set('aiq:cfg', { ...cfg, sel: pre ? saved.sel : cfg.sel });
     let p = pool();
@@ -61,7 +73,9 @@ export async function render(el, params) {
   setup();
   on(el, 'click', '[data-t]', (e, t) => { const c = t.dataset.t; cfg.sel = cfg.sel.includes(c) ? cfg.sel.filter((x) => x !== c) : [...cfg.sel, c]; setup(); });
   on(el, 'click', '[data-all]', () => { cfg.sel = tps.map((t) => t.code); setup(); });
-  on(el, 'click', '[data-g]', (e, b) => { cfg.sel = groups.find((g) => g.key === b.dataset.g).items.map((t) => t.code); setup(); });
+  on(el, 'click', '[data-wsel]', (e, t) => { const w = t.dataset.wsel; const cs = tps.filter((x) => String(wkOf(x.code)) === w).map((x) => x.code); const all = cs.every((c) => cfg.sel.includes(c)); cfg.sel = all ? cfg.sel.filter((c) => !cs.includes(c)) : [...new Set([...cfg.sel, ...cs])]; setup(); });
+  on(el, 'click', '[data-quick]', (e, t) => { const v = quick()[t.dataset.quick]; if (v?.q.length) startList(v.q, `AI practice · ${v.t}`); });
+  el.addEventListener('input', (e) => { if (e.target.classList.contains('pqfind')) { find = e.target.value.trim().toLowerCase(); filt(); } });
   on(el, 'click', '[data-none]', () => { cfg.sel = []; setup(); });
   on(el, 'click', '[data-f]', (e, t) => { cfg.filter = t.dataset.f; setup(); });
   el.addEventListener('change', (e) => {
