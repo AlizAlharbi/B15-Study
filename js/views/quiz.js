@@ -66,7 +66,7 @@ export function runQuiz(el, opts) {
         ${mode === 'exam' ? html`<button class="btn sm primary" data-submit>Submit</button>` : html`<button class="btn sm" data-exit>Finish</button>`}</div>
     </div>
     <article class="card" aria-live="polite">
-      <div class="meta"><span class="pill block">${q.lec}</span>${mode === 'tutor' && !q.ai && !q.tn ? html`<span class="pill ${tc}" title="How many past papers asked it">${tier}</span>` : ''}${mode === 'tutor' ? flagPills(q) : ''}</div>
+      <div class="meta"><span class="pill block">${q.lec}</span>${mode === 'tutor' && !q.ai && !q.tn && !q.pq ? html`<span class="pill ${tc}" title="How many past papers asked it">${tier}</span>` : ''}${q.pq ? html`<span class="pill" title="Written by the students who presented this session">Student-made</span>` : ''}${mode === 'tutor' ? flagPills(q) : ''}</div>
       <p class="muted small" style="margin:0 0 6px">${q.lecture}</p>
       ${q.imgs?.length ? html`<div class="qimgs">${q.imgs.map((n, k) => html`<button class="qimg" data-zoom="${k}" aria-label="Enlarge picture ${k + 1}"><img data-img="${n}" alt="Station picture ${k + 1}"></button>`)}</div>` : ''}
       <div class="q" id="qstem">${q.stem}</div>
