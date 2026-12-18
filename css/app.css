@@ -1767,3 +1767,54 @@ body.fabc .aifab:hover, body.fabc .aifab:focus-visible { padding: 12px 18px; gap
 .wkb { display: grid; grid-template-columns: 170px minmax(0, 1fr) 110px; gap: 12px; align-items: center; }
 .wkb > span:last-child { text-align: right; }
 @media (max-width: 560px) { .wkb { grid-template-columns: 1fr auto; } .wkb .bar { grid-column: 1 / -1; grid-row: 2; } }
+/* Adaptive test (#/adaptive) */
+.adopts { display: grid; gap: 14px; }
+.adopts .seg { margin-top: 6px; }
+.adwk { display: flex; flex-wrap: wrap; gap: 8px; }
+.adwk .chip[aria-pressed="true"] .muted { color: #fff; opacity: .85; }
+.adgo { border-top: 1px solid var(--line); padding-top: 12px; }
+.adq-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.adq-top > b { margin-inline-end: auto; }
+.addots { letter-spacing: 1px; color: var(--cat); }
+.adtrail { display: inline-flex; flex-wrap: wrap; gap: 3px; max-width: 100%; }
+.adtrail i { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); }
+.adtrail i.bad { background: var(--bad); }
+.adbar { height: 6px; margin-top: 10px; }
+.adbar > i { background: var(--cat); }
+.adhow { margin: 10px 0 0; }
+.adq-foot { margin-top: 12px; align-items: center; }
+.adq-foot .muted { margin-inline-start: auto; }
+@media (hover: none) { .adq-foot .muted { display: none; } }
+.adres { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 22px; align-items: center; margin-top: 12px; }
+.adres-big { font-size: 1.15rem; margin: 6px 0; }
+@media (max-width: 560px) { .adres { grid-template-columns: 1fr; text-align: center; } .adres-ring .ring { margin-inline: auto; } }
+.adpath-w { overflow-x: auto; }
+svg.adpath, svg.adtrend { display: block; width: 100%; min-width: 300px; height: auto; max-height: 260px; }
+.adpath .g, .adtrend .g { stroke: var(--line); stroke-dasharray: 3 3; }
+.adpath text.d, .adtrend text.d { font-size: 10px; fill: var(--muted); }
+.adpath .band { fill: color-mix(in srgb, var(--cat) 14%, transparent); }
+.adpath .lv, .adtrend .lv { fill: none; stroke: var(--cat); stroke-width: 2.5; stroke-linejoin: round; }
+.adpath circle.ok { fill: #4f9a6a; stroke: var(--paper); stroke-width: 1.5; }
+.adpath circle.bad { fill: #c8574a; stroke: var(--paper); stroke-width: 1.5; }
+.adtrend .rng { stroke: color-mix(in srgb, var(--cat) 35%, transparent); stroke-width: 8; stroke-linecap: round; }
+.adtrend .pt { fill: var(--cat); stroke: var(--paper); stroke-width: 2; }
+.adtrend text.v { font-size: 11px; font-weight: 650; fill: var(--ink); text-anchor: middle; }
+.adleg { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 0; }
+.adleg span { display: inline-flex; align-items: center; gap: 6px; }
+.adleg i.lv { width: 18px; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--cat) 25%, transparent); border-top: 2px solid var(--cat); }
+.adleg i.dot { width: 10px; height: 10px; border-radius: 50%; background: #4f9a6a; }
+.adleg i.dot.bad { background: #c8574a; }
+.adsub { display: grid; gap: 10px; }
+.adsub-r { display: grid; grid-template-columns: minmax(150px, 260px) minmax(0, 1fr) 44px; gap: 12px; align-items: center; }
+.adsub-r > b { text-align: right; }
+@media (max-width: 560px) { .adsub-r { grid-template-columns: 1fr auto; } .adsub-r .bar { grid-column: 1 / -1; grid-row: 2; } }
+.card.adlec { flex-wrap: wrap; gap: 8px; padding: 10px 14px; }
+details.adrv { padding: 0; }
+details.adrv > summary { display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; list-style: none; }
+details.adrv > summary::-webkit-details-marker { display: none; }
+.adrv-n { flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--soft); font-weight: 700; font-size: .85rem; }
+.adrv-t { flex: 1; min-width: 0; font-size: .92rem; overflow-wrap: anywhere; }
+.adrv-b { padding: 0 14px 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+.adrv-b .opt { cursor: default; }
+@media (max-width: 560px) { details.adrv > summary { flex-wrap: wrap; } .adrv-t { flex-basis: calc(100% - 40px); } }
+.adpast > summary { cursor: pointer; }
