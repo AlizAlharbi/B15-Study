@@ -1649,3 +1649,25 @@ body.fabc .aifab:hover, body.fabc .aifab:focus-visible { padding: 12px 18px; gap
 .bbinfo { padding: 0 0 10px; color: var(--ink); } .bbrow + .bbrow { border-top: 1px solid var(--line); } .bbrow .labrow { border: 0; }
 .mgin:empty { display: none; }
 .card.link.cmpres { display: flex; }
+/* Teach me: big, sharp lecture slide */
+.teach-card { max-width: 1480px; }
+.teach-learn.has-img .teach-cols { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+@media (max-width: 1100px) { .teach-learn.has-img .teach-cols { grid-template-columns: 1fr; } .teach-fig { position: static; } }
+.teach-learn.stack .teach-fig { max-width: 980px; }
+.teach-zoom { position: relative; border-radius: 12px; overflow: hidden; background: #fff; box-shadow: 0 1px 0 var(--line), 0 8px 24px -14px rgb(0 0 0 / .35); }
+.teach-zoom .teach-img { display: block; border-radius: 0; }
+.teach-sharp { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; opacity: 0; transition: opacity .25s; }
+.teach-fig.is-sharp .teach-sharp { opacity: 1; }
+.teach-fig .teach-sharp:only-child { position: static; height: auto; }
+.teach-ph { display: grid; place-items: center; aspect-ratio: 16 / 9; color: #777; font-size: .9rem; }
+.teach-fig.is-sharp .teach-ph { display: none; }
+.slide-lb { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #0e100f; color: #eee; }
+.slide-lb::backdrop { background: rgb(0 0 0 / .85); }
+.slide-lb[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.slb-bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; flex-wrap: wrap; border-bottom: 1px solid rgb(255 255 255 / .1); }
+.slb-sp { flex: 1; } .slb-z { min-width: 46px; text-align: center; opacity: .8; }
+.slide-lb .btn:not(.primary) { background: rgb(255 255 255 / .08); color: #eee; border-color: rgb(255 255 255 / .18); }
+.slb-stage { overflow: auto; display: grid; place-items: center; padding: 12px; }
+.slb-stage img { display: block; max-width: none; background: #fff; border-radius: 6px; box-shadow: 0 10px 40px rgb(0 0 0 / .5); cursor: zoom-in; }
+.teach-learn.big .teach-fig { max-width: 1200px; } .teach-fig figcaption.spread { align-items: center; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 599px) { .slb-bar { gap: 6px; padding: 8px 10px; } .slb-bar .btn { min-height: 34px; padding: 4px 10px; } .slb-t { font-size: .9rem; } }

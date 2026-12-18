@@ -14,6 +14,20 @@ async function pdfjs() {
   if (!lib) { lib = await import('../../vendor/pdfjs/pdf.min.mjs'); lib.GlobalWorkerOptions.workerSrc = BASE + 'pdf.worker.min.mjs'; }
   return lib;
 }
+// a lecture PDF, opened once per visit and shared (Teach me shows its pages sharp)
+const docs = new Map();
+export function lecturePdf(fileId, gz) {
+  if (!docs.has(fileId)) docs.set(fileId, (async () => { const [P, bytes] = await Promise.all([pdfjs(), fetchPlain(fileId, { gz })]); return P.getDocument({ data: bytes, isEvalSupported: false, standardFontDataUrl: BASE + 'standard_fonts/' }).promise; })().catch((e) => { docs.delete(fileId); throw e; }));
+  return docs.get(fileId);
+}
+// one page as an image `pxW` pixels wide (an object URL)
+export async function pageImage(doc, n, pxW) {
+  const pg = await doc.getPage(n); const v1 = pg.getViewport({ scale: 1 }); const vp = pg.getViewport({ scale: pxW / v1.width });
+  const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+  await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+  const blob = await new Promise((r) => c.toBlob(r, 'image/webp', 0.92)) || await new Promise((r) => c.toBlob(r));
+  return { url: URL.createObjectURL(blob), w: c.width, h: c.height };
+}
 export const COLORS = { y: ['Yellow', '#FFE066'], g: ['Green', '#8CE99A'], p: ['Pink', '#FFA8C5'] };
 export const isPdf = (f) => /pdf/i.test(f?.mime || '') || /\.pdf$/i.test(f?.name || '');
 const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();

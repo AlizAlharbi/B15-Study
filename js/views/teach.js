@@ -27,7 +27,15 @@ export async function render(el, params) {
   const slides = notes[code].slides.filter((s) => (s.b?.length || s.one || s.table) && !SKIP.test(plain(s.t)));
   const parts = code.split('+').map((s) => s.trim());
   const qOf = (s) => ai.filter((q) => parts.includes(q.lec) && q.src?.s === s.s);
-  const img = (s) => { const m = D.manifest()?.img || {}; const c = code.replace(/\./g, '-').replace(/\s/g, ''); return [`ai_${c}_${s.s}.webp`, `sl_${c}_${s.s}.webp`].find((n) => m[n]) || null; };
+  const img = (s) => { const m = D.manifest()?.img || {}; const c = code.replace(/\./g, '-').replace(/\s/g, ''); return [`sl_${c}_${s.s}.webp`, `ai_${c}_${s.s}.webp`].find((n) => m[n]) || null; };
+  // The real lecture slide, rendered from the lecture PDF at screen sharpness (page = slide number). The small
+  // picture shows at once; the sharp page covers it when ready, and the next slide is prepared in the background.
+  const slideFile = D.files().find((f) => f.cat === 'Lecture slides' && /\.pdf$/i.test(f.name) && String(f.lec || '').split(',').includes(parts[0]));
+  const sharp = new Map(); let R = null;
+  const pdfDoc = async () => { R ||= await import('./reader.js'); return R.lecturePdf(slideFile.id, !!slideFile.gz); };
+  const figW = () => Math.min(2600, Math.round(Math.max(700, el.querySelector('.teach-fig')?.clientWidth || 900) * Math.max(1, devicePixelRatio || 1) * 1.5));
+  const render1 = async (n) => { if (!slideFile) return null; if (!sharp.has(n)) sharp.set(n, pdfDoc().then((doc) => (n <= doc.numPages ? R.pageImage(doc, n, figW()) : null)).catch(() => null)); return sharp.get(n); };
+  const sharpen = async (n, then) => { const r = await render1(n); const fig = el.querySelector(`.teach-fig[data-pg="${n}"]`); if (r && fig && !fig.querySelector('.teach-sharp')) { const im = new Image(); im.className = 'teach-sharp'; im.alt = `Slide ${n}`; im.src = r.url; im.onload = () => fig.classList.add('is-sharp'); fig.querySelector('.teach-zoom').append(im); } if (then) render1(then); };
   // every bold term of the lecture: the wrong choices of a fill-the-gap line
   const allBold = [...new Set(slides.flatMap((s) => [...(s.b || []), s.one || ''].flatMap(bolds)))];
   const gapOf = (s) => {
@@ -41,7 +49,7 @@ export async function render(el, params) {
   const st = prog[code] || { i: 0, right: 0, seen: 0 }; if (st.i >= steps.length) st.i = 0;
   if (params[1]) { const k = steps.findIndex((x) => x.t === 'learn' && String(x.s.s) === params[1]); if (k >= 0) st.i = k; }
   const save = () => { prog[code] = st; store.set(KEY(bid), prog); };
-  const paced = store.get('ui:teachPace', true); let pace = paced;
+  const paced = store.get('ui:teachPace', true); let pace = paced; let big = store.get('ui:teachBig', false);
   let answered = null; let shown = 0; let outline = false; const gaps = new Map();
 
   // the pieces of a slide, shown one at a time when "one point at a time" is on
@@ -63,8 +71,9 @@ export async function render(el, params) {
     let body;
     if (step.t === 'learn') {
       const s = step.s; const im = img(s); const P = pieces(s); const upto = pace ? Math.max(1, shown) : P.length; const more = upto < P.length;
-      body = html`<article class="card teach-card teach-learn fade-in ${im ? (s.table ? 'has-img stack' : 'has-img') : ''}"><span class="pill">Slide ${s.s} · learn</span><h2 class="teach-h">${plain(s.t)}</h2>
-        <div class="teach-cols">${im ? html`<figure class="teach-fig"><button class="teach-zoom" data-zoom aria-label="Enlarge the slide"><img class="teach-img" data-img="${im}" alt="Slide ${s.s} of ${code}"></button><figcaption class="small muted">The slide · tap to enlarge</figcaption></figure>` : ''}
+      const pic = im || slideFile;
+      body = html`<article class="card teach-card teach-learn fade-in ${pic ? (s.table || big ? 'has-img stack' : 'has-img') : ''} ${big ? 'big' : ''}"><span class="pill">Slide ${s.s} · learn</span><h2 class="teach-h">${plain(s.t)}</h2>
+        <div class="teach-cols">${pic ? html`<figure class="teach-fig" data-pg="${s.s}"><button class="teach-zoom" data-zoom="${s.s}" aria-label="Open the slide full screen">${im ? html`<img class="teach-img" data-img="${im}" alt="Slide ${s.s} of ${code}">` : html`<span class="teach-ph">Loading the slide…</span>`}</button><figcaption class="small muted spread"><span>Slide ${s.s} from the lecture · tap to open it full screen</span>${s.table ? '' : html`<button class="btn ghost sm" data-big>${big ? 'Slide beside the points' : 'Bigger slide'}</button>`}</figcaption></figure>` : ''}
         <div><ol class="teach-pts" aria-live="polite">${P.slice(0, upto).map(piece)}</ol>
           ${more ? html`<div class="row teach-more"><button class="btn" data-more>${icon('right')} Next point <span class="small muted">(${upto}/${P.length})</span></button><button class="btn ghost sm" data-allpts>Show all</button></div>` : ''}
           ${!more && s.self?.length ? html`<div class="teach-self"><b class="small">Ask yourself</b>${s.self.map(([q, a]) => html`<button class="teach-flip" data-flip><span>${plain(q)}</span><span class="ans">${rich(a)}</span></button>`)}</div>` : ''}</div></div>
@@ -102,6 +111,7 @@ export async function render(el, params) {
         <div class="row" style="justify-content:center"><a class="btn primary" href="#/aiq/${encodeURIComponent(parts[0])}">${icon('quiz')} Questions on it</a><a class="btn" href="#/mindmap/${encodeURIComponent(code)}">${icon('route')} Its mind map</a><a class="btn" href="#/flashcards">${icon('cards')} Flashcards</a><button class="btn ghost" data-restart>Start again</button></div></article>`;
     }
     mount(el, html`${head}${body}`); D.hydrate?.(el);
+    if (step.t === 'learn' && slideFile) { const nx = slides[slides.indexOf(step.s) + 1]; sharpen(step.s.s, nx?.s); }
   };
   const go = (i) => { answered = null; shown = 1; st.i = Math.max(0, Math.min(steps.length - 1, i)); save(); draw(); el.querySelector('.teach-card')?.scrollIntoView({ block: 'nearest' }); };
   const next = () => go(st.i + 1);
@@ -119,8 +129,38 @@ export async function render(el, params) {
   on(el, 'click', '[data-outline]', () => { outline = !outline; draw(); });
   on(el, 'click', '[data-jump]', (e, t) => { outline = false; go(steps.findIndex((x) => x.t === 'learn' && x.s === slides[+t.dataset.jump])); });
   on(el, 'change', '[data-pace]', (e, t) => { pace = t.checked; store.set('ui:teachPace', pace); draw(); });
-  on(el, 'click', '[data-zoom]', (e, t) => { const im = t.querySelector('img'); if (!im?.src) return; const d = document.createElement('dialog'); d.className = 'teach-lb'; d.innerHTML = `<img src="${im.src}" alt="${im.alt}"><button class="btn" aria-label="Close">Close</button>`; d.addEventListener('click', () => { d.close(); d.remove(); }); document.body.append(d); d.showModal(); });
+  on(el, 'click', '[data-zoom]', (e, t) => openSlide(+t.dataset.zoom));
+  on(el, 'click', '[data-big]', () => { big = !big; store.set('ui:teachBig', big); sharp.clear(); draw(); });
   on(el, 'click', '[data-restart]', () => { Object.assign(st, { i: 0, right: 0, seen: 0, done: false }); save(); go(0); });
+  // full screen: the slide as big as the screen allows, sharp, with zoom (buttons, ctrl + wheel, double tap) and
+  // ‹ › to look at the slides around it. Esc or Close shuts it.
+  const openSlide = async (n0) => {
+    const nPages = slideFile ? await pdfDoc().then((d) => d.numPages).catch(() => 0) : 0;
+    let n = n0; let z = 1; const cache = new Map();
+    const d = document.createElement('dialog'); d.className = 'slide-lb';
+    d.innerHTML = `<div class="slb-bar"><b class="slb-t"></b><span class="slb-sp"></span><button class="btn sm" data-lz="-1" aria-label="Zoom out">−</button><span class="slb-z small">100%</span><button class="btn sm" data-lz="1" aria-label="Zoom in">+</button><button class="btn sm" data-lfit>Fit</button>${nPages ? '<button class="btn sm" data-lp="-1" aria-label="Previous slide">‹</button><button class="btn sm" data-lp="1" aria-label="Next slide">›</button>' : ''}<button class="btn sm primary" data-lclose>Close</button></div><div class="slb-stage"><img alt=""></div>`;
+    document.body.append(d); d.showModal(); const stage = d.querySelector('.slb-stage'); const img = d.querySelector('img');
+    const fit = (w, h) => Math.min(stage.clientWidth - 24, (stage.clientHeight - 24) * (w / h));
+    const show = async () => {
+      d.querySelector('.slb-t').textContent = `${code} · slide ${n}${nPages ? ` of ${nPages}` : ''}`; d.querySelector('.slb-z').textContent = Math.round(z * 100) + '%';
+      let r = null;
+      if (slideFile && nPages) { const doc = await pdfDoc(); const pg = await doc.getPage(n); const v = pg.getViewport({ scale: 1 }); const cssW = fit(v.width, v.height) * z; const px = Math.min(5200, Math.round(cssW * Math.max(1, devicePixelRatio || 1)));
+        const k = n + ':' + Math.round(px / 200); if (!cache.has(k)) cache.set(k, R.pageImage(doc, n, px)); img.style.width = cssW + 'px'; r = await cache.get(k); }
+      else { const sl = slides.find((x) => x.s === n); const src0 = el.querySelector(`.teach-fig[data-pg="${n}"] img`)?.src; if (src0) { img.src = src0; await img.decode().catch(() => {}); img.style.width = fit(img.naturalWidth || 16, img.naturalHeight || 9) * z + 'px'; } void sl; return; }
+      if (r && d.open) img.src = r.url;
+    };
+    const close = () => { d.close(); d.remove(); for (const p of cache.values()) p.then((r) => r && URL.revokeObjectURL(r.url)).catch(() => {}); };
+    d.addEventListener('close', () => d.remove());
+    d.addEventListener('click', (e) => { const b2 = e.target.closest('button');
+      if (b2?.dataset.lz) { z = Math.max(0.5, Math.min(4, z * (b2.dataset.lz === '1' ? 1.25 : 0.8))); show(); }
+      else if (b2?.hasAttribute('data-lfit')) { z = 1; show(); }
+      else if (b2?.dataset.lp) { n = Math.max(1, Math.min(nPages, n + +b2.dataset.lp)); z = 1; show(); }
+      else if (b2?.hasAttribute('data-lclose') || e.target === stage) close(); });
+    img.addEventListener('dblclick', () => { z = z > 1 ? 1 : 2; show(); });
+    stage.addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); z = Math.max(0.5, Math.min(4, z * (e.deltaY < 0 ? 1.1 : 0.9))); clearTimeout(stage._t); d.querySelector('.slb-z').textContent = Math.round(z * 100) + '%'; img.style.width = (parseFloat(img.style.width) || 800) * (e.deltaY < 0 ? 1.1 : 0.9) + 'px'; stage._t = setTimeout(show, 250); }, { passive: false });
+    d.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight' && nPages) { n = Math.min(nPages, n + 1); z = 1; show(); } else if (e.key === 'ArrowLeft' && nPages) { n = Math.max(1, n - 1); z = 1; show(); } else if (e.key === '+' || e.key === '=') { z = Math.min(4, z * 1.25); show(); } else if (e.key === '-') { z = Math.max(0.5, z * 0.8); show(); } });
+    show();
+  };
   const key = (e) => {
     if (e.target.closest('input,textarea,select') || document.querySelector('dialog[open]')) return;
     if (e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ') { const b2 = el.querySelector('[data-more]') || el.querySelector('[data-next]'); if (b2) { e.preventDefault(); b2.click(); } }
@@ -128,7 +168,7 @@ export async function render(el, params) {
   };
   document.addEventListener('keydown', key);
   shown = 1; draw();
-  return () => document.removeEventListener('keydown', key);
+  return () => { document.removeEventListener('keydown', key); for (const p of sharp.values()) p.then((r) => r && URL.revokeObjectURL(r.url)).catch(() => {}); };
 }
 
 function chooser(el, b, lecs, notes, prog) {
