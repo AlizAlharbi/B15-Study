@@ -47,8 +47,11 @@ export function runQuiz(el, opts) {
 
   function tick() {
     st.left--; const t = $('#tm', el);
-    if (t) { t.textContent = fmtTime(st.left); t.classList.toggle('low', st.left < 300); }
-    if (st.left % 10 === 0) { const pe = $('#pace', el); const pi = paceInfo(); if (pe && pi) { pe.textContent = pi.t; pe.className = 'pill pace ' + pi.cls; } }
+    if (t) { t.textContent = tfmt(st.left); t.classList.toggle('low', st.left < 300); }
+    const t2 = $('#tm2', el); if (t2) t2.textContent = fmtTime(st.left);
+    st.alarms?.forEach((x, k) => { const a2 = $('#al' + k, el); if (a2) a2.textContent = fmtTime(st.left - x); });
+    if (st.alarms?.includes(st.left)) { st.alarms = st.alarms.filter((x) => x !== st.left); ring(); toast('⏰ Alarm: ' + fmtTime(st.left) + ' left', 6000); if (hallOn() && st.panel === 'tools') draw(); }
+    if (st.left % 10 === 0) { const pe = $('#pace', el); const pi = paceInfo(); if (pe && pi) { pe.textContent = pi.t; pe.className = (hallOn() ? '' : 'pill ') + 'pace ' + pi.cls; } }
     for (const m of [30, 10, 5, 1]) if (st.left === m * 60 && opts.seconds > m * 120 && !warned.has(m)) { warned.add(m); const un = qs.filter((q) => !q.short && st.ans[q.id] == null).length; toast(`${m} minute${m > 1 ? 's' : ''} left${un ? ` · ${un} not answered yet` : ''}`, 5000); }
     if (st.left % 15 === 0) persist();
     if (st.left <= 0) { toast('Time is up'); finish(); }
@@ -89,25 +92,71 @@ export function runQuiz(el, opts) {
       })}</div></details>`;
   }
   const hallOn = () => !!opts.hall && mode === 'exam' && !st.done;
-  // Exam-hall look: laid out like the computer-based exam software the college uses (question list down the side,
-  // plain choices with round buttons, a highlighter, a scratch pad, the timer at the top). No colours until submitted.
+  // Exam-hall look: laid out like the computer-based exam software the college uses (Examplify): a dark top bar with
+  // the student, the exam and the clock, Exam controls and a Tool kit; the question list down the left with a filter;
+  // grey answer rows with an eye to cross a choice out; a colour highlighter; timers and alarms, an overview and notes
+  // in the tool kit; Previous / Next in the bottom bar. No colours for right or wrong until submitted.
+  const hms = (x) => { x = Math.max(0, Math.round(x)); return [Math.floor(x / 3600), Math.floor((x % 3600) / 60), x % 60].map((n) => String(n).padStart(2, '0')).join(':'); };
+  const tfmt = (x) => (hallOn() ? hms(x) : fmtTime(x));
+  const SVG = (d) => raw(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`);
+  const I = {
+    timer: SVG('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M10 2h4M12 2v3"/>'),
+    alarm: SVG('<circle cx="12" cy="13" r="7"/><path d="M12 10v3l2 2M5 3 2 6M19 3l3 3"/>'),
+    wrench: SVG('<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" fill="currentColor"/>'),
+    grid: SVG('<path d="M5 5h2v2H5zM11 5h2v2h-2zM17 5h2v2h-2zM5 11h2v2H5zM11 11h2v2h-2zM17 11h2v2h-2zM5 17h2v2H5zM11 17h2v2h-2zM17 17h2v2h-2z" fill="currentColor"/>'),
+    lines: SVG('<path d="M4 6h16M4 10h16M4 14h16M4 18h12"/>'),
+    eye: SVG('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3" fill="currentColor"/>'),
+    eyeOff: SVG('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/>'),
+    flag: SVG('<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>'),
+    plus: SVG('<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>'),
+    dots: SVG('<circle cx="12" cy="5" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="19" r="1.6" fill="currentColor"/>'),
+  };
+  if (st.panel === undefined) st.panel = innerWidth >= 1100 ? 'tools' : null;
+  st.alarms ||= [];
+  const navShow = (x) => { const f = st.filt || 'all'; return f === 'all' || (f === 'un' ? st.ans[x.id] == null : f === 'ans' ? st.ans[x.id] != null : st.flags.has(x.id)); };
+  function hallTop() {
+    const a = store.get('sync:acct', null) || {}; const nm = String(a.name || store.settings().name || 'Student').toUpperCase();
+    return html`<header class="hall-top"><div class="xm-id">${a.badge ? html`<span class="xm-badge">${a.badge}</span>` : ''}<b>${nm}</b><span class="xm-title">${String(opts.title).toUpperCase()}</span></div>
+      ${opts.seconds ? html`<button class="xm-timer" data-hidet title="${st.hideT ? 'Show the time' : 'Hide the time'}">${I.timer}${st.hideT ? html`<span>Show time</span>` : html`<span class="timer" id="tm">${hms(st.left)}</span>`}</button>` : ''}
+      <div class="xm-ctrl"><button class="xm-ctrlb" data-ctrl aria-expanded="${!!st.ctrl}" aria-haspopup="menu">EXAM CONTROLS <span aria-hidden="true">▾</span></button>
+        ${st.ctrl ? html`<div class="xm-menu" role="menu"><button role="menuitem" data-xc="review">Review all questions</button><button role="menuitem" data-xc="flag">${st.flags.has(qs[st.i].id) ? 'Remove flag from this question' : 'Flag this question'}</button>${opts.seconds ? html`<button role="menuitem" data-xc="time">${st.hideT ? 'Show time' : 'Hide time'}</button>` : ''}<button role="menuitem" data-xc="leave">Save and leave (resume later)</button><button role="menuitem" class="xm-sub" data-submit>Submit exam</button></div>` : ''}</div>
+      <button class="xm-kit" data-kit aria-pressed="${!!st.panel}">TOOL KIT ${I.dots}</button></header>`;
+  }
   function hallView() {
-    const q = qs[st.i]; const a = st.ans[q.id];
-    return html`<div class="hall-top"><b>${opts.title}</b><span class="row" style="gap:8px">${opts.seconds ? html`<span class="hall-timer" ${st.hideT ? 'hidden' : ''}>${icon('clock')} <span class="timer" id="tm">${fmtTime(st.left)}</span></span>${st.hideT ? '' : paceHTML()}<button class="btn sm" data-hidet>${st.hideT ? 'Show time' : 'Hide time'}</button>` : ''}<button class="btn sm" data-hl aria-pressed="${!!st.hlOn}" title="Select words in the question to highlight them">${icon('pen')} Highlighter</button><button class="btn sm" data-pad aria-pressed="${!!st.padOn}">${icon('note')} Notes</button><button class="btn sm primary" data-submit>Submit</button></span></div>
-      <div class="hall-body"><nav class="hall-nav" aria-label="Questions">${qs.map((x, k) => html`${partOf(k)?.from === k ? html`<span class="hall-part">${partOf(k).name}</span>` : ''}<button data-go="${k}" class="${k === st.i ? 'cur' : ''}" aria-current="${k === st.i}"><span>${k + 1}</span>${st.ans[x.id] != null ? html`<i class="dot" title="Answered"></i>` : html`<i class="dot no" title="Not answered"></i>`}${st.flags.has(x.id) ? icon('flag') : ''}</button>`)}</nav>
-      <main class="hall-q"><div class="spread small muted"><span>Question ${st.i + 1} of ${qs.length}${partOf(st.i) ? ` · ${partOf(st.i).name}` : ''}</span><button class="btn sm ${st.flags.has(q.id) ? 'primary' : ''}" data-flag aria-pressed="${st.flags.has(q.id)}">${icon('flag')} ${st.flags.has(q.id) ? 'Flagged' : 'Flag for review'}</button></div>
+    const q = qs[st.i]; const a = st.ans[q.id]; const L = q.ch.map((c) => c[0]); const P = st.panel; const pt = partOf(st.i);
+    const pi = paceInfo();
+    return html`${hallTop()}
+      <div class="hall-body ${P ? 'kit' : ''}">
+      <nav class="hall-nav" aria-label="Questions"><div class="xm-filter"><button data-filt aria-expanded="${!!st.filtOpen}">FILTER <span aria-hidden="true">${st.filtOpen ? '‹' : '›'}</span></button>
+        ${st.filtOpen ? html`<div class="xm-fmenu" role="group" aria-label="Show">${[['all', 'All questions'], ['un', 'Not answered'], ['ans', 'Answered'], ['flag', 'Flagged']].map(([k, t]) => html`<button data-filtv="${k}" aria-pressed="${(st.filt || 'all') === k}">${t}</button>`)}</div>` : ''}</div>
+        <div class="xm-nums">${qs.map((x, k) => html`${partOf(k)?.from === k && opts.parts?.length > 1 ? html`<span class="hall-part">${partOf(k).name}</span>` : ''}${navShow(x) || k === st.i ? html`<button data-go="${k}" class="${k === st.i ? 'cur' : ''} ${st.ans[x.id] != null ? 'done' : ''}" aria-current="${k === st.i}" aria-label="Question ${k + 1}${st.ans[x.id] != null ? ', answered' : ''}${st.flags.has(x.id) ? ', flagged' : ''}"><span class="n">${k + 1}</span>${st.flags.has(x.id) ? html`<i class="xm-f">${I.flag}</i>` : ''}</button>` : ''}`)}</div></nav>
+      <main class="hall-q">
+        <div class="xm-qhead"><span class="xm-qn">Question ${st.i + 1}${pt ? html` · ${pt.name}` : ''}</span><button class="xm-flagb" data-flag aria-pressed="${st.flags.has(q.id)}" title="Flag for review (F)">${I.flag} ${st.flags.has(q.id) ? 'Flagged' : 'Flag'}</button></div>
         ${q.imgs?.length ? html`<div class="qimgs">${q.imgs.map((n, k) => html`<button class="qimg" data-zoom="${k}" aria-label="Enlarge picture ${k + 1}"><img data-img="${n}" alt="Picture ${k + 1}"></button>`)}</div>` : ''}
         <div class="q hall-stem" id="qstem">${st.hlStem?.[q.id] ? raw(st.hlStem[q.id]) : q.stem}</div>
-        <div class="hall-opts" role="radiogroup" aria-labelledby="qstem">${q.ch.map(([l, t]) => html`<button class="hall-opt ${st.struck[q.id + l] ? 'struck' : ''}" role="radio" data-opt="${l}" aria-checked="${a === l}"><span class="rd"></span><span class="l">${l}.</span><span class="t">${t}</span><span class="small muted" data-strike="${l}" role="button" aria-label="Cross out ${l}" title="Cross out">${icon('x')}</span></button>`)}</div>
-        ${st.padOn ? html`<label class="field small" style="margin-top:14px">Notes (scratch pad, not marked)<textarea data-padtxt rows="4">${st.pad || ''}</textarea></label>` : ''}
-        <div class="spread hall-foot"><button class="btn" data-prev ${st.i === 0 ? 'disabled' : ''}>${icon('left')} Previous</button><button class="btn primary" data-next>${st.i === qs.length - 1 ? 'Review & submit' : 'Next'} ${icon('right')}</button></div></main></div>`;
+        <div class="xm-anslab">Answers ${L[0]} - ${L[L.length - 1]}</div>
+        <div class="hall-opts" role="radiogroup" aria-labelledby="qstem">${q.ch.map(([l, t]) => html`<div class="xm-row ${a === l ? 'sel' : ''} ${st.struck[q.id + l] ? 'struck' : ''}"><button class="hall-opt" role="radio" data-opt="${l}" aria-checked="${a === l}"><span class="l">${l}</span><span class="t">${t}</span></button><button class="xm-eye" data-strike="${l}" aria-pressed="${!!st.struck[q.id + l]}" aria-label="${st.struck[q.id + l] ? 'Bring back' : 'Cross out'} choice ${l}" title="${st.struck[q.id + l] ? 'Bring this choice back' : 'Cross out this choice'}">${st.struck[q.id + l] ? I.eyeOff : I.eye}</button></div>`)}</div>
+      </main>
+      <button class="xm-tab" data-kit aria-label="${P ? 'Hide' : 'Show'} the tool kit">${P ? '›' : '‹'}</button>
+      ${P ? html`<aside class="xm-panel" aria-label="Tool kit"><div class="xm-ptabs" role="tablist">${[['tools', I.wrench, 'Tools'], ['grid', I.grid, 'All questions'], ['notes', I.lines, 'Notes']].map(([k, ic, t]) => html`<button role="tab" data-pt="${k}" aria-selected="${P === k}" aria-label="${t}" title="${t}">${ic}</button>`)}</div>
+        <div class="xm-pbody">${P === 'tools' ? html`<h4>TIMERS</h4>
+          ${opts.seconds ? html`<div class="xm-line">${I.timer}<span><span id="tm2">${fmtTime(st.left)}</span> Time Remaining</span></div>` : html`<div class="xm-line">${I.timer}<span>Untimed</span></div>`}
+          ${pi ? html`<div class="xm-line">${I.lines}<span id="pace" class="pace ${pi.cls}" title="At 2 minutes a question, how many you have answered against how many you should have by now">${pi.t}</span></div>` : ''}
+          ${st.alarms.map((x, k) => html`<div class="xm-line">${I.alarm}<span id="al${k}">${fmtTime(st.left - x)}</span><button class="xm-x" data-alx="${k}" aria-label="Remove alarm">×</button></div>`)}
+          ${opts.seconds ? (st.alForm ? html`<form class="xm-alf" data-alf><label>Alarm in <input type="number" name="m" min="1" max="${Math.max(1, Math.floor(st.left / 60))}" value="15" inputmode="numeric"> min</label><button class="btn sm primary">Set</button><button type="button" class="btn sm" data-alcancel>Cancel</button></form>` : html`<button class="xm-add" data-aladd>${I.plus} Add alarm</button>`) : ''}
+          <h4>HIGHLIGHTER</h4><p class="xm-hint">Select words in the question, then pick a colour. White takes a highlight off.</p>
+          <h4>EXAM</h4><p class="xm-hint">${qs.length} questions · ${Object.keys(st.ans).length} answered · ${st.flags.size} flagged${opts.seconds ? ` · 2 minutes per question` : ''}</p>`
+        : P === 'grid' ? html`<h4>ALL QUESTIONS</h4><div class="qnav xm-grid">${qs.map((x, k) => html`<button data-go="${k}" class="${st.ans[x.id] != null ? 'ans' : ''} ${st.flags.has(x.id) ? 'flag' : ''} ${k === st.i ? 'cur' : ''}" aria-label="Question ${k + 1}">${k + 1}</button>`)}</div><p class="xm-hint"><i class="lg ans"></i> answered <i class="lg flag" style="margin-left:10px"></i> flagged</p>`
+        : html`<h4>NOTES</h4><textarea data-padtxt rows="12" placeholder="Scratch notes. Not marked, gone when the exam ends.">${st.pad || ''}</textarea>`}</div></aside>` : ''}
+      </div>
+      <footer class="xm-foot"><span>${st.i + 1} OF ${qs.length} QUESTIONS</span><span class="xm-ver">${pt ? pt.name.toUpperCase() : 'B15 STUDY MOCK'}</span><span class="xm-grow"></span><button class="xm-prev" data-prev ${st.i === 0 ? 'disabled' : ''}>Previous</button><button class="xm-next" data-next>${st.i === qs.length - 1 ? 'Review' : 'Next'}</button></footer>`;
   }
   const paceHTML = () => { const p = paceInfo(); return p ? html`<span class="pill pace ${p.cls}" id="pace" title="At 2 minutes a question, how many you have answered against how many you should have by now">${p.t}</span>` : ''; };
   // The review screen before submitting, like the exam software's: every question with its state, jump to any.
   function reviewView() {
     const f = st.rvF || 'all'; const un = qs.filter((q) => !q.short && st.ans[q.id] == null).length;
     const show = (x) => f === 'all' || (f === 'un' ? st.ans[x.id] == null : f === 'flag' ? st.flags.has(x.id) : f === 'unsure' ? st.conf[x.id] && st.conf[x.id] !== 'sure' : true);
-    return html`<div class="card exrev"><div class="spread"><h1 style="font-size:1.4rem;margin:0">Review before you submit</h1>${opts.seconds ? html`<span class="pill">${icon('clock')} <span class="timer" id="tm">${fmtTime(st.left)}</span></span>` : ''}</div>
+    return html`<div class="card exrev"><div class="spread"><h1 style="font-size:1.4rem;margin:0">Review before you submit</h1>${opts.seconds && !hallOn() ? html`<span class="pill">${icon('clock')} <span class="timer" id="tm">${fmtTime(st.left)}</span></span>` : ''}</div>
       <p class="muted" style="margin:6px 0 14px">${qs.length - un} of ${qs.length} answered · ${un} not answered · ${st.flags.size} flagged. Tap a number to go back to it.${opts.seconds ? ' The clock keeps running.' : ''}</p>
       <div class="seg" role="group" aria-label="Show"><button data-rvf="all" aria-pressed="${f === 'all'}">All</button><button data-rvf="un" aria-pressed="${f === 'un'}">Not answered (${un})</button><button data-rvf="flag" aria-pressed="${f === 'flag'}">Flagged (${st.flags.size})</button>${Object.keys(st.conf).length ? html`<button data-rvf="unsure" aria-pressed="${f === 'unsure'}">Not sure / guessing</button>` : ''}</div>
       ${(opts.parts?.length ? opts.parts : [{ from: 0, to: qs.length - 1, name: '' }]).map((p) => { const ks = qs.map((x, k) => k).filter((k) => k >= p.from && k <= p.to && show(qs[k])); return ks.length ? html`${p.name ? html`<h3 style="margin:16px 0 8px">${p.name}</h3>` : ''}<div class="qnav exrev-g" style="margin-top:12px">${ks.map((k) => { const x = qs[k]; return html`<button data-rvgo="${k}" class="${st.ans[x.id] != null ? 'ans' : 'un'} ${st.flags.has(x.id) ? 'flag' : ''}" aria-label="Question ${k + 1}${st.ans[x.id] != null ? ', answered ' + st.ans[x.id] : ', not answered'}${st.flags.has(x.id) ? ', flagged' : ''}">${k + 1}<small>${st.ans[x.id] || '–'}</small></button>`; })}</div>` : ''; })}
@@ -115,18 +164,71 @@ export function runQuiz(el, opts) {
       <div class="row small muted" style="margin-top:14px;gap:14px"><span><i class="lg ans"></i> answered</span><span><i class="lg un"></i> not answered</span><span><i class="lg flag"></i> flagged</span></div>
       <div class="spread" style="margin-top:18px"><button class="btn" data-rvback>${icon('left')} Back to the exam</button><button class="btn primary" data-rvsubmit>Submit the exam</button></div></div>`;
   }
-  const draw = () => { if (st.reviewing && !st.done) { el.classList.remove('hall'); mount(el, reviewView()); return; } el.classList.toggle('hall', hallOn()); mount(el, hallOn() ? hallView() : html`<h1 style="font-size:1.4rem">${opts.title}</h1>${qView()}`); hydrate(el); el.querySelector('.hall-nav .cur')?.scrollIntoView?.({ block: 'nearest' }); };
+  const setHallBody = (on2) => document.body.classList.toggle('in-hall', !!on2);
+  const draw = () => {
+    hidePal();
+    if (st.reviewing && !st.done) { el.classList.toggle('hall', hallOn()); setHallBody(hallOn()); mount(el, hallOn() ? html`${hallTop()}<div class="xm-revwrap">${reviewView()}</div>` : reviewView()); return; }
+    el.classList.toggle('hall', hallOn()); setHallBody(hallOn());
+    mount(el, hallOn() ? hallView() : html`<h1 style="font-size:1.4rem">${opts.title}</h1>${qView()}`); hydrate(el);
+    el.querySelector('.hall-nav .cur')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  };
   on(el, 'click', '[data-hidet]', () => { st.hideT = !st.hideT; draw(); });
-  on(el, 'click', '[data-pad]', () => { st.padOn = !st.padOn; draw(); });
-  el.addEventListener('input', (e) => { if (e.target.matches?.('[data-padtxt]')) st.pad = e.target.value; });
-  on(el, 'click', '[data-hl]', () => { st.hlOn = !st.hlOn; draw(); toast(st.hlOn ? 'Highlighter on: select words in the question' : 'Highlighter off'); });
-  // highlighter: wrap the selected words of the question in <mark>; tap a mark to remove it
-  el.addEventListener('pointerup', () => {
-    if (!hallOn() || !st.hlOn) return; const sel = getSelection(); const stem = el.querySelector('.hall-stem');
-    if (!sel || sel.isCollapsed || !stem || !stem.contains(sel.anchorNode) || !stem.contains(sel.focusNode)) return;
-    try { const r = sel.getRangeAt(0); const m = document.createElement('mark'); m.appendChild(r.extractContents()); r.insertNode(m); sel.removeAllRanges(); (st.hlStem ||= {})[qs[st.i].id] = stem.innerHTML; } catch { /* a selection across tags */ }
+  on(el, 'click', '[data-ctrl]', () => { st.ctrl = !st.ctrl; draw(); });
+  on(el, 'click', '[data-xc]', (e, t) => {
+    const k = t.dataset.xc; st.ctrl = false;
+    if (k === 'review') return submit();
+    if (k === 'flag') return el.querySelector('[data-flag]') ? (draw(), el.querySelector('[data-flag]').click()) : draw();
+    if (k === 'time') { st.hideT = !st.hideT; return draw(); }
+    if (k === 'leave') { persist(); toast('Saved. Resume it any time from the Exam simulator.'); if (opts.onLeave) opts.onLeave(); else location.hash = '#/home'; }
   });
-  on(el, 'click', '.hall-stem mark', (e, t) => { if (!st.hlOn) return; t.replaceWith(...t.childNodes); (st.hlStem ||= {})[qs[st.i].id] = el.querySelector('.hall-stem').innerHTML; });
+  on(el, 'click', '[data-kit]', () => { st.panel = st.panel ? null : 'tools'; draw(); });
+  on(el, 'click', '[data-pt]', (e, t) => { st.panel = t.dataset.pt; draw(); });
+  on(el, 'click', '[data-filt]', () => { st.filtOpen = !st.filtOpen; draw(); });
+  on(el, 'click', '[data-filtv]', (e, t) => { st.filt = t.dataset.filtv; st.filtOpen = false; draw(); });
+  on(el, 'click', '[data-aladd]', () => { st.alForm = true; draw(); el.querySelector('[data-alf] input')?.focus(); });
+  on(el, 'click', '[data-alcancel]', () => { st.alForm = false; draw(); });
+  on(el, 'click', '[data-alx]', (e, t) => { st.alarms.splice(+t.dataset.alx, 1); draw(); });
+  el.addEventListener('submit', (e) => {
+    if (!e.target.matches?.('[data-alf]')) return; e.preventDefault();
+    const m = Math.round(+e.target.m.value); if (!(m >= 1) || m * 60 >= st.left) { toast('Pick a time before the exam ends'); return; }
+    st.alarms.push(st.left - m * 60); st.alarms.sort((x, y) => y - x); st.alForm = false; draw(); toast(`Alarm set for ${m} min from now`);
+  });
+  el.addEventListener('input', (e) => { if (e.target.matches?.('[data-padtxt]')) st.pad = e.target.value; });
+  // close the menus on a click elsewhere
+  el.addEventListener('pointerdown', (e) => {
+    if (st.ctrl && !e.target.closest('.xm-ctrl')) { st.ctrl = false; el.querySelector('.xm-menu')?.remove(); el.querySelector('[data-ctrl]')?.setAttribute('aria-expanded', 'false'); }
+    if (!e.target.closest('.xm-pal') && !e.target.closest('.hall-stem')) hidePal();
+  });
+  const ring = () => { try { const ac = new (window.AudioContext || window.webkitAudioContext)(); [0, 0.35, 0.7].forEach((d) => { const o = ac.createOscillator(); const g = ac.createGain(); o.frequency.value = 880; g.gain.value = 0.08; o.connect(g); g.connect(ac.destination); o.start(ac.currentTime + d); o.stop(ac.currentTime + d + 0.2); }); setTimeout(() => ac.close(), 1500); } catch { /* no sound */ } };
+  // Colour highlighter: select words in the question, a palette opens above them; white takes highlights off.
+  const COLS = [['#ff3b3b', 'Red'], ['#f5e03a', 'Yellow'], ['#35e035', 'Green'], ['#1ccdf5', 'Blue'], ['#ff2d87', 'Pink'], ['#ffffff', 'Remove highlight'], ['#cfcfcf', 'Grey']];
+  let pal = null; let palT = null;
+  function hidePal() { pal?.remove(); pal = null; palT = null; }
+  function showPal(rect, target) {
+    hidePal(); pal = document.createElement('div'); pal.className = 'xm-pal'; pal.setAttribute('role', 'toolbar'); pal.setAttribute('aria-label', 'Highlight colour');
+    for (const [c, n] of COLS) { const b2 = document.createElement('button'); b2.dataset.hlc = c; b2.style.setProperty('--c', c); b2.setAttribute('aria-label', n); b2.title = n; pal.append(b2); }
+    el.append(pal); const w = pal.offsetWidth; const x = Math.max(8, Math.min(innerWidth - w - 8, rect.left + rect.width / 2 - w / 2));
+    pal.style.left = x + 'px'; pal.style.top = Math.max(8, rect.top - pal.offsetHeight - 12) + 'px'; palT = target;
+  }
+  const saveStem = () => { const stem = el.querySelector('.hall-stem'); if (stem) (st.hlStem ||= {})[qs[st.i].id] = stem.innerHTML; };
+  el.addEventListener('pointerup', (e) => {
+    if (!hallOn() || e.target.closest('.xm-pal')) return; const stem = el.querySelector('.hall-stem'); if (!stem) return;
+    setTimeout(() => {
+      const sel = getSelection();
+      if (sel && !sel.isCollapsed && stem.contains(sel.anchorNode) && stem.contains(sel.focusNode)) { const r = sel.getRangeAt(0); showPal(r.getBoundingClientRect(), { range: r.cloneRange() }); return; }
+      const m = e.target.closest?.('.hall-stem mark'); if (m) showPal(m.getBoundingClientRect(), { mark: m });
+    }, 0);
+  });
+  el.addEventListener('click', (e) => {
+    const b2 = e.target.closest?.('[data-hlc]'); if (!b2 || !palT) return; const c = b2.dataset.hlc; const stem = el.querySelector('.hall-stem');
+    try {
+      if (palT.mark) { if (c === '#ffffff') palT.mark.replaceWith(...palT.mark.childNodes); else palT.mark.style.setProperty('--hl', c); }
+      else if (c === '#ffffff') { for (const m of [...stem.querySelectorAll('mark')]) if (palT.range.intersectsNode(m)) m.replaceWith(...m.childNodes); }
+      else { const m = document.createElement('mark'); m.style.setProperty('--hl', c); m.appendChild(palT.range.extractContents()); palT.range.insertNode(m); }
+      stem.normalize(); saveStem();
+    } catch { /* a selection across tags */ }
+    getSelection()?.removeAllRanges(); hidePal();
+  });
   on(el, 'click', '[data-zoom]', (e, t) => { const q = qs[st.i]; openViewer(q.imgs.map((n) => ({ src: imgURL(n), cap: q.lecture })), { start: +t.dataset.zoom, title: q.lecture }); });
 
   function answer(l) {
@@ -140,7 +242,7 @@ export function runQuiz(el, opts) {
   function move(d) { clock(); st.i = Math.max(0, Math.min(qs.length - 1, st.i + d)); persist(); draw(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
 
   async function finish() {
-    if (st.done) return; clock(); st.done = true; el.classList.remove('hall'); clearInterval(timer); document.removeEventListener('keydown', key); store.del('exam:active');
+    if (st.done) return; clock(); st.done = true; el.classList.remove('hall'); setHallBody(false); hidePal(); clearInterval(timer); document.removeEventListener('keydown', key); store.del('exam:active');
     const scored = qs.filter(counted);
     if (!scored.length) return opts.onExit?.(); // nothing answered: nothing to mark or save
     let right = 0; const byLec = {};
@@ -263,6 +365,7 @@ export function runQuiz(el, opts) {
   function key(e) {
     if (st.done || st.reviewing || e.target.closest?.('input,textarea,select') || e.metaKey || e.ctrlKey || e.altKey) return;
     if (document.querySelector('dialog[open], .viewer')) return; // a pop-up or the photo viewer has the keyboard
+    if (e.key === 'Escape' && (st.ctrl || st.filtOpen || pal)) { st.ctrl = false; st.filtOpen = false; hidePal(); draw(); return; }
     const k = e.key.toUpperCase();
     if (/^[A-E]$/.test(k) && qs[st.i].ch.some((c) => c[0] === k)) answer(k);
     else if (e.key === 'ArrowRight') move(1); else if (e.key === 'ArrowLeft') move(-1);
@@ -271,6 +374,6 @@ export function runQuiz(el, opts) {
   if (opts.review) { results(opts.review.res); return () => {}; }
   document.addEventListener('keydown', key);
   draw();
-  return () => { clearInterval(timer); persist(); document.removeEventListener('keydown', key); };
+  return () => { clearInterval(timer); persist(); document.removeEventListener('keydown', key); setHallBody(false); hidePal(); };
 }
 export { esc };

@@ -152,7 +152,7 @@ export async function render(el) {
     if (!resume) store.set('exam:active', { sig, qids, title, left: secs, ans: {}, flags: [], i: 0, at: Date.now(), secs, w, examName, parts: parts || null });
     else { const a = store.get('exam:active'); store.set('exam:active', { ...a, qids }); }
     const box = document.createElement('div'); el.replaceChildren(box); window.scrollTo({ top: 0 });
-    stop = runQuiz(box, { bid, qs: list, mode: 'exam', hall: store.settings().hall !== false, seconds: secs, title, sig, weightPerQ: w, examName, parts: parts || null, keepAnswers: true, weekOf, onExit: () => { stop?.(); location.hash = '#/progress'; }, onRetry: retry });
+    stop = runQuiz(box, { bid, qs: list, mode: 'exam', hall: store.settings().hall !== false, seconds: secs, title, sig, weightPerQ: w, examName, parts: parts || null, keepAnswers: true, weekOf, onLeave: () => { stop?.(); stop = null; home(); window.scrollTo({ top: 0 }); }, onExit: () => { stop?.(); location.hash = '#/progress'; }, onRetry: retry });
   }
   function retry(wr) { stop?.(); const b2 = document.createElement('div'); el.replaceChildren(b2); stop = runQuiz(b2, { bid, qs: wr, mode: 'tutor', title: 'Retry missed questions', onExit: () => { location.hash = '#/progress'; } }); }
   async function byIds(ids) { let m = new Map(qs.map((q) => [q.id, q])); if (ids.some((id) => !m.has(id))) for (const q of await loadAI()) m.set(q.id, q); return ids.map((id) => m.get(id)).filter(Boolean); }
