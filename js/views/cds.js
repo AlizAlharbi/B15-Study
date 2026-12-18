@@ -10,13 +10,13 @@ const NAMES = [
   [/knee/i, 'Examination of the knee'], [/introduction/i, 'Introduction to the musculoskeletal examination'], [/hip/i, 'Examination of the hip'],
   [/low back/i, 'Examination of the low back'], [/elbow/i, 'Examination of the elbow and forearm'], [/hand/i, 'Examination of the hand and wrist'],
   [/occupational/i, 'Occupational history'], [/social/i, 'Social and musculoskeletal history in an older patient'], [/history of msk/i, 'History of musculoskeletal disorders'],
-  [/cervical/i, 'Examination of the cervical spine'],
+  [/cervical/i, 'Examination of the cervical spine'], [/shoulder/i, 'Examination of the shoulder'],
 ];
 const nameOf = (d) => (NAMES.find(([re]) => re.test(d.title)) || [, d.title])[1];
 const isCS = (d) => /^(cs\b|communication)/i.test(d.title.trim());
 export const isClinical = (d) => /clinical skills/i.test(d.group || '');
 // which CDS deck goes with an OSCE checklist (used by the OSCE trainer)
-export const deckFor = (decks, exam) => { const k = { 'Hip': /hip/i, 'Knee': /knee/i, 'Elbow': /elbow/i, 'Hand & Wrist': /hand/i, 'Lower Back': /low back/i, 'Cervical': /cervical/i }[exam]; return k ? decks.find((d) => isClinical(d) && !isCS(d) && k.test(d.title)) : null; };
+export const deckFor = (decks, exam) => { const k = { 'Hip': /hip/i, 'Knee': /knee/i, 'Elbow': /elbow/i, 'Hand & Wrist': /hand/i, 'Lower Back': /low back/i, 'Cervical': /cervical/i, 'Shoulder': /shoulder/i }[exam]; return k ? decks.find((d) => isClinical(d) && !isCS(d) && k.test(d.title)) : null; };
 
 export async function render(el, params) {
   const past = await D.data('past').catch(() => null);
