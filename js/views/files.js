@@ -5,7 +5,7 @@ import * as store from '../store.js';
 import { blobURL, fetchPlain } from '../crypto.js';
 import { makeZip } from '../zip.js';
 import { html, mount, icon, on, $, $$, fmtSize, toast, debounce, dialog } from '../ui.js';
-import { emptyState, block } from './common.js';
+import { emptyState, block, TYPE_COLOR } from './common.js';
 import * as S from '../slides.js';
 
 const pretty = (n) => n.replace(/\.[^.]+$/, '').replace(/_/g, ' ');
@@ -24,6 +24,7 @@ export async function render(el, params = []) {
   let q = ''; let cat = params[0] === 'new' && fresh.size ? '__new' : ''; let wsel = 0; let selecting = false; const sel = new Set();
   // EBM, CDT and PPD sessions are themes across the year: they get their own group, not a week.
   const THEME = /^(EBM|CDT|PPD)\b/;
+  const themeOf = (f) => (THEME.exec(f.note || '') || [])[1] || '';
   const weekOf = (f) => { const w = f.week || Math.min(...(f.lec || '').split(',').map((c) => wk.get(c)).filter(Boolean)); return Number.isFinite(w) ? w : null; };
   mount(el, html`
     <header class="phead"><h1>Files</h1><p class="muted">${D.isFree() ? `${all.length} lecture and slide files. Tap one to preview it.` : `${all.length} study files: summaries, test banks, lab guides and the original papers. Tap one to preview it.`}</p></header>
@@ -65,13 +66,13 @@ export async function render(el, params = []) {
     const groups = new Map(); for (const f of fs) (groups.get(f.order) || groups.set(f.order, []).get(f.order)).push(f);
     const card = (f) => html`<button class="fcard ${selecting ? 'selecting' : ''} ${sel.has(f.id) ? 'on' : ''}" data-f="${f.id}" ${selecting ? `aria-pressed="${sel.has(f.id)}"` : ''}>${selecting ? html`<span class="fchk" aria-hidden="true">${icon('check')}</span>` : ''}
         <span class="fprev">${fresh.has(f.id) ? html`<span class="fnew">${fresh.get(f.id)}</span>` : ''}${f.thumb ? html`<img class="ph" data-t="${f.thumb}" alt="">` : html`<span class="fext">${f.name.split('.').pop().toUpperCase()}</span>`}</span>
-        <span class="fmeta"><b>${f.lec && f.note ? f.note : pretty(f.name)}</b>${f.lec && f.note ? html`<small class="muted" title="${f.name}">${f.name}</small>` : ''}<small>${f.name.split('.').pop().toUpperCase()} · ${fmtSize(f.size)}${f.pages ? ` · ${f.pages} pages` : ''}</small></span>
+        <span class="fmeta">${themeOf(f) ? html`<span class="ftag" style="--c:${TYPE_COLOR[themeOf(f)]}">${themeOf(f)}</span>` : ''}<b>${themeOf(f) ? f.note.replace(THEME, '').replace(/^\s*·\s*/, '') : f.lec && f.note ? f.note : pretty(f.name)}</b>${themeOf(f) ? html`<small class="muted" title="${f.name}">${weekOf(f) ? `Week ${weekOf(f)} · ` : ''}${f.name}</small>` : f.lec && f.note ? html`<small class="muted" title="${f.name}">${f.name}</small>` : ''}<small>${f.name.split('.').pop().toUpperCase()} · ${fmtSize(f.size)}${f.pages ? ` · ${f.pages} pages` : ''}</small></span>
       </button>`;
     const body = (g) => {
       const byW = new Map(); let any = false;
       for (const f of g) { const w = weekOf(f); if (Number.isFinite(w)) any = true; const k = THEME.test(f.note || f.name) ? 98 : Number.isFinite(w) ? w : 99; (byW.get(k) || byW.set(k, []).get(k)).push(f); }
       if (!any) return html`<div class="fgrid">${g.map(card)}</div>`;
-      return html`${[...byW].sort((x, y) => x[0] - y[0]).map(([w, fl]) => html`<div class="fweek"><h3>${w === 99 ? 'Other' : w === 98 ? 'EBM, CDT, PPD' : 'Week ' + w} <span class="muted small">${fl.length}</span>${selecting ? html` <button class="btn ghost sm" data-sw="${fl.map((f) => f.id).join(',')}">${fl.every((f) => sel.has(f.id)) ? 'Unselect week' : 'Select week'}</button>` : ''}</h3><div class="fgrid">${fl.sort((x, y) => (x.lec || x.name).localeCompare(y.lec || y.name, 'en', { numeric: true })).map(card)}</div></div>`)}`;
+      return html`${[...byW].sort((x, y) => x[0] - y[0]).map(([w, fl]) => html`<div class="fweek"><h3>${w === 99 ? 'Other' : w === 98 ? 'EBM, CDT, PPD' : 'Week ' + w} <span class="muted small">${fl.length}</span>${selecting ? html` <button class="btn ghost sm" data-sw="${fl.map((f) => f.id).join(',')}">${fl.every((f) => sel.has(f.id)) ? 'Unselect week' : 'Select week'}</button>` : ''}</h3><div class="fgrid">${fl.sort((x, y) => (w === 98 ? (weekOf(x) || 0) - (weekOf(y) || 0) : 0) || (x.lec || x.note || x.name).localeCompare(y.lec || y.note || y.name, 'en', { numeric: true })).map(card)}</div></div>`)}`;
     };
     mount(list, fs.length ? html`${[...groups].map(([, g]) => html`<section class="section"><div class="spread"><h2>${g[0].cat.replace(/_/g, ' ')} <span class="count-pill">${g.length}</span></h2>${selecting ? html`<button class="btn sm" data-sa="${g[0].order}">${g.every((f) => sel.has(f.id)) ? 'Unselect all' : 'Select all'}</button>` : ''}</div>
       ${body(g)}</section>`)}` : html`<p class="muted" style="margin-top:24px">No files match.</p>`);

@@ -539,6 +539,7 @@ h3 { font-family: var(--font); font-weight: 650; }
 .fcard:hover .fprev { transform: translateY(-3px); box-shadow: 0 14px 30px -14px rgba(0,0,0,.35); }
 .fcard:active .fprev { transform: scale(.98); }
 .fext { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 800; color: var(--muted); letter-spacing: .08em; }
+.ftag { justify-self: start; display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: .7rem; font-weight: 700; letter-spacing: .04em; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
 .fmeta b { display: block; font-size: .92rem; font-weight: 620; line-height: 1.3; }
 .fmeta small { color: var(--muted); font-size: .78rem; }
 dialog.fdlg { width: min(94vw, 520px); }

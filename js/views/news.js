@@ -8,7 +8,7 @@ import { block, questions, emptyState, qFoot, reportMistake } from './common.js'
 import { preview } from './files.js';
 import { runQuiz } from './quiz.js';
 
-const fname = (f) => (f.lec && f.note ? f.note : f.name.replace(/\.[^.]+$/, '').replace(/_/g, ' '));
+const fname = (f) => (f.note && (f.lec || /^(EBM|CDT|PPD)\b/.test(f.note)) ? f.note : f.name.replace(/\.[^.]+$/, '').replace(/_/g, ' '));
 const dayOf = (at) => (/^\d{4}-\d\d-\d\d$/.test(at) ? at : localISO(new Date(at)));
 const stamp = (at) => (/^\d{4}-\d\d-\d\d$/.test(at) ? `${at}T00:00:00.000Z` : at);
 const Q_WHAT = { key: ['Answer changed', 'bad'], added: ['New question', 'ok'], edited: ['Question reworded', 'info'], why: ['Explanation updated', 'info'], removed: ['Question removed', ''] };
