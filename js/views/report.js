@@ -12,7 +12,7 @@ export function weekStats(bid, end = localISO()) {
   const secs = log.reduce((a, e) => a + (e.secs || 0), 0);
   const ck = store.get(`check:${bid}`, {}); const studied = Object.values(ck).filter((c) => c?.s && c.sAt && inW(c.sAt)).length; const revised = Object.values(ck).filter((c) => c?.r && c.rAt && inW(c.rAt)).length;
   const exams = store.results(bid).filter((r) => tsIn(r.at));
-  const byLec = {}; for (const e of log) { const x = byLec[e.lec] || (byLec[e.lec] = { n: 0, r: 0 }); x.n++; if (e.ok) x.r++; }
+  const byLec = {}; for (const e of log) { if (!e.lec) continue; const x = byLec[e.lec] || (byLec[e.lec] = { n: 0, r: 0 }); x.n++; if (e.ok) x.r++; }
   const weak = Object.entries(byLec).filter(([, x]) => x.n >= 3).sort((a, c) => a[1].r / a[1].n - c[1].r / c[1].n).slice(0, 3);
   return { start, end, q, f, active, acc: log.length ? pct(log.filter((e) => e.ok).length, log.length) : null, logged: log.length, secs, studied, revised, exams, weak };
 }
