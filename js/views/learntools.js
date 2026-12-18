@@ -21,9 +21,9 @@ export async function render(el, rest, ctx) {
   const title = (c) => b.lectures.find((l) => l.code === c)?.title || c;
   if (v === 'nerves') return nerves(el, await D.need('nerves'), bid);
   if (v === 'muscles') return muscles(el, await D.need('muscles'), bid);
-  if (v === 'dermatomes') return derm(el, await D.need('derm'), await D.data('dermmap').catch(() => null));
+  if (v === 'dermatomes') return derm(el, await D.need('derm'), await D.data('dermmap').catch(() => null), bid);
   if (v === 'labvalues') return labs(el, await D.need('labvalues'));
-  if (v === 'pathways') return pathways(el, await D.need('pathways'), rest?.[0]);
+  if (v === 'pathways') return pathways(el, await D.need('pathways'), rest?.[0], bid);
   if (v === 'compare') return compare(el, await D.need('notes'), b, title);
   if (v === 'mindmap') return mindmap(el, await D.need('notes'), b, rest?.[0]);
 }
@@ -121,7 +121,7 @@ export function runMini(el, name, qs, explain, back, onDone) {
   const step = () => {
     if (i >= qs.length) { onDone?.(right, qs.length); mount(el, html`<div class="card" style="text-align:center"><div class="ring" style="--p:${pct(right, qs.length)};margin:8px auto 14px"><div>${pct(right, qs.length)}%</div></div><h1 style="font-size:1.5rem">${right} / ${qs.length}</h1><div class="row" style="justify-content:center"><button class="btn primary" data-again>${icon('refresh')} Again</button><button class="btn" data-back>Back</button></div></div>${miss.length ? html`<section class="section"><h2>Missed</h2><div class="stack">${miss.map((x) => html`<div class="card small"><b>${x.q}</b><br>Answer: ${x.a}</div>`)}</div></section>` : ''}`); return; }
     const x = qs[i];
-    mount(el, html`<div class="spread"><b>${name} · ${i + 1}/${qs.length}</b><span class="pill ok">${right} right</span></div><article class="card section"><p class="q">${x.q}</p><div class="opts">${x.ch.map((c) => html`<button class="opt" data-c="${c}"><span class="t">${c}</span></button>`)}</div><div id="mx"></div></article>`);
+    mount(el, html`<div class="spread"><b>${name} · ${i + 1}/${qs.length}</b><span class="pill ok">${right} right</span></div><article class="card section"><div class="q">${x.q}</div><div class="opts">${x.ch.map((c, j) => html`<button class="opt" data-c="${c}"><span class="l">${"ABCDEF"[j]}</span><span class="t">${c}</span></button>`)}</div><div id="mx"></div></article>`);
   };
   el.onclick = (e) => {
     const t = e.target.closest('button'); if (!t) return; const x = qs[i];
@@ -290,7 +290,7 @@ function dmapSVG(M, labels) {
   const cap = Object.entries(xs).map(([v, arr]) => `<text class="dzc" x="${arr.reduce((p, q) => p + q, 0) / arr.length}" y="${M.h + Math.max(11, M.w / 40) + 6}" style="font-size:${Math.max(11, M.w / 40)}px">${v === 'a' ? 'Front' : 'Back'}</text>`).join('');
   return `<svg class="dsvg2" viewBox="0 0 ${M.w} ${M.h + Math.max(11, M.w / 40) + 12}" role="img" aria-label="Dermatome map traced from the lecture figure">${paths}${M.o.map((d) => `<path class="dzo" d="${d}"/>`).join('')}${lab}${cap}</svg>`;
 }
-function derm(el, Dm, DM) {
+function derm(el, Dm, DM, bid) {
   let limb = store.get('ui:dmLimb', 'upper'); let labels = true; let fig = false; let sel = null;
   const L = { upper: 'Upper limb', lower: 'Lower limb' };
   const rootsOf = () => (DM?.[limb] ? [...new Set(Object.keys(DM[limb].p).map((k) => k.slice(1)))].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)) : Dm[limb].dermatomes.map((x) => x[0]));
@@ -301,31 +301,53 @@ function derm(el, Dm, DM) {
       ${my.length ? html`<p><span class="muted small">Movements with ${r}</span><br>${my.map((m) => html`<span class="dmtag">${m[0]} <small>${m[1].replace(/\s*\(.*\)$/, '')}</small></span>`)}</p>` : ''}
       ${rf.length ? html`<p><span class="muted small">Reflex</span><br>${rf.map((m) => html`<span class="dmtag">${m[0]} <small>${m[1]}</small></span>`)}</p>` : ''}</div>`;
   };
+  const best = () => store.getMap('learn', bid)['dm:' + limb]?.best ?? null;
+  const ladder = () => { const d = Dm[limb]; const rs = [...new Set([...d.dermatomes.map((x) => x[0]), ...d.myotomes.flatMap((m) => ORDER.filter((r) => inRange(m[1], r)))])].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
+    return rs.map((r) => ({ r, skin: d.dermatomes.find((x) => x[0] === r)?.[1], my: d.myotomes.filter((m) => inRange(m[1], r)).map((m) => m[0]), rf: d.reflexes.filter((m) => inRange(m[1], r)).map((m) => m[0]) })); };
   let mq = null;
   const draw = () => {
     const d = Dm[limb]; const M = DM?.[limb]; const im = M && D.manifest()?.img?.[M.fig.img] ? M.fig.img : null;
     mount(el, html`<div class="phead"><h1>Dermatomes & myotomes</h1><p class="muted">The map is traced from the lecture's own figure (${M ? src(M.fig.lec, M.fig.s) : srcs(d.refs)}), front and back, so every border is where the lecture puts it. Tap an area.</p></div>
       <div class="spread"><div class="seg" role="group" aria-label="Limb">${Object.entries(L).map(([k, t]) => html`<button data-limb="${k}" aria-pressed="${limb === k}">${t}</button>`)}</div>
-        <span class="row"><button class="btn" data-labels aria-pressed="${labels}">${labels ? 'Hide labels' : 'Show labels'}</button>${im ? html`<button class="btn" data-fig aria-pressed="${fig}">${icon('image')} ${fig ? 'Hide' : 'Show'} the lecture figure</button>` : ''}<button class="btn primary" data-mapquiz>${icon('target')} Find it on the map</button><button class="btn" data-quiz>${icon('play')} Quiz (10)</button></span></div>
+        <span class="row"><button class="btn" data-labels aria-pressed="${labels}">${labels ? 'Hide labels' : 'Show labels'}</button>${im ? html`<button class="btn" data-fig aria-pressed="${fig}">${icon('image')} ${fig ? 'Hide' : 'Show'} the lecture figure</button>` : ''}<button class="btn primary" data-mapquiz>${icon('target')} Find it on the map</button><button class="btn" data-quiz>${icon('play')} Quiz (10)${best() != null ? html` <span class="pqacc ${best() >= 80 ? 'g' : best() >= 50 ? 'a' : 'r'}">best ${best()}%</span>` : ''}</button></span></div>
       ${d.note ? html`<p class="note warn small section">${d.note}</p>` : ''}
       <section class="section dmap2 ${mq ? 'quiz' : ''} ${sel ? 'hassel' : ''}">
         <div class="dmap2-fig">${M ? raw(dmapSVG(M, labels && !mq)) : raw(MAPS[limb](d))}${fig && im ? html`<figure class="dmap2-orig"><img data-img="${im}" alt="The lecture figure"><figcaption class="small muted">The lecture figure · ${M.fig.lec} slide ${M.fig.s}</figcaption></figure>` : ''}</div>
         <aside class="dmap2-side"><div class="dmap-roots">${rootsOf().map((r) => html`<button class="chip" data-root="${r}" style="--rc:${RCX[r] || '#888'}" aria-pressed="${sel === r}"><i></i>${r}</button>`)}</div>
           <div id="dminfo" class="dmap2-info">${mq ? '' : sel ? card(sel) : html`<p class="muted small" style="margin:0">Tap an area or a root to see where it is, the lecture's test spot, and its movements and reflex.</p>`}</div></aside>
       </section>
-      <details class="hacks section"><summary>${icon('spark')} Memory hacks <span class="muted small">(${DHACK[limb].length})</span></summary><ul>${DHACK[limb].map(([t, w]) => html`<li>${t} <span class="muted small">· ${w}</span></li>`)}</ul>${story(d, limb) ? html`<p class="muted small" style="margin:8px 0 0">For the myotomes there is a story further down.</p>` : ''}</details>
+      <details class="hacks section"><summary>${icon('spark')} Memory hacks <span class="muted small">(${DHACK[limb].length})</span></summary><ul>${DHACK[limb].map(([t, w]) => html`<li>${t} <span class="muted small">· ${w}</span></li>`)}</ul>${d.why ? html`<p style="margin:10px 0 4px"><b>Why the map looks like this</b> <span class="muted small">(it is easier to remember once you know)</span></p><ul>${d.why.map(([t, l, s2]) => html`<li>${t} <span class="small">${src(l, s2)}</span></li>`)}</ul>` : ''}${story(d, limb) ? html`<p class="muted small" style="margin:8px 0 0">For the myotomes there is a story further down.</p>` : ''}</details>
+      <section class="section"><div class="spread"><h2 style="margin:0">One root at a time</h2><button class="btn sm" data-dmcover aria-pressed="false">${icon('eye')} Cover the answers</button></div><p class="small muted" style="margin:4px 0 10px">Every root the lecture names for the ${L[limb].toLowerCase()}, with its skin, movements and reflex side by side. Cover the answers and say them aloud.</p>
+        <div class="tablewrap"><table class="dmtable"><thead><tr><th>Root</th><th>Skin (test spot)</th><th>Movement</th><th>Reflex</th></tr></thead><tbody>${ladder().map((x) => html`<tr style="--rc:${RCX[x.r] || '#999'}"><th><i></i>${x.r}</th><td><span class="dmc">${x.skin || '–'}</span></td><td><span class="dmc">${x.my.join(', ') || '–'}</span></td><td><span class="dmc">${x.rf.join(', ') || '–'}</span></td></tr>`)}</tbody></table></div>
+        <p class="small muted" style="margin:6px 0 0">From ${srcs(d.refs)}. A movement or reflex with more than one root shows under each.</p></section>
+      ${d.cases ? html`<section class="section"><div class="spread"><h2 style="margin:0">Root lesions: which root, which disc?</h2><button class="btn primary sm" data-cases>${icon('steth')} Test me (${d.cases.length * 2})</button></div>
+        <p class="note small" style="margin:8px 0 10px"><b>The rule:</b> ${d.rule[0]} <span class="small">${src(d.rule[1], d.rule[2])}</span></p>
+        <div class="tapgrid casegrid">${d.cases.map((c) => html`<button class="tap dmcase" data-flip><b>${c.clue}</b><span class="ans">${c.root} root · ${c.disc} disc</span></button>`)}</div>
+        ${d.flag ? html`<p class="note warn small section">${d.flag[0]} <span class="small">${src(d.flag[1], d.flag[2])}</span></p>` : ''}
+        <p class="small muted" style="margin:6px 0 0">From ${srcs([...new Map(d.cases.flatMap((c) => c.refs).map((r) => [r.lec + '/' + r.s, r])).values()])}</p></section>` : ''}
       <section class="section"><h2>Dermatomes (skin)</h2><div class="tapgrid">${d.dermatomes.map(([r, a]) => html`<button class="tap" data-flip><b>${a}</b><span class="ans">${r}</span></button>`)}</div></section>
       <section class="section"><h2>Myotomes (movement)</h2><div class="tapgrid">${d.myotomes.map(([m, r]) => html`<button class="tap" data-flip><b>${m}</b><span class="ans">${r}</span></button>`)}</div></section>
       ${story(d, limb)}
-      <section class="section"><h2>Reflexes</h2><div class="tapgrid">${d.reflexes.map(([m, r]) => html`<button class="tap" data-flip><b>${m}</b><span class="ans">${r}</span></button>`)}</div></section>`);
+      <section class="section"><h2>Reflexes</h2><div class="tapgrid">${d.reflexes.map(([m, r]) => html`<button class="tap" data-flip><b>${m}</b><span class="ans">${r}</span></button>`)}</div></section>
+      ${Dm.trunk ? html`<section class="section"><h2>Trunk landmarks</h2><p class="small muted" style="margin:-4px 0 10px">The key sensory points on the trunk, ${srcs(Dm.trunk.refs)}.</p><div class="tapgrid">${Dm.trunk.points.map(([r, a]) => html`<button class="tap" data-flip><b>${a}</b><span class="ans">${r}</span></button>`)}</div></section>` : ''}`);
     paint(); D.hydrate(el);
   };
   const paint = () => { for (const z of el.querySelectorAll('.dz, .dzl')) z.classList.toggle('on', !!sel && z.dataset.r === sel); };
   const info = (h) => mount(el.querySelector('#dminfo'), h);
   const quiz = () => {
-    const d = Dm[limb]; const rows = [...d.dermatomes.map(([r, a]) => ({ q: `Which root supplies the skin of: ${a.toLowerCase()}?`, a: r, pool: d.dermatomes.map((x) => x[0]) })), ...d.dermatomes.map(([r, a]) => ({ q: `Where is the ${r} dermatome tested?`, a, pool: d.dermatomes.map((x) => x[1]) })), ...d.myotomes.map(([m, r]) => ({ q: `Which root(s) for ${m.toLowerCase()}?`, a: r, pool: d.myotomes.map((x) => x[1]) }))];
+    const d = Dm[limb]; const rows = [...d.dermatomes.map(([r, a]) => ({ q: `Which root supplies the skin of: ${a.toLowerCase()}?`, a: r, pool: d.dermatomes.map((x) => x[0]) })), ...d.dermatomes.map(([r, a]) => ({ q: `Where is the ${r} dermatome tested?`, a, pool: d.dermatomes.map((x) => x[1]) })), ...d.myotomes.map(([m, r]) => ({ q: `Which root(s) for ${m.toLowerCase()}?`, a: r, pool: d.myotomes.map((x) => x[1]) })),
+      ...d.reflexes.map(([m, r]) => ({ q: `Which roots does the ${m.toLowerCase()} reflex test?`, a: r, pool: [...Dm.upper.reflexes, ...Dm.lower.reflexes].map((x) => x[1]) })),
+      ...(Dm.trunk?.points || []).map(([r, a]) => ({ q: `Which dermatome is at the ${a.toLowerCase()}?`, a: r, pool: Dm.trunk.points.map((x) => x[0]) }))];
     const qs = shuffle(rows).slice(0, 10).map((x) => ({ ...x, ch: shuffle([x.a, ...shuffle([...new Set(x.pool.filter((p) => p !== x.a))]).slice(0, 3)]) }));
-    runMini(el, `${L[limb]} roots`, qs, () => html`<span class="small">From ${srcs(Dm[limb].refs)}</span>`, () => { el.onclick = null; draw(); });
+    runMini(el, `${L[limb]} roots`, qs, () => html`<span class="small">From ${srcs(Dm[limb].refs)}${Dm.trunk ? html` and ${srcs(Dm.trunk.refs)}` : ''}</span>`, () => { el.onclick = null; draw(); },
+      (r, n) => { const p0 = Math.round((100 * r) / n); const o = best(); if (o == null || p0 > o) store.setIn('learn', bid, 'dm:' + limb, { best: p0, at: Date.now() }); });
+  };
+  const cases = () => {
+    const d = Dm[limb]; const roots = d.cases.map((c) => c.root); const discs = d.cases.map((c) => c.disc);
+    const qs = shuffle(d.cases.flatMap((c) => [{ q: `${c.clue} Which root?`, a: c.root, ch: shuffle([...new Set([c.root, ...shuffle(roots.filter((x) => x !== c.root)), ...ORDER.filter((x) => x[0] === c.root[0] && x !== c.root)])].slice(0, 4)), c },
+      { q: `${c.clue} The ${c.root} root is caught. Which disc?`, a: c.disc, ch: shuffle([c.disc, ...discs.filter((x) => x !== c.disc)]).slice(0, 4), c }]));
+    for (const q of qs) if (!q.ch.includes(q.a)) q.ch[0] = q.a;
+    runMini(el, 'Root lesions', qs, (x) => html`${d.rule[0]} <span class="small">${srcs(x.c.refs)}</span>`, () => { el.onclick = null; draw(); });
   };
   const askNext = () => {
     if (!mq.left.length) { const r0 = mq.right; const n0 = mq.n; mq = null; sel = null; draw(); info(html`<p style="margin:0"><b>${r0} / ${n0}</b> found on the map.</p>`); return; }
@@ -347,6 +369,9 @@ function derm(el, Dm, DM) {
   on(el, 'click', '.mstory.cover .mroot', (e, t) => t.classList.toggle('show'));
   on(el, 'click', '[data-flip]', (e, t) => t.classList.toggle('on'));
   on(el, 'click', '[data-quiz]', quiz);
+  on(el, 'click', '[data-cases]', cases);
+  on(el, 'click', '[data-dmcover]', (e, t) => { const c = t.getAttribute('aria-pressed') !== 'true'; t.setAttribute('aria-pressed', String(c)); t.closest('section').classList.toggle('dmcov', c); });
+  on(el, 'click', '.dmcov .dmc', (e, t) => t.classList.toggle('show'));
 }
 
 // ------------------------------------------------------------------ lab values
@@ -369,32 +394,97 @@ function labs(el, Lb) {
 }
 
 // ------------------------------------------------------------------ pathways
-function pathways(el, P, which) {
+// Every chain is from the lecture notes, a slide on each step. Four ways to use one: walk through it (with the slide
+// picture of the step you are on), put it in order, find the missing link, and "what comes next?". Mixed quizzes run
+// across all of them. Scores live in the synced map learn:<block> as pw:<id> = {slips, at} (best order run).
+const PWG = { 'Nerve and muscle': '#3D7EA6', Pain: '#B8505B', 'Circulation and shock': '#C0713B', 'Bone and minerals': '#4A6650', 'Purines and gout': '#7B5EA7' };
+const stLec = (p, st) => st[3] || p.lec;
+function pwQuiz(P, kind, only) {
+  const pool = only ? [only] : P; const qs = [];
+  for (const p of shuffle(pool.slice())) {
+    const idx = kind === 'next' ? p.steps.slice(0, -1).map((x, i) => i) : p.steps.map((x, i) => i);
+    for (const i of (only ? shuffle(idx) : [pick(idx)])) {
+      const ans = kind === 'next' ? p.steps[i + 1] : p.steps[i];
+      // wrong choices: for 'next', the other steps of the same chain (the real test); for a gap, steps of other chains in the group
+      const own = kind === 'next' ? p.steps.filter((x) => x !== ans && x !== p.steps[i]).map((x) => x[0]) : [];
+      const grp = P.filter((x) => x !== p && x.grp === p.grp).flatMap((x) => x.steps.map((y) => y[0]));
+      const wrong = [...new Set([...shuffle(own), ...shuffle(grp)])].filter((x) => x !== ans[0]).slice(0, 3);
+      const q = kind === 'next' ? `${p.title}: what comes right after “${p.steps[i][0]}”?`
+        : html`<b>${p.title}</b>: what fills the gap?<ol class="pwq">${p.steps.map((x, j) => html`<li class="${j === i ? 'gap' : ''}">${j === i ? '?' : x[0]}</li>`)}</ol>`;
+      qs.push({ q, a: ans[0], ch: shuffle([ans[0], ...wrong]), why: ans[1], lec: stLec(p, ans), s: ans[2] });
+    }
+    if (qs.length >= 10) break;
+  }
+  return qs.slice(0, only ? 99 : 10);
+}
+function pathways(el, P, which, bid) {
+  const KEY = 'learn'; const sc = () => store.getMap(KEY, bid);
+  const explain = (x) => html`${x.why || ''} <span class="small">${src(x.lec, x.s)}</span>`;
+  const quiz = (name, qs, back) => runMini(el, name, qs, explain, back);
   const one = (p) => { let k = 0; let mode = 'walk'; let order = []; let done = []; let miss = 0; let bad = null;
     const start = () => { order = shuffle(p.steps.map((x, i) => i)); done = []; miss = 0; bad = null; };
+    const best = () => sc()['pw:' + p.id];
+    const hacks = html`<details class="hacks section" id="pwh"><summary>${icon('spark')} Memory hacks from these slides</summary><div class="small muted">Loading…</div></details>`;
+    const fillHacks = async () => { const box = el.querySelector('#pwh'); if (!box) return; const N = await D.need('notes').catch(() => null);
+      const seen = new Set(); const out = p.hack ? [{ h: p.hack[0], l: p.lec, s: p.hack[1] }] : [];
+      for (const st of p.steps) { const l = stLec(p, st); const id = l + '/' + st[2]; if (seen.has(id)) continue; seen.add(id);
+        const sl = N?.[l]?.slides?.find((x) => x.s === st[2]); if (sl?.hack) out.push({ h: sl.hack, l, s: st[2] }); }
+      const body = box.querySelector('div'); if (!body) return;
+      mount(body, out.length ? html`<ul class="hacklist">${out.map((x) => html`<li>${raw(rich(x.h))} <span class="small">${src(x.l, x.s)}</span></li>`)}</ul><p class="small muted" style="margin:6px 0 0">From the lecture notes. A memory trick, not a fact to quote in the exam.</p>` : html`<p class="small muted" style="margin:0">The notes for these slides have no memory hack. Saying the chain aloud, one arrow at a time, works well.</p>`); };
     const draw = () => {
-      const head = html`<p><a href="#/pathways">${icon('left')} All pathways</a></p><h1>${p.title}</h1><p class="muted">From ${src(p.lec, p.steps[0][2])} and the slides named on each step.</p>
-        <div class="seg section" role="group"><button data-pm="walk" aria-pressed="${mode === 'walk'}">${icon('play')} Walk through</button><button data-pm="order" aria-pressed="${mode === 'order'}">${icon('shuffle')} Put it in order</button></div>`;
+      const b0 = best();
+      const head = html`<p><a href="#/pathways">${icon('left')} All pathways</a></p><h1>${p.title}</h1><p class="muted">${p.grp ? html`<span class="pill" style="--k:${PWG[p.grp] || '#666'}">${p.grp}</span> ` : ''}${p.steps.length} steps · from ${src(stLec(p, p.steps[0]), p.steps[0][2])} and the slides named on each step.${b0 ? html` <span class="pqacc ${b0.slips ? 'a' : 'g'}">${b0.slips ? `Best: ${b0.slips} slip${b0.slips > 1 ? 's' : ''}` : 'Perfect order'}</span>` : ''}</p>
+        <div class="seg section pwseg" role="group"><button data-pm="walk" aria-pressed="${mode === 'walk'}">${icon('play')} Walk through</button><button data-pm="order" aria-pressed="${mode === 'order'}">${icon('shuffle')} Put it in order</button><button data-pm="gap" aria-pressed="${mode === 'gap'}">${icon('help')} Missing link</button><button data-pm="next" aria-pressed="${mode === 'next'}">${icon('right')} What comes next?</button></div>`;
       if (mode === 'order') {
         const fin = done.length === p.steps.length;
+        if (fin && !bad) { const o = best(); if (!o || miss < o.slips) store.setIn(KEY, bid, 'pw:' + p.id, { slips: miss, at: Date.now() }); }
         mount(el, html`${head}<p class="small muted">Tap the steps in the right order, first to last.${miss ? ` Slips: ${miss}.` : ''}</p>
           <ol class="path section">${done.map((i) => html`<li class="shown"><b>${p.steps[i][0]}</b>${p.steps[i][1] ? html`<br><span class="small">${p.steps[i][1]}</span>` : ''}</li>`)}</ol>
-          ${fin ? html`<div class="note section"><b>${miss ? `Done with ${miss} slip${miss > 1 ? 's' : ''}.` : 'Perfect order.'}</b></div><button class="btn primary" data-again2>${icon('redo')} Again</button>`
+          ${fin ? html`<div class="note ${miss ? '' : 'ok'} section"><b>${miss ? `Done with ${miss} slip${miss > 1 ? 's' : ''}.` : 'Perfect order.'}</b></div><div class="row"><button class="btn primary" data-again2>${icon('redo')} Again</button><button class="btn" data-pm="gap">Try the missing link ${icon('right')}</button></div>`
           : html`<div class="porder">${order.filter((i) => !done.includes(i)).map((i) => html`<button class="pstep ${bad === i ? 'bad' : ''}" data-ps="${i}">${p.steps[i][0]}</button>`)}</div>`}`);
         return;
       }
-      mount(el, html`${head}<ol class="path section">${p.steps.map(([t, d, s2], i) => html`<li class="${i < k + 1 ? 'shown' : ''} ${i === k ? 'cur' : ''}"><b>${t}</b>${d ? html`<br><span class="small">${d}</span>` : ''} <span class="small">${src(p.lec, s2)}</span></li>`)}</ol>
-        <div class="row"><button class="btn" data-pv ${k === 0 ? 'disabled' : ''}>${icon('left')} Back</button><button class="btn primary" data-nx ${k >= p.steps.length - 1 ? 'disabled' : ''}>Next ${icon('right')}</button><button class="btn ghost" data-all>Show all</button></div>`);
+      if (mode === 'gap' || mode === 'next') {
+        const box = document.createElement('div'); mount(el, head); el.appendChild(box);
+        const qs = pwQuiz(P, mode, p); const back = () => { mode = 'walk'; draw(); };
+        runMini(box, mode === 'gap' ? 'Missing link' : 'What comes next?', qs, explain, back);
+        // the mode buttons in the head still switch modes
+        el.querySelector('.pwseg').onclick = (e) => { const t = e.target.closest('[data-pm]'); if (!t) return; e.stopPropagation(); mode = t.dataset.pm; if (mode === 'order') start(); box.onclick = null; draw(); };
+        return;
+      }
+      // the slide picture of this step, or of the nearest step that has one
+      let fk = k; for (let d = 0; d < p.steps.length; d++) { const a = [k - d, k + d].find((j) => j >= 0 && j < p.steps.length && slideImg(stLec(p, p.steps[j]), p.steps[j][2])); if (a != null) { fk = a; break; } }
+      const cur = p.steps[fk]; const im = slideImg(stLec(p, cur), cur[2]);
+      mount(el, html`${head}<div class="pwalk section"><div><ol class="path">${p.steps.map((st, i) => html`<li class="${i < k + 1 ? 'shown' : ''} ${i === k ? 'cur' : ''}" data-pk="${i}"><b>${st[0]}</b>${st[1] ? html`<br><span class="small">${st[1]}</span>` : ''} <span class="small">${src(stLec(p, st), st[2])}</span></li>`)}</ol>
+        <div class="row"><button class="btn" data-pv ${k === 0 ? 'disabled' : ''}>${icon('left')} Back</button><button class="btn primary" data-nx ${k >= p.steps.length - 1 ? 'disabled' : ''}>Next ${icon('right')}</button><button class="btn ghost" data-all>Show all</button></div></div>
+        ${im ? html`<figure class="pwfig"><a href="#/lecture/${encodeURIComponent(stLec(p, cur))}/${cur[2]}"><img data-img="${im}" alt="Slide ${cur[2]} of ${stLec(p, cur)}"></a><figcaption class="small muted">${fk === k ? `Step ${k + 1} on the slide` : `Nearest slide picture (step ${fk + 1})`} · ${stLec(p, cur)} slide ${cur[2]}</figcaption></figure>` : ''}</div>${hacks}`);
+      D.hydrate(el); fillHacks();
     };
     draw();
-    el.onclick = (e) => { const t = e.target.closest('button'); if (!t) return;
+    el.onclick = (e) => { if (mode === 'gap' || mode === 'next') return; const li = e.target.closest('[data-pk]'); if (li && mode === 'walk' && !e.target.closest('a')) { k = +li.dataset.pk; draw(); return; }
+      const t = e.target.closest('button'); if (!t) return;
       if (t.dataset.pm) { mode = t.dataset.pm; if (mode === 'order') start(); }
       else if (t.hasAttribute('data-nx')) k++; else if (t.hasAttribute('data-pv')) k--; else if (t.hasAttribute('data-all')) k = p.steps.length - 1;
       else if (t.dataset.ps != null) { const i = +t.dataset.ps; if (i === done.length) { done.push(i); bad = null; } else { miss++; bad = i; } }
       else if (t.hasAttribute('data-again2')) start(); else return; draw(); };
   };
   const p = P.find((x) => x.id === which); if (p) return one(p);
-  mount(el, html`<div class="phead"><h1>Pathways</h1><p class="muted">The key physiology and biochemistry chains. Walk through one step at a time, then put the steps back in order yourself.</p></div><div class="grid wide section">${P.map((x) => html`<a class="card link pcard" href="#/pathways/${x.id}"><h3>${x.title}</h3><ol class="pmini">${x.steps.slice(0, 3).map((st) => html`<li>${st[0]}</li>`)}${x.steps.length > 3 ? html`<li class="muted">… ${x.steps.length - 3} more</li>` : ''}</ol><p class="small muted" style="margin:0">${x.steps.length} steps · ${x.lec}</p></a>`)}</div>`);
+  const list = () => {
+    const s = sc(); const perfect = P.filter((x) => s['pw:' + x.id] && !s['pw:' + x.id].slips).length; const tried = P.filter((x) => s['pw:' + x.id]).length;
+    const groups = [...new Set(P.map((x) => x.grp || 'Other'))];
+    mount(el, html`<div class="phead"><h1>Pathways</h1><p class="muted">${P.length} chains from the physiology, biochemistry and pathology lectures. Walk through one step at a time with the slide beside you, then test yourself: put it in order, find the missing link, or say what comes next.</p></div>
+      <div class="pqstats section"><div><b>${P.length}</b><span>pathways</span></div><div><b>${tried}</b><span>put in order</span></div><div><b>${perfect}</b><span>perfect, no slips</span></div></div>
+      <section class="section"><h2 style="margin-bottom:10px">Quick tests across all pathways</h2><div class="fcquick">
+        <button class="fcq" data-mq="next" style="--k:#3D7EA6">${icon('right')}<b>What comes next?</b><span>10 mixed questions</span></button>
+        <button class="fcq" data-mq="gap" style="--k:#7B5EA7">${icon('help')}<b>Missing link</b><span>10 chains, one step hidden</span></button>
+        <button class="fcq" data-mq="rand" style="--k:#C0713B">${icon('shuffle')}<b>Random pathway</b><span>${tried < P.length ? 'One you have not ordered yet' : 'Any of them'}</span></button>
+      </div></section>
+      ${groups.map((g) => html`<section class="section"><h2 style="--k:${PWG[g] || '#666'}" class="pwgh">${g}</h2><div class="grid wide">${P.filter((x) => (x.grp || 'Other') === g).map((x) => { const r = s['pw:' + x.id]; return html`<a class="card link pcard" href="#/pathways/${x.id}"><h3>${x.title}</h3><ol class="pmini">${x.steps.slice(0, 3).map((st) => html`<li>${st[0]}</li>`)}${x.steps.length > 3 ? html`<li class="muted">… ${x.steps.length - 3} more</li>` : ''}</ol><p class="small muted spread" style="margin:0"><span>${x.steps.length} steps · ${x.lec}</span>${r ? html`<span class="pqacc ${r.slips ? 'a' : 'g'}">${r.slips ? `${r.slips} slip${r.slips > 1 ? 's' : ''}` : 'Perfect'}</span>` : ''}</p></a>`; })}</div></section>`)}`);
+    el.onclick = (e) => { const t = e.target.closest('[data-mq]'); if (!t) return; const m = t.dataset.mq;
+      if (m === 'rand') { const s2 = sc(); const left = P.filter((x) => !s2['pw:' + x.id]); location.hash = '#/pathways/' + pick(left.length ? left : P).id; return; }
+      quiz(m === 'gap' ? 'Missing link' : 'What comes next?', pwQuiz(P, m), list); };
+  };
+  list();
 }
 
 // ------------------------------------------------------------------ mind maps

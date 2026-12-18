@@ -1597,3 +1597,30 @@ body.fabc .aifab:hover, body.fabc .aifab:focus-visible { padding: 12px 18px; gap
 @media (max-width: 520px) { .grid.stats > .card:last-child:nth-child(odd) { grid-column: 1 / -1; } }
 .row + .grid.stats, .seg + .grid.stats { margin-top: 18px; }
 .check input { flex: none; }
+/* pathways: list + slide side by side, group headings, hacks list */
+.pwalk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 20px; align-items: start; }
+.pwalk .path li { cursor: pointer; }
+.pwfig { margin: 0; position: sticky; top: 76px; }
+.pwfig img { width: 100%; border-radius: 12px; border: 1px solid var(--line); background: #fff; display: block; }
+.pwfig figcaption { margin-top: 6px; }
+@media (max-width: 899px) { .pwalk { grid-template-columns: 1fr; } .pwfig { position: static; max-width: 520px; } }
+.pwgh { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.pwgh::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--k); }
+.pwseg { flex-wrap: wrap; }
+.hacklist { margin: 8px 0 0; padding-left: 18px; } .hacklist li { margin-bottom: 6px; }
+.pwq { margin: 10px 0 0; padding-left: 22px; font-weight: 500; font-size: .95rem; } .pwq li { margin: 3px 0; }
+.pwq li.gap { font-weight: 800; color: var(--block); } .pwq li.gap::marker { color: var(--block); }
+@media (max-width: 599px) { .pwseg { display: grid; grid-template-columns: 1fr 1fr; width: 100%; } .pwseg button { padding: 8px 8px; font-size: .9rem; } }
+/* dermatomes: one root at a time */
+.tablewrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.dmtable { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .95rem; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.dmtable th, .dmtable td { padding: 9px 12px; text-align: start; border-bottom: 1px solid var(--line); vertical-align: top; }
+.dmtable tbody tr:last-child > * { border-bottom: 0; }
+.dmtable thead th { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); background: var(--soft); }
+.dmtable tbody th { white-space: nowrap; font-weight: 800; }
+.dmtable tbody th i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--rc); margin-inline-end: 8px; }
+.dmcov .dmc { background: var(--soft); color: transparent; border-radius: 6px; cursor: pointer; user-select: none; }
+.dmcov .dmc.show { background: none; color: inherit; }
+.dmcase b { font-weight: 600; }
+@media (max-width: 599px) { .dmtable { font-size: .85rem; } .dmtable th, .dmtable td { padding: 7px 8px; } }
+.casegrid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); } .casegrid .tap { min-height: 0; align-items: flex-start; text-align: start; }

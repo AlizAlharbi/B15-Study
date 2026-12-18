@@ -16,7 +16,7 @@ import * as D from './data.js';
 import { isUnlocked } from './crypto.js';
 import * as X from './access.js';
 
-const PREFIX = ['q', 'fc', 'check', 'grades', 'osce', 'ospe', 'ospes', 'cre', 'plan', 'qnote', 'mis', 'flag', 'day', 'notes', 'results', 'events', 'wl', 'conf', 'qotd', 'hl', 'badge', 'games'];
+const PREFIX = ['q', 'fc', 'check', 'grades', 'osce', 'ospe', 'ospes', 'cre', 'plan', 'qnote', 'mis', 'flag', 'day', 'notes', 'results', 'events', 'wl', 'conf', 'qotd', 'hl', 'badge', 'games', 'learn'];
 const ITER = 600000; // PBKDF2 rounds: about half a second on a phone, once per device
 const MAX_D = 900000; // the server refuses a record over 1 MB
 const PUSH_GAP = 90000; const PULL_GAP = 20000; const TICK = 300000;
