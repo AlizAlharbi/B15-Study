@@ -34,10 +34,23 @@ function steps(ex) {
   return out;
 }
 const clipsOf = (ex) => steps(ex).flatMap((s) => s.clips || []);
-const clipFig = (c) => html`<figure class="osce-clip" data-fig="${c.id}"><img data-img="${c.img}" width="480" height="360" alt="Animated clip: ${c.title}. ${c.sub}"><figcaption><b>${c.title}</b> <span class="muted">· ${c.sub}</span></figcaption></figure>`;
+const clipFig = (c) => html`<figure class="osce-clip" data-fig="${c.id}"><img data-img="${c.img}" width="480" height="360" alt="Animated clip: ${c.title}. ${c.sub}"><figcaption><span><b>${c.title}</b> <span class="muted">· ${c.sub}</span></span><button class="btn sm osce-zoom" data-zoom aria-label="View ${c.title} bigger">${icon('zoom')} Bigger</button></figcaption></figure>`;
 const clipBtns = (s) => (s.clips || []).map((c) => html`<button class="btn sm osce-cbtn" data-clip="${c.id}" aria-expanded="false">${icon('play')} ${s.clips.length > 1 ? c.title : 'Watch the clip'}</button>`);
 const summary = (ex) => ex.sections.find((s) => /summary|checklist for/i.test(s.h));
 const safeLink = (u) => /^https:\/\/(www\.)?(youtube\.com|youtu\.be)\//.test(u) ? u : null;
+
+// Full-screen view of a clip: tap the clip (or its zoom button); tap anywhere or press Esc to close
+function zoomClip(fig) {
+  const img = fig.querySelector('img'); if (!img?.src) return;
+  const back = document.activeElement; const c = clipById0(fig.dataset.fig);
+  const box = document.createElement('div'); box.className = 'clipbox'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', img.alt);
+  box.innerHTML = html`<button class="btn sm clipbox-x" aria-label="Close">${icon('x')} Close</button><img src="${img.src}" alt="${img.alt}">${c ? html`<p><b>${c.title}</b> · ${c.sub}<span class="clipbox-turn"><br>Turn your phone sideways to see it full size</span></p>` : ''}`.s;
+  const close = () => { box.remove(); document.removeEventListener('keydown', key, true); back?.focus?.(); };
+  const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
+  box.addEventListener('click', close); document.addEventListener('keydown', key, true);
+  document.body.append(box); box.querySelector('.clipbox-x').focus();
+}
+const clipById0 = (id) => CLIPS.find((c) => c.id === id);
 
 export async function render(el) {
   const [b, exams, past, clips] = await Promise.all([block(), D.data('osce'), D.data('past').catch(() => null), D.data('osce_clips').catch(() => null)]);
@@ -166,6 +179,8 @@ export async function render(el) {
   }
   home();
   el.addEventListener('click', (e) => {
+    const zf = (e.target.closest('[data-zoom]') || e.target.closest('.osce-clip img'))?.closest('.osce-clip');
+    if (zf) { e.stopPropagation(); zoomClip(zf); return; }
     const cb = e.target.closest('[data-clip]');
     if (cb) {
       e.stopPropagation(); const c = clipById(cb.dataset.clip); if (!c) return;

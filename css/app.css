@@ -1909,3 +1909,19 @@ body.in-hall { overflow: hidden; } body.in-hall main.fade-in, body.in-hall .fade
 
 /* Main page uses the whole width next to the side menu (small side margins only). */
 .main { max-width: none; padding-inline: clamp(12px, 1.5vw, 28px); }
+
+.osce-clip { position: relative; }
+.osce-clip img { cursor: zoom-in; }
+.osce-clip figcaption { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.osce-zoom { flex: none; cursor: zoom-in; }
+.clipbox { position: fixed; inset: 0; z-index: 1000; background: rgba(12,16,14,.88); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; cursor: zoom-out; animation: fadeUp var(--dur) var(--ease) both; }
+.clipbox img { max-width: 100%; max-height: calc(100vh - 110px); width: auto; height: auto; aspect-ratio: 4 / 3; border-radius: var(--radius-s); background: #FAF7F0; }
+.clipbox p { color: #fff; margin: 0; text-align: center; }
+.clipbox-x { position: absolute; top: 12px; right: 12px; }
+.clipbox-turn { display: none; font-size: .85rem; opacity: .8; }
+/* portrait phones: turn the clip sideways so it fills the screen */
+@media (orientation: portrait) and (max-width: 700px) {
+  .clipbox img { position: absolute; top: 50%; left: 50%; max-width: none; max-height: none; width: min(calc(100vh - 150px), calc((100vw - 24px) * 4 / 3)); transform: translate(-50%, -50%) rotate(90deg); }
+  .clipbox p { position: absolute; bottom: 16px; left: 16px; right: 16px; }
+  .clipbox-turn { display: inline; }
+}
