@@ -1404,3 +1404,29 @@ svg.dsvg { display: block; width: 100%; height: auto; max-height: 75dvh; vertica
 .newsx { flex: none; color: var(--muted); } .newsx:hover { color: var(--ink); }
 .teach-learn.has-img.stack .teach-cols { grid-template-columns: 1fr; }
 .teach-learn.stack .teach-fig { position: static; max-width: 680px; }
+/* ---------- High-yield v2 ---------- */
+.hyhero { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; padding: 18px 22px; border-radius: 18px; background: var(--paper); border: 1px solid var(--line); }
+.hyhero > div { display: grid; } .hyhero > div b { font-size: 1.7rem; line-height: 1.1; } .hyhero > div span { font-size: .8rem; color: var(--muted); }
+.hyhero > .row { margin-inline-start: auto; }
+.hylist { display: grid; gap: 8px; max-width: 920px; }
+.hyl { display: grid; grid-template-columns: 44px 1fr auto; gap: 14px; align-items: center; padding: 12px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); color: inherit; text-decoration: none; transition: border-color var(--dur), transform var(--dur); }
+.hyl:hover { border-color: var(--cat, var(--block)); transform: translateY(-1px); }
+.hyrank { font-weight: 800; font-size: 1.05rem; color: var(--cat, var(--block)); text-align: center; font-variant-numeric: tabular-nums; }
+.hymain { display: grid; gap: 5px; min-width: 0; }
+.hyheat { height: 5px; border-radius: 99px; background: var(--soft); overflow: hidden; } .hyheat i { display: block; height: 100%; background: linear-gradient(90deg, #A88A2C, #C0713B, #B8505B); border-radius: 99px; }
+.hyme { display: grid; justify-items: end; gap: 2px; min-width: 64px; } .hyme b { font-size: 1.05rem; }
+.hyme .ok { color: #3E8E7E; } .hyme .warn { color: #A88A2C; } .hyme .bad { color: #B8505B; }
+.hywk { margin: 22px 0 10px; font-size: 1.1rem; }
+.hybar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; position: sticky; top: 64px; z-index: 5; background: var(--bg); padding: 8px 0; }
+.hybar .chips { flex: 1; min-width: 0; } .hybar .chip { text-decoration: none; display: inline-flex; align-items: center; }
+.hyans { display: grid; gap: 4px; width: 100%; text-align: start; margin-top: 8px; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: default; }
+.cover .hyans { cursor: pointer; border-radius: 8px; padding: 8px 10px; background: color-mix(in srgb, var(--muted) 14%, transparent); }
+.cover:not(.shown) .hyans > *, .cover:not(.shown) .hyans { color: transparent; }
+.cover:not(.shown) .hyans::before { content: 'Tap to show'; color: var(--muted); font-size: .8rem; font-weight: 600; }
+.cover:not(.shown) .hyans b, .cover:not(.shown) .hyans span { display: none; }
+.cover.shown .hyans { background: color-mix(in srgb, #3E8E7E 10%, transparent); }
+.hy-ones li .hyans { margin-top: 4px; }
+.hydot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; } .hydot.right { background: #3E8E7E; } .hydot.wrong { background: #B8505B; }
+.hynums { margin: 0; display: grid; gap: 12px; } .hynums > div { display: grid; grid-template-columns: minmax(140px, 1fr) 2fr; gap: 12px; } .hynums dt { font-weight: 650; } .hynums dd { margin: 0; } .hynums .hyans { margin-top: 0; }
+@media (max-width: 640px) { .hynums > div { grid-template-columns: 1fr; gap: 2px; } .hyl { grid-template-columns: 32px 1fr; } .hyme { grid-column: 2; justify-items: start; grid-auto-flow: column; gap: 8px; } }
+.hy-q > .spread { flex-wrap: nowrap; }
