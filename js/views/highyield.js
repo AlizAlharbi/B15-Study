@@ -54,7 +54,7 @@ export async function render(el, params) {
   mount(el, html`<header class="phead"><h1>High-yield</h1><p class="muted" style="max-width:72ch">The last-night view: what past exams asked again and again, the one line to remember from every slide, memory hacks, look-alikes and key numbers.</p></header>
     <div class="hyhero section"><div><b>${allRep.length}</b><span>repeated questions</span></div><div><b>${allRep.filter((q) => q.n >= 3).length}</b><span>asked 3 times or more</span></div><div><b>${weak.length}</b><span>you missed</span></div>
       <span class="row"><a class="btn primary" href="#/highyield/top">${icon('bolt')} The repeated questions</a>${weak.length ? html`<a class="btn" href="#/highyield/top/weak">${icon('redo')} The ones I missed</a>` : ''}</span></div>
-    <div class="spread section" style="gap:10px"><label class="field" style="margin:0;flex:1;max-width:380px"><span class="sr">Find a lecture</span><input id="hyf" type="search" placeholder="Find a lecture…" autocomplete="off"></label>
+    <div class="spread section" style="gap:10px;flex-wrap:wrap"><label class="field" style="margin:0;flex:1 1 220px;max-width:380px"><span class="sr">Find a lecture</span><input id="hyf" type="search" placeholder="Find a lecture…" autocomplete="off"></label>
       <div class="seg" role="group" aria-label="Order"><button data-sort="exam" aria-pressed="${sort === 'exam'}">Most examined</button><button data-sort="week" aria-pressed="${sort === 'week'}">By week</button></div></div>
     <div id="hyl" class="section"></div>`);
   draw();

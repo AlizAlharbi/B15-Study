@@ -266,6 +266,9 @@ async function openAI() {
   aiStop = typeof r === 'function' ? r : null; body.querySelector('#aiq')?.focus();
 }
 function closeAI() { const dr = $('#aidrawer'); if (dr) dr.hidden = true; document.body.classList.remove('aiopen'); if (aiStop) { aiStop(); aiStop = null; } const b = $('#aidbody'); if (b) b.replaceChildren(); }
+// the AI button shrinks to its icon once the page is scrolled, so it covers less of what is under it
+// (it shows its label only at the top of Home; elsewhere the label comes back on hover)
+{ let fc = null; const upd = () => { const home = /^#?\/?(home)?$/.test(location.hash); const c = !home || scrollY > 160; if (c !== fc) { fc = c; document.body.classList.toggle('fabc', c); } }; addEventListener('scroll', upd, { passive: true }); addEventListener('hashchange', upd); upd(); }
 const setMini = (m) => { store.set('ui:aiMini', m); const show = !$('#aifabw').hidden || !$('#aifabmini').hidden; $('#aifabw').hidden = !show || m; $('#aifabmini').hidden = !show || !m; };
 document.addEventListener('click', (e) => { if (e.target.closest('#aifabx')) { setMini(true); toast('Hidden. Tap the small AI tab at the right edge to bring it back.'); } else if (e.target.closest('#aifabmini')) setMini(false); else if (e.target.closest('#aifab')) openAI(); else if (e.target.closest('#aidclose')) closeAI(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('aiopen')) closeAI(); });

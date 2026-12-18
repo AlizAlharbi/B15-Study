@@ -124,8 +124,8 @@ async function ospeday(el, bid) {
     stop?.(); stop = null;
     mount(el, html`<div class="phead"><h1>OSPE mock day</h1><p class="muted">The whole OSPE in one sitting: stations back to back, 2 minutes each, moving on by itself like the real exam. Then you mark yourself against the key. The block book says this block's OSPE is computer slides only.</p></div>
       <section class="card section stack"><div class="row">
-        <label class="field" style="max-width:200px">Stations<select id="dn"><option>10</option><option selected>20</option><option>30</option></select></label>
-        <label class="field" style="max-width:260px">Mix<select id="dm"><option value="exam" selected>Computer slides (like the exam)</option><option value="all">Computer slides + lab models</option></select></label></div>
+        <label class="field" style="flex:1 1 120px;max-width:200px">Stations<select id="dn"><option>10</option><option selected>20</option><option>30</option></select></label>
+        <label class="field" style="flex:1 1 240px;max-width:320px">Mix<select id="dm"><option value="exam" selected>Computer slides (like the exam)</option><option value="all">Computer slides + lab models</option></select></label></div>
         <p class="small muted" style="margin:0">Computer slides = ${comp.length} past computer stations and ${gal.length} gallery photos. Lab models = ${lab.length} past anatomy stations.</p>
         <div class="row end"><button class="btn primary" data-dstart>${icon('play')} Start the mock</button></div></section>
       ${hist.length ? html`<section class="section"><h2>My mock days</h2><div class="stack">${hist.slice(-6).reverse().map((h) => html`<div class="card small spread"><span>${new Date(h.at).toLocaleDateString()} · ${h.n} stations</span><span class="muted">${h.mins} min</span></div>`)}</div></section>` : ''}`);

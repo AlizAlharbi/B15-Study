@@ -129,7 +129,7 @@ async function listen(el, b, bid, pre) {
   const draw = () => {
     const it = items[i];
     mount(el, html`<div class="phead"><h1>Listen</h1><p class="muted">Audio cards: your device reads a lecture aloud, slide by slide, or asks its self-test questions and gives the answer after a pause. Good for the car or a walk.</p></div>
-      <div class="row"><label class="field" style="max-width:340px;margin:0">Lecture<select id="ll">${lecs.map((l) => html`<option value="${l.code}" ${l.code === cfg.lec ? 'selected' : ''}>${l.code} ${l.title}</option>`)}</select></label>
+      <div class="row"><label class="field" style="flex:1 1 300px;max-width:520px;margin:0">Lecture<select id="ll">${lecs.map((l) => html`<option value="${l.code}" ${l.code === cfg.lec ? 'selected' : ''}>${l.code} ${l.title}</option>`)}</select></label>
         <div class="seg" role="group"><button data-mode="notes" aria-pressed="${cfg.mode === 'notes'}">Notes</button><button data-mode="self" aria-pressed="${cfg.mode === 'self'}">Self-test</button></div>
         <label class="field" style="max-width:140px;margin:0">Speed<select id="lr">${[0.8, 0.9, 1, 1.1, 1.2, 1.4].map((r) => html`<option value="${r}" ${r === cfg.rate ? 'selected' : ''}>${r}×</option>`)}</select></label>
         ${voices().length ? html`<label class="field" style="max-width:300px;margin:0">Voice<select id="lv">${voices().map((v) => html`<option value="${v.name}" ${v === voice() ? 'selected' : ''}>${v.name.replace(/^Microsoft |^Google /, '')}</option>`)}</select></label>` : ''}</div>
