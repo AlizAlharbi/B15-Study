@@ -10,14 +10,14 @@ import * as D from '../data.js';
 import { html, mount, icon, on, shuffle, pct, toast, $ } from '../ui.js';
 import { block, questions, aiQuestions } from './common.js';
 import { runQuiz } from './quiz.js';
-import { runMini, src } from './learntools.js';
+import { runMini, src, matchGame } from './learntools.js';
 import { openViewer } from './viewer.js';
 
 export async function render(el, rest, ctx) {
   const v = ctx.view; const b = await block(); const bid = b.block.id;
   if (v === 'xray') return xray(el, b, bid);
   if (v === 'picards') return picards(el, await D.need('pics'));
-  if (v === 'bones') return bones(el, await D.need('bones'));
+  if (v === 'bones') return bones(el, await D.need('bones'), await D.need('muscles').catch(() => []), bid);
   if (v === 'ospeday') return ospeday(el, bid);
   if (v === 'cases') return cases(el, b, bid, rest?.[0]);
   if (v === 'imgsearch') return imgsearch(el, await D.need('pics'));
@@ -86,30 +86,53 @@ function picards(el, P) {
 }
 
 // ------------------------------------------------------------------ bone builder
-function bones(el, B) {
+function bones(el, B, M, bid) {
   const LIMB = { upper: 'Upper limb', trunk: 'Trunk', lower: 'Lower limb' };
-  let cur = store.get('ui:bone', B[0]?.bone);
+  let cur = store.get('ui:bone', B[0]?.bone); let tab = 'marks'; let open = null;
   if (!B.some((x) => x.bone === cur)) cur = B[0]?.bone;
+  const sc = () => store.getMap('learn', bid); const best = (bone) => sc()['bb:' + bone]?.best ?? null;
+  const save = (bone, p0) => { const o = best(bone); if (o == null || p0 > o) store.setIn('learn', bid, 'bb:' + bone, { best: p0, at: Date.now() }); };
+  const mus = (name) => M.find((m) => m.name === name);
+  const cls = (p0) => (p0 == null ? '' : p0 >= 80 ? 'g' : p0 >= 50 ? 'a' : 'r');
+  const head = () => { const tried = B.filter((x) => best(x.bone) != null).length; const good = B.filter((x) => (best(x.bone) ?? 0) >= 80).length;
+    return html`<div class="phead"><h1>Bone builder</h1><p class="muted">Pick a bone: every landmark the lecture notes name on it, and the muscles that start (origin) or end (insertion) there. Then build it back from memory.</p></div>
+      <div class="pqstats"><div><b>${B.length}</b><span>bones</span></div><div><b>${tried}</b><span>built at least once</span></div><div><b>${good}</b><span>built with 80%+</span></div></div>
+      ${Object.entries(LIMB).map(([k, t]) => html`<div class="chips" style="margin-top:10px"><span class="small muted" style="align-self:center;min-width:80px">${t}</span>${B.filter((x) => x.limb === k).map((x) => { const p0 = best(x.bone); return html`<button class="chip" data-bone="${x.bone}" aria-pressed="${x.bone === cur}">${x.bone}${p0 != null ? html` <span class="pqacc ${cls(p0)}">${p0}%</span>` : ''}</button>`; })}</div>`)}`; };
   const draw = () => {
-    const bo = B.find((x) => x.bone === cur);
-    mount(el, html`<div class="phead"><h1>Bone builder</h1><p class="muted">Pick a bone to see every landmark the lecture notes name on it and which muscles start (origin) or end (insertion) there. Then test yourself.</p></div>
-      ${Object.entries(LIMB).map(([k, t]) => html`<div class="chips" style="margin-top:8px"><span class="small muted" style="align-self:center;min-width:80px">${t}</span>${B.filter((x) => x.limb === k).map((x) => html`<button class="chip" data-bone="${x.bone}" aria-pressed="${x.bone === cur}">${x.bone}</button>`)}</div>`)}
-      <div class="spread section"><h2 style="margin:0">${cur} <span class="muted small">${bo.marks.length} landmarks</span></h2><button class="btn primary" data-quiz>${icon('play')} Quiz me on the ${cur.toLowerCase()}</button></div>
-      <div class="card section" style="padding:4px 16px">${bo.marks.map((m) => html`<div class="labrow"><span><b>${m.mark}</b></span><span class="srcs" style="justify-content:flex-end">${m.items.map((it) => html`<span class="pill ${it.role === 'origin' ? 'info' : 'ok'}" title="${it.role}">${it.m} · ${it.role === 'origin' ? 'O' : 'I'}</span>`)}</span></div>`)}</div>
-      <p class="small muted">O = origin, I = insertion. Each muscle's line is in <a href="#/muscles">Muscle drill</a> with its lecture and slide.</p>`);
+    const bo = B.find((x) => x.bone === cur); const nM = new Set(bo.marks.flatMap((m) => m.items.map((it) => it.m))).size;
+    mount(el, html`${head()}
+      <div class="spread section"><h2 style="margin:0">${cur} <span class="muted small">${bo.marks.length} landmarks · ${nM} muscles</span></h2>
+        <div class="seg" role="group"><button data-btab="marks" aria-pressed="${tab === 'marks'}">${icon('book')} Landmarks</button><button data-bbuild>${icon('grid')} Build it</button><button data-bquiz>${icon('play')} Quiz</button></div></div>
+      <div class="card section" style="padding:4px 16px">${bo.marks.map((m, mi) => html`<div class="bbrow"><div class="labrow"><span><b>${m.mark}</b></span><span class="srcs" style="justify-content:flex-end">${m.items.map((it) => html`<button class="pill ${it.role === 'origin' ? 'info' : 'ok'} bbm" data-bm="${mi}|${it.m}" title="${it.role}" aria-expanded="${open === mi + '|' + it.m}">${it.m} · ${it.role === 'origin' ? 'O' : 'I'}</button>`)}</span></div>
+        ${open && open.startsWith(mi + '|') ? (() => { const it = m.items.find((x) => x.m === open.split('|')[1]); const mm = mus(it.m); return html`<div class="bbinfo small"><b>${it.m}</b> ${it.role === 'origin' ? 'starts' : 'ends'} here.${mm ? html` ${it.role === 'origin' ? html`Inserts: ${mm.i || '—'}.` : html`Arises: ${mm.o || '—'}.`} Nerve: ${mm.n || '—'}. Action: ${mm.a || '—'}.` : ''} ${src(it.lec, it.s)}</div>`; })() : ''}</div>`)}</div>
+      <p class="small muted">O = origin, I = insertion. Tap a muscle for its nerve and action. The full list is in <a href="#/muscles">Muscle drill</a>.</p>`);
+  };
+  const build = () => {
+    const bo = B.find((x) => x.bone === cur); const marks = bo.marks.length > 8 ? shuffle(bo.marks.slice()).slice(0, 8) : bo.marks;
+    const rows = marks.map((m, j) => ({ id: 'r' + j, label: m.mark }));
+    const chips = shuffle(marks.flatMap((m, j) => m.items.map((it, q) => ({ id: `c${j}_${q}`, label: `${it.m} · ${it.role === 'origin' ? 'O' : 'I'}`, k: it.role === 'origin' ? 'var(--info, #3D7EA6)' : 'var(--ok)', ok: marks.map((m2, j2) => (m2.items.some((x) => x.m === it.m && x.role === it.role) ? 'r' + j2 : null)).filter(Boolean) }))));
+    matchGame(el, { title: `Build the ${cur.toLowerCase()}`, sub: `Put each muscle on its landmark (O = starts here, I = ends here).${bo.marks.length > 8 ? ' Eight landmarks at a time.' : ''}`, rows, chips, back: draw, again: build,
+      onDone: (sl, n) => save(cur, Math.max(0, Math.round((100 * (n - Math.min(sl, n))) / n))) });
   };
   const quiz = () => {
     const bo = B.find((x) => x.bone === cur); const sameLimb = B.filter((x) => x.limb === bo.limb || x.limb === 'trunk');
     const allM = [...new Set(sameLimb.flatMap((x) => x.marks.flatMap((m) => m.items.map((it) => it.m))))];
-    const qs = shuffle(bo.marks.flatMap((m) => m.items.map((it) => ({ m, it })))).slice(0, 10).map(({ m, it }) => {
+    const pairs = shuffle(bo.marks.flatMap((m) => m.items.map((it) => ({ m, it }))));
+    const qs = pairs.slice(0, 12).map(({ m, it }, j) => {
       const here = new Set(m.items.map((x) => x.m));
+      if (j % 3 === 1 && bo.marks.length >= 4) { const other = shuffle(bo.marks.filter((x) => !x.items.some((y) => y.m === it.m))).slice(0, 3).map((x) => x.mark);
+        return { q: `Where on the ${cur.toLowerCase()} does ${it.m} ${it.role === 'origin' ? 'arise (origin)' : 'attach (insertion)'}?`, a: m.mark, ch: shuffle([m.mark, ...other]), it }; }
+      if (j % 3 === 2) return { q: `${it.m} at “${m.mark}”: origin or insertion?`, a: it.role === 'origin' ? 'Origin' : 'Insertion', ch: ['Origin', 'Insertion'], it };
       return { q: `Which muscle has its ${it.role} here: “${m.mark}” (${cur.toLowerCase()})?`, a: it.m, ch: shuffle([it.m, ...shuffle(allM.filter((x) => !here.has(x))).slice(0, 3)]), it };
     });
-    runMini(el, `Bone builder · ${cur}`, qs, (x) => html`<span class="small">From ${src(x.it.lec, x.it.s)}</span>`, draw);
+    runMini(el, `Bone builder · ${cur}`, qs, (x) => html`<span class="small">From ${src(x.it.lec, x.it.s)}</span>`, draw, (r, n) => save(cur, Math.round((100 * r) / n)));
   };
   draw();
-  on(el, 'click', '[data-bone]', (e, t) => { cur = t.dataset.bone; store.set('ui:bone', cur); draw(); });
-  on(el, 'click', '[data-quiz]', quiz);
+  on(el, 'click', '[data-bone]', (e, t) => { cur = t.dataset.bone; open = null; store.set('ui:bone', cur); draw(); });
+  on(el, 'click', '[data-bm]', (e, t) => { open = open === t.dataset.bm ? null : t.dataset.bm; draw(); });
+  on(el, 'click', '[data-btab]', () => { tab = 'marks'; draw(); });
+  on(el, 'click', '[data-bbuild]', build);
+  on(el, 'click', '[data-bquiz]', quiz);
 }
 
 // ------------------------------------------------------------------ OSPE mock day

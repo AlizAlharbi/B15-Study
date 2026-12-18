@@ -1624,3 +1624,27 @@ body.fabc .aifab:hover, body.fabc .aifab:focus-visible { padding: 12px 18px; gap
 .dmcase b { font-weight: 600; }
 @media (max-width: 599px) { .dmtable { font-size: .85rem; } .dmtable th, .dmtable td { padding: 7px 8px; } }
 .casegrid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); } .casegrid .tap { min-height: 0; align-items: flex-start; text-align: start; }
+/* listen */
+.lsetup { display: grid; gap: 12px; }
+.lsetup .field { margin: 0; } .lsetup > .field { max-width: 620px; }
+.lopts { display: flex; flex-wrap: wrap; gap: 12px; } .lopts .field { flex: 0 1 140px; } .lopts .lvoice { flex: 1 1 240px; max-width: 320px; }
+.lmodes { width: fit-content; max-width: 100%; }
+.lnext { display: grid; gap: 6px; max-width: 760px; }
+.lnx { text-align: start; font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; cursor: pointer; }
+.lnx:hover { border-color: var(--block); }
+.lctl { flex-wrap: wrap; }
+@media (max-width: 599px) { .lmodes { display: grid; grid-template-columns: 1fr 1fr; width: 100%; } .lopts .field { flex: 1 1 40%; } }
+/* match board (muscle drill, bone builder) */
+.mgtray { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; margin-top: 12px; border: 1px dashed var(--line); border-radius: 14px; background: var(--soft); position: sticky; top: 70px; z-index: 2; }
+.mgchip { font: inherit; font-size: .92rem; padding: 7px 12px; border-radius: 99px; border: 1.5px solid var(--line); background: var(--paper); color: var(--ink); cursor: pointer; text-align: start; }
+.mgchip.on { border-color: var(--block); box-shadow: 0 0 0 3px color-mix(in srgb, var(--block) 22%, transparent); }
+.mgchip.bad { border-color: #B8505B; animation: shake .3s; }
+.mgchip.done { cursor: default; border-color: var(--k, var(--ok)); background: color-mix(in srgb, var(--k, var(--ok)) 10%, var(--paper)); font-size: .85rem; padding: 4px 10px; }
+.mgrows { display: grid; gap: 8px; }
+.mgrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 12px; align-items: center; text-align: start; font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; cursor: pointer; min-height: 52px; }
+.mgrow:hover, .mgrow.on { border-color: var(--block); } .mgrow.has { background: color-mix(in srgb, var(--ok) 5%, var(--paper)); }
+.mgl { display: grid; gap: 2px; } .mgin { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+@media (max-width: 599px) { .mgrow { grid-template-columns: 1fr; } .mgin { justify-content: flex-start; } .mgtray { top: 60px; max-height: 40vh; overflow: auto; } }
+.bbm { cursor: pointer; border: 0; font: inherit; } .bbm[aria-expanded="true"] { outline: 2px solid currentColor; }
+.bbinfo { padding: 0 0 10px; color: var(--ink); } .bbrow + .bbrow { border-top: 1px solid var(--line); } .bbrow .labrow { border: 0; }
+.mgin:empty { display: none; }

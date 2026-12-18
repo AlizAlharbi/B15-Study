@@ -1,7 +1,7 @@
 // Reading tools:
 //   highlights - everything you highlighted in the PDF reader, and your reading notes, by file
 //   booklet    - make your own printable booklet (save as PDF) from chosen lectures and parts
-//   listen     - audio cards: the device reads notes or self-test questions aloud (speech synthesis)
+//   listen     - audio cards: the device reads a lecture or a week aloud (notes, one-liners, self-test, hacks)
 //   changes    - how the exam changed over the years, from the batch labels on the bank's questions
 import * as store from '../store.js';
 import * as D from '../data.js';
@@ -97,25 +97,36 @@ async function booklet(el, b, bid) {
 }
 
 // ------------------------------------------------------------------ audio cards
+// The device reads the notes aloud: one lecture or a whole week, in four ways (full notes, one line a slide,
+// self-test with think time, memory hacks only). It remembers where you stopped, shows what is next, has a sleep
+// timer, and puts play / pause / next on the lock screen where the browser allows it (Media Session).
 async function listen(el, b, bid, pre) {
   const notes = (await D.data('notes')) || {};
   const lecs = b.lectures.filter((l) => notes[l.code]);
+  const weeks = [...new Set(lecs.map((l) => l.week).filter((w) => w != null))].sort((x, y) => x - y);
   const synth = window.speechSynthesis;
   if (!synth) { mount(el, html`<h1>Listen</h1><p class="muted">This browser can't read aloud. Try Safari or Chrome.</p>`); return; }
-  const cfg = store.get('ui:listen', { lec: lecs[0]?.code, mode: 'notes', rate: 1, gap: 4 });
+  const cfg = { lec: lecs[0]?.code, mode: 'notes', rate: 1, gap: 5, ...store.get('ui:listen', {}) };
   if (pre && notes[pre]) cfg.lec = pre;
-  let items = []; let i = 0; let playing = false; let timer = null;
+  const pos = () => store.get('ui:listenPos', {}); const key = () => `${cfg.lec}|${cfg.mode}`;
+  const MODES = { notes: 'Notes', quick: 'One line a slide', self: 'Self-test', hacks: 'Memory hacks' };
+  let items = []; let i = 0; let playing = false; let timer = null; let sleepAt = 0; let shown = false;
+  const scope = () => (String(cfg.lec).startsWith('w:') ? lecs.filter((l) => String(l.week) === cfg.lec.slice(2)).map((l) => l.code) : [cfg.lec]);
   const build = () => {
-    const S = notes[cfg.lec]?.slides || [];
-    items = cfg.mode === 'self'
-      ? S.flatMap((s) => (s.self || []).map(([q, a]) => ({ s: s.s, show: plain(q), say: [plain(q), plain(a)], ans: plain(a) })))
-      : S.filter((s) => s.one || s.b?.length).map((s) => ({ s: s.s, show: plain(s.t), say: [`Slide ${s.s}. ${plain(s.t)}.`, plain(s.one || s.b.slice(0, 3).join('. ')) + (s.hack ? ` Memory hack: ${plain(s.hack)}` : '')], ans: plain(s.one || s.b.slice(0, 3).join(' · ')) }));
-    i = Math.min(i, Math.max(0, items.length - 1));
+    items = scope().flatMap((code) => {
+      const S = notes[code]?.slides || [];
+      if (cfg.mode === 'self') return S.flatMap((s) => (s.self || []).map(([q, a]) => ({ lec: code, s: s.s, show: plain(q), say: [plain(q), plain(a)], ans: plain(a) })));
+      if (cfg.mode === 'hacks') return S.filter((s) => s.hack).map((s) => ({ lec: code, s: s.s, show: plain(s.t), say: [`${plain(s.t)}.`, plain(s.hack)], ans: plain(s.hack) }));
+      if (cfg.mode === 'quick') return S.filter((s) => s.one).map((s) => ({ lec: code, s: s.s, show: plain(s.t), say: [`Slide ${s.s}.`, plain(s.one)], ans: plain(s.one) }));
+      return S.filter((s) => s.one || s.b?.length).map((s) => ({ lec: code, s: s.s, show: plain(s.t), say: [`Slide ${s.s}. ${plain(s.t)}.`, plain(s.one || s.b.slice(0, 3).join('. ')) + (s.hack ? ` Memory hack: ${plain(s.hack)}` : '')], ans: plain(s.one || s.b.slice(0, 3).join(' · ')) }));
+    });
+    i = Math.min(pos()[key()] || 0, Math.max(0, items.length - 1));
   };
+  const remember = () => { const p = pos(); p[key()] = i; store.set('ui:listenPos', p); };
   // The clearest voice the device has: the natural / online voices first (Edge "Online (Natural)", Chrome "Google",
   // Apple's enhanced ones), then any English one. The student can pick another; the choice is remembered.
   const score = (v) => (/natural|neural|online|premium|enhanced/i.test(v.name) ? 40 : 0) + (/google/i.test(v.name) ? 25 : 0) + (/samantha|daniel|serena|karen|moira|aria|jenny|sonia|libby|ryan/i.test(v.name) ? 15 : 0) + (/^en(-|_)GB/i.test(v.lang) ? 6 : /^en(-|_)US/i.test(v.lang) ? 5 : 0) + (v.localService ? 0 : 3);
-  const voices = () => synth.getVoices().filter((v) => /^en/i.test(v.lang)).sort((a, b) => score(b) - score(a));
+  const voices = () => synth.getVoices().filter((v) => /^en/i.test(v.lang)).sort((a, b2) => score(b2) - score(a));
   const voice = () => voices().find((v) => v.name === cfg.voice) || voices()[0];
   // Read symbols and short forms as words, so the voice does not spell them out or stumble.
   const SAY = [[/→|->|⇒/g, ' leads to '], [/←/g, ' from '], [/↑/g, ' increased '], [/↓/g, ' decreased '], [/\s\+\s/g, ' plus '], [/\s=\s/g, ' equals '], [/\s&\s/g, ' and '], [/\be\.g\./gi, 'for example'], [/\bi\.e\./gi, 'that is'], [/\bvs\.?\b/gi, 'versus'], [/\bw\/o\b/gi, 'without'], [/\bw\/\s/gi, 'with '], [/\s\/\s/g, ' or '], [/[*_#`•·]/g, ' '], [/\(\s*\)/g, ''], [/\s{2,}/g, ' ']];
@@ -125,41 +136,61 @@ async function listen(el, b, bid, pre) {
   const say1 = (t) => new Promise((res) => { const u = new SpeechSynthesisUtterance(t); u.rate = cfg.rate; u.pitch = 1; const v = voice(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-GB'; u.onend = res; u.onerror = res; synth.speak(u); });
   const speak = async (t) => { for (const c of chunks(t)) { if (!playing) return; await say1(c); } };
   if (synth.onvoiceschanged !== undefined) synth.onvoiceschanged = () => { if (!playing) draw(); };
-  let shown = false;
+  const title = (c) => b.lectures.find((l) => l.code === c)?.title || c;
+  const mins = () => { const words = items.slice(i).reduce((n, x) => n + (x.say.join(' ').split(/\s+/).length), 0); return Math.max(1, Math.round(words / (150 * cfg.rate) + (cfg.mode === 'self' ? (items.length - i) * cfg.gap / 60 : 0))); };
+  const media = (it) => { try { if (!('mediaSession' in navigator) || !it) return; navigator.mediaSession.metadata = new MediaMetadata({ title: it.show, artist: `${it.lec} · slide ${it.s}`, album: 'B15 Study · Listen' }); navigator.mediaSession.playbackState = playing ? 'playing' : 'paused'; } catch { /* not supported */ } };
   const draw = () => {
-    const it = items[i];
-    mount(el, html`<div class="phead"><h1>Listen</h1><p class="muted">Audio cards: your device reads a lecture aloud, slide by slide, or asks its self-test questions and gives the answer after a pause. Good for the car or a walk.</p></div>
-      <div class="row"><label class="field" style="flex:1 1 300px;max-width:520px;margin:0">Lecture<select id="ll">${lecs.map((l) => html`<option value="${l.code}" ${l.code === cfg.lec ? 'selected' : ''}>${l.code} ${l.title}</option>`)}</select></label>
-        <div class="seg" role="group"><button data-mode="notes" aria-pressed="${cfg.mode === 'notes'}">Notes</button><button data-mode="self" aria-pressed="${cfg.mode === 'self'}">Self-test</button></div>
-        <label class="field" style="max-width:140px;margin:0">Speed<select id="lr">${[0.8, 0.9, 1, 1.1, 1.2, 1.4].map((r) => html`<option value="${r}" ${r === cfg.rate ? 'selected' : ''}>${r}×</option>`)}</select></label>
-        ${voices().length ? html`<label class="field" style="max-width:300px;margin:0">Voice<select id="lv">${voices().map((v) => html`<option value="${v.name}" ${v === voice() ? 'selected' : ''}>${v.name.replace(/^Microsoft |^Google /, '')}</option>`)}</select></label>` : ''}</div>
-      <p class="small muted" style="margin-top:8px">Tip: voices marked Natural or Online sound clearest (Edge and Chrome have them; on iPhone add an Enhanced voice in Settings › Accessibility › Spoken Content).</p>
-      ${it ? html`<article class="card section listen-card"><span class="pill">${i + 1} / ${items.length} · slide ${it.s}</span><h2 style="margin:10px 0">${it.show}</h2>${cfg.mode === 'notes' || shown ? html`<p>${it.ans}</p>` : html`<p class="muted">Answer in your head…</p>`}
-        <div class="row" style="margin-top:12px"><button class="btn" data-prev aria-label="Back">${icon('left')}</button><button class="btn primary" data-play>${playing ? 'Pause' : html`${icon('play')} Play`}</button><button class="btn" data-next aria-label="Next">${icon('right')}</button><a class="btn ghost" href="#/lecture/${encodeURIComponent(cfg.lec)}/${it.s}">Open the slide</a></div></article>`
-        : html`<p class="note section">This lecture has no ${cfg.mode === 'self' ? 'self-test questions' : 'notes'} to read.</p>`}`);
+    const it = items[i]; const nxt = items.slice(i + 1, i + 4); const left = sleepAt ? Math.max(0, Math.ceil((sleepAt - Date.now()) / 60000)) : 0;
+    mount(el, html`<div class="phead"><h1>Listen</h1><p class="muted">Your device reads the notes aloud, slide by slide: a lecture or a whole week. Good for the car or a walk. It remembers where you stopped.</p></div>
+      <div class="lsetup"><label class="field">What to play<select id="ll">${weeks.length ? html`<optgroup label="A whole week">${weeks.map((w) => html`<option value="w:${w}" ${cfg.lec === 'w:' + w ? 'selected' : ''}>Week ${w} · ${lecs.filter((l) => l.week === w).length} lectures</option>`)}</optgroup>` : ''}<optgroup label="One lecture">${lecs.map((l) => html`<option value="${l.code}" ${l.code === cfg.lec ? 'selected' : ''}>${l.code} ${l.title}</option>`)}</optgroup></select></label>
+        <div class="seg lmodes" role="group" aria-label="What to read">${Object.entries(MODES).map(([k, t]) => html`<button data-mode="${k}" aria-pressed="${cfg.mode === k}">${t}</button>`)}</div>
+        <div class="lopts"><label class="field">Speed<select id="lr">${[0.8, 0.9, 1, 1.1, 1.2, 1.4, 1.6].map((r) => html`<option value="${r}" ${r === cfg.rate ? 'selected' : ''}>${r}×</option>`)}</select></label>
+          ${cfg.mode === 'self' ? html`<label class="field">Think time<select id="lg">${[3, 5, 8, 12].map((g) => html`<option value="${g}" ${g === cfg.gap ? 'selected' : ''}>${g} s</option>`)}</select></label>` : ''}
+          <label class="field">Sleep timer<select id="lsl"><option value="0">Off</option>${[10, 20, 30, 45, 60].map((m) => html`<option value="${m}" ${sleepAt && left && Math.abs(left - m) < 1 ? 'selected' : ''}>${m} min</option>`)}</select></label>
+          ${voices().length ? html`<label class="field lvoice">Voice<select id="lv">${voices().map((v) => html`<option value="${v.name}" ${v === voice() ? 'selected' : ''}>${v.name.replace(/^Microsoft |^Google /, '')}</option>`)}</select></label>` : ''}</div></div>
+      ${it ? html`<article class="card section listen-card">
+          <div class="spread"><span class="pill">${it.lec} · slide ${it.s}</span><span class="small muted">${i + 1} of ${items.length} · about ${mins()} min left${sleepAt ? ` · sleep in ${left} min` : ''}</span></div>
+          <div class="bar" style="margin:10px 0 4px"><i style="width:${Math.round(((i + 1) / items.length) * 100)}%"></i></div>
+          ${scope().length > 1 ? html`<p class="small muted" style="margin:6px 0 0">${title(it.lec)}</p>` : ''}
+          <h2 style="margin:8px 0">${it.show}</h2>${cfg.mode !== 'self' || shown ? html`<p>${it.ans}</p>` : html`<p class="muted">${playing ? 'Answer in your head…' : 'Press play: the question, then a pause to think, then the answer.'}</p>`}
+          <div class="row lctl" style="margin-top:12px"><button class="btn" data-prev aria-label="Back">${icon('left')}</button><button class="btn primary" data-play>${playing ? html`${icon('pause')} Pause` : html`${icon('play')} Play`}</button><button class="btn" data-next aria-label="Next">${icon('right')}</button><button class="btn ghost" data-again aria-label="Read it again">${icon('redo')} Again</button><a class="btn ghost" href="#/lecture/${encodeURIComponent(it.lec)}/${it.s}">Open the slide</a></div></article>
+        ${nxt.length ? html`<section class="section"><h3 class="small muted" style="margin:0 0 6px">Up next</h3><div class="lnext">${nxt.map((x, j) => html`<button class="lnx" data-jump="${i + 1 + j}"><span class="small muted">${x.lec} · ${x.s}</span> ${x.show}</button>`)}</div></section>` : ''}
+        <p class="small muted section">Tip: the space bar plays and pauses. Voices marked Natural or Online sound clearest (Edge and Chrome have them; on iPhone add an Enhanced voice in Settings › Accessibility › Spoken Content).</p>`
+        : html`<p class="note section">${cfg.mode === 'hacks' ? 'No memory hacks in the notes for this choice.' : cfg.mode === 'self' ? 'No self-test questions for this choice.' : 'Nothing to read for this choice.'}</p>`}`);
+    media(it);
   };
-  const stop = () => { playing = false; clearTimeout(timer); synth.cancel(); };
+  const stop = () => { playing = false; clearTimeout(timer); synth.cancel(); media(items[i]); };
   const run = async () => {
     while (playing && i < items.length) {
-      shown = false; draw(); const it = items[i];
+      shown = false; remember(); draw(); const it = items[i];
       await speak(it.say[0]); if (!playing) return;
       if (cfg.mode === 'self') await new Promise((r) => { timer = setTimeout(r, cfg.gap * 1000); });
       if (!playing) return; shown = true; draw();
       await speak(it.say[1]); if (!playing) return;
       await new Promise((r) => { timer = setTimeout(r, 800); });
-      if (i < items.length - 1) i++; else { playing = false; draw(); return; }
+      if (sleepAt && Date.now() >= sleepAt) { sleepAt = 0; playing = false; if (i < items.length - 1) i++; remember(); draw(); toast('Sleep timer: stopped.'); return; }
+      if (i < items.length - 1) i++; else { playing = false; i = 0; remember(); draw(); toast('Finished.'); return; }
     }
   };
   build(); draw();
   const save = () => store.set('ui:listen', cfg);
-  on(el, 'change', '#ll', (e) => { stop(); cfg.lec = e.target.value; i = 0; save(); build(); draw(); });
-  on(el, 'change', '#lr', (e) => { cfg.rate = +e.target.value; save(); });
+  const go = (k) => { stop(); i = Math.max(0, Math.min(items.length - 1, k)); shown = false; remember(); draw(); };
+  const toggle = () => { if (playing) { stop(); draw(); } else { playing = true; draw(); run(); } };
+  on(el, 'change', '#ll', (e) => { stop(); cfg.lec = e.target.value; save(); build(); draw(); });
+  on(el, 'change', '#lr', (e) => { cfg.rate = +e.target.value; save(); draw(); });
+  on(el, 'change', '#lg', (e) => { cfg.gap = +e.target.value; save(); });
+  on(el, 'change', '#lsl', (e) => { const m = +e.target.value; sleepAt = m ? Date.now() + m * 60000 : 0; if (m) toast(`Stops in ${m} minutes.`); draw(); });
   on(el, 'change', '#lv', (e) => { cfg.voice = e.target.value; save(); if (!playing) { playing = true; say1('This is the voice.').then(() => { playing = false; }); } });
-  on(el, 'click', '[data-mode]', (e, t) => { stop(); cfg.mode = t.dataset.mode; i = 0; save(); build(); draw(); });
-  on(el, 'click', '[data-play]', () => { if (playing) { stop(); draw(); } else { playing = true; draw(); run(); } });
-  on(el, 'click', '[data-next]', () => { stop(); i = Math.min(items.length - 1, i + 1); shown = false; draw(); });
-  on(el, 'click', '[data-prev]', () => { stop(); i = Math.max(0, i - 1); shown = false; draw(); });
-  return stop;
+  on(el, 'click', '[data-mode]', (e, t) => { stop(); cfg.mode = t.dataset.mode; save(); build(); draw(); });
+  on(el, 'click', '[data-play]', toggle);
+  on(el, 'click', '[data-next]', () => go(i + 1));
+  on(el, 'click', '[data-prev]', () => go(i - 1));
+  on(el, 'click', '[data-jump]', (e, t) => go(+t.dataset.jump));
+  on(el, 'click', '[data-again]', () => { go(i); playing = true; draw(); run(); });
+  const onKey = (e) => { if (e.code === 'Space' && !/INPUT|TEXTAREA|SELECT|BUTTON/.test(document.activeElement?.tagName || '')) { e.preventDefault(); toggle(); } };
+  document.addEventListener('keydown', onKey);
+  try { if ('mediaSession' in navigator) { const ms = navigator.mediaSession; ms.setActionHandler('play', () => { if (!playing) toggle(); }); ms.setActionHandler('pause', () => { if (playing) toggle(); }); ms.setActionHandler('nexttrack', () => go(i + 1)); ms.setActionHandler('previoustrack', () => go(i - 1)); } } catch { /* not supported */ }
+  return () => { stop(); document.removeEventListener('keydown', onKey); try { for (const a of ['play', 'pause', 'nexttrack', 'previoustrack']) navigator.mediaSession?.setActionHandler(a, null); } catch { /* ignore */ } };
 }
 
 // ------------------------------------------------------------------ year changes
