@@ -1359,3 +1359,48 @@ svg.dsvg { display: block; width: 100%; height: auto; max-height: 75dvh; vertica
 .mstory.cover .mroot.show { color: #C0713B; background: none; }
 @keyframes mstepin { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .mstep li { animation: none; } }
+/* ---------- Teach me v2 ---------- */
+.teach-card { max-width: 1100px; }
+.teach-h { margin: 10px 0 14px; font-size: clamp(1.3rem, 2.4vw, 1.7rem); }
+.teach-q { margin: 10px 0 16px; font-size: 1.18rem; line-height: 1.5; }
+.teach-cols { display: grid; gap: 22px; }
+.teach-learn.has-img .teach-cols { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: start; }
+@media (max-width: 900px) { .teach-learn.has-img .teach-cols { grid-template-columns: 1fr; } }
+.teach-fig { margin: 0; position: sticky; top: 76px; }
+.teach-zoom { padding: 0; border: 0; background: none; cursor: zoom-in; display: block; width: 100%; }
+.teach-fig .teach-img { width: 100%; max-height: none; margin: 0; }
+.teach-fig figcaption { margin-top: 6px; }
+.teach-pts { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; counter-reset: tp; }
+.teach-pts > li { animation: tpin .35s var(--ease) both; }
+.teach-pts .tp-pt { position: relative; padding: 10px 12px 10px 40px; border-radius: 12px; background: var(--soft); line-height: 1.6; font-size: 1.04rem; }
+.teach-pts .tp-pt::before { counter-increment: tp; content: counter(tp); position: absolute; left: 10px; top: 11px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: .75rem; font-weight: 700; background: var(--paper); color: var(--cat, var(--block)); border: 1px solid var(--line); }
+.teach-pts .teach-one, .teach-pts .teach-hack { margin-top: 0; }
+.teach-clin { display: flex; gap: 10px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, #3D7EA6 10%, var(--paper)); line-height: 1.55; }
+.teach-clin svg { flex: none; width: 18px; height: 18px; color: #3D7EA6; margin-top: 3px; }
+@keyframes tpin { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .teach-pts > li { animation: none; } }
+.teach-more { margin-top: 12px; }
+.teach-self { display: grid; gap: 8px; margin-top: 16px; }
+.teach-flip { display: grid; gap: 6px; text-align: start; padding: 12px 14px; border-radius: 12px; border: 1px dashed var(--line); background: var(--paper); color: var(--ink); font: inherit; cursor: pointer; line-height: 1.5; }
+.teach-flip .ans { display: none; color: var(--cat, var(--block)); font-weight: 600; }
+.teach-flip.open { border-style: solid; border-color: var(--cat, var(--block)); } .teach-flip.open .ans { display: block; }
+.teach-flip:not(.open)::after { content: 'Tap to check'; font-size: .75rem; color: var(--muted); }
+.teach-recap ol { list-style: none; padding: 0; }
+.teach-ch.two { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.teach-outline { margin: 10px 0 0; max-width: 1100px; padding: 14px 16px; }
+.teach-outline ol { list-style: none; margin: 10px 0 0; padding: 0; columns: 2 280px; column-gap: 18px; max-height: 50vh; overflow: auto; }
+.teach-outline button { display: block; width: 100%; text-align: start; border: 0; background: none; font: inherit; color: var(--ink); padding: 6px 8px; border-radius: 8px; cursor: pointer; break-inside: avoid; }
+.teach-outline button:hover { background: var(--soft); } .teach-outline button.cur { background: color-mix(in srgb, var(--cat, var(--block)) 14%, transparent); font-weight: 650; }
+.teach-lb { border: 0; padding: 0; background: transparent; max-width: 96vw; max-height: 96vh; }
+.teach-lb::backdrop { background: rgb(0 0 0 / .8); }
+.teach-lb img { display: block; max-width: 96vw; max-height: 88vh; border-radius: 10px; }
+.teach-lb .btn { margin: 10px auto 0; display: flex; }
+.teach-how { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; counter-reset: th; }
+.teach-how li { display: grid; gap: 2px; padding: 14px 16px 14px 52px; position: relative; border-radius: 14px; background: var(--paper); border: 1px solid var(--line); }
+.teach-how li::before { counter-increment: th; content: counter(th); position: absolute; left: 14px; top: 14px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; background: var(--cat, var(--block)); }
+.teach-how span { font-size: .88rem; color: var(--muted); }
+.tcbar { height: 5px; border-radius: 99px; background: var(--soft); overflow: hidden; } .tcbar i { display: block; height: 100%; background: var(--cat, var(--block)); }
+.newslinew { display: flex; align-items: center; gap: 6px; margin-top: 16px; } .newslinew .newsline { flex: 1; min-width: 0; margin-top: 0; }
+.newsx { flex: none; color: var(--muted); } .newsx:hover { color: var(--ink); }
+.teach-learn.has-img.stack .teach-cols { grid-template-columns: 1fr; }
+.teach-learn.stack .teach-fig { position: static; max-width: 680px; }

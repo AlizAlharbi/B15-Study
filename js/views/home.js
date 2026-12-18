@@ -85,7 +85,7 @@ export async function render(el) {
     </div>
   </section>
 
-  ${newsNew.length ? html`<a class="newsline" href="#/news">${icon('bell')}<span><b>${newsNew.length} new in News</b> · ${newsNew[0].title}</span>${icon('right')}</a>` : ''}
+  ${newsNew.length ? html`<div class="newslinew"><a class="newsline" href="#/news">${icon('bell')}<span><b>${newsNew.length} new in News</b> · ${newsNew[0].title}</span>${icon('right')}</a><button type="button" class="btn ghost icon-btn newsx" data-newsx aria-label="Dismiss: mark the news as seen" title="Dismiss (marks it as seen)">${icon('x')}</button></div>` : ''}
   <h2 class="home-h">${icon('today')} Today</h2>
   ${goal.gq || goal.gf ? html`<section class="card goal" aria-label="Daily goal">
       <svg viewBox="0 0 80 80" width="76" height="76" aria-hidden="true"><g class="g-q">${ring(goal.q, goal.gq, 34)}</g><g class="g-f">${goal.gf ? ring(goal.f, goal.gf, 24) : ''}</g></svg>
@@ -139,6 +139,7 @@ export async function render(el) {
     if (new Date().getDay() === 5) { try { const w = (await import('./report.js')).weekStats(b.block.id); parts.push(Promise.resolve(html`<a class="card link" href="#/report"><span class="pill me">${icon('note')} Your week</span><p style="margin:8px 0 0"><b>${w.q}</b> questions${w.acc != null ? `, ${w.acc}% right` : ''} · <b>${w.f}</b> flashcards · studied on <b>${w.active}</b> of 7 days</p><span class="small muted">Open your weekly report</span></a>`)); } catch { /* none */ } }
     import('./badges.js').then((m) => m.check(b)).catch(() => {});
     const h = (await Promise.all(parts)).filter((x) => x && String(x)).join(''); if (h) box.innerHTML = h; else box.remove(); })();
+  on(el, 'click', '[data-newsx]', (e, t) => { const top = news.reduce((m, g) => (g.at > m ? g.at : m), newsSince); store.set(`news:last:${b.block.id}`, top); t.closest('.newslinew')?.remove(); for (const p of el.querySelectorAll('.newscard .pill.block')) p.remove(); for (const a of document.querySelectorAll('[data-r="news"]')) a.removeAttribute('data-dot'); });
   on(el, 'click', '[data-annok]', (e, t) => { store.set('ui:annOk', [...store.get('ui:annOk', []), t.dataset.annok].slice(-200)); t.closest('.newsitem')?.remove(); });
   on(el, 'click', '[data-newsok]', (e, t) => { store.set('news:seen', { ...annSeen(), [t.dataset.newsok]: 1 }); t.closest('.newsitem')?.remove(); if (!el.querySelector('.newsitem')) el.querySelector('#news')?.remove(); });
   // keep "Coming up" true to the clock: sessions end, the next one moves up, "Now" appears
