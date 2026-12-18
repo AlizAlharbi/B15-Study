@@ -1,0 +1,14 @@
+The bone, muscle, artery, vein and organ meshes in this folder (*.bin) are derived from BodyParts3D.
+
+  BodyParts3D, (c) The Database Center for Life Science licensed under CC Attribution 4.0 International
+  https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html
+  https://creativecommons.org/licenses/by/4.0/
+
+Source: release 4.0, polygon data "isa_BP3D_4.0_obj_99" (polygon reduction rate 99%).
+Changes made: the structures of the right upper limb, right lower limb, pelvis and lower trunk were cut the way
+each anatomy-lab specimen is cut (one pack per specimen, or one per whole limb), moved and scaled (1 unit = 5 cm),
+simplified and stored as 16-bit points. Left specimens are shown mirrored by the page.
+The scan has no peripheral nerves and only a few ligaments. Nerves, ligaments, joint capsules, menisci, retinacula,
+aponeuroses, the dural sac and a few muscles the scan lacks (latissimus dorsi, quadratus lumborum, internal oblique,
+transversus abdominis, rectus abdominis, extensor digitorum brevis) are original drawings laid along their course
+on the scanned parts; the page marks each of them as drawn.

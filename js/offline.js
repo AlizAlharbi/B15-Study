@@ -10,7 +10,8 @@ const EXTRA = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'sw.js
   'icons/logo-192.webp', 'icons/logo-512.webp', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png', 'icons/favicon-32.png', 'icons/favicon-64.png',
   ...['brachial-plexus', 'shoulder-spaces', 'cubital-fossa', 'carpal-tunnel', 'snuffbox', 'femoral-triangle', 'lumbosacral-plexus', 'knee-ligaments', 'popliteal-fossa', 'lumbar-disc'].map((m) => `icons/3d/${m}.webp`),
   ...['shoulder-spaces', 'cubital-fossa', 'carpal-tunnel', 'snuffbox', 'femoral-triangle', 'knee-ligaments', 'popliteal-fossa', 'lumbar-disc'].map((m) => `vendor/bones/${m}.bin`),
-  ...['shoulder-arm', 'forearm-hand', 'hip-thigh', 'leg-foot'].flatMap((m) => [`icons/3d/${m}.webp`, `vendor/body/${m}.bin`])];
+  ...['shoulder-arm', 'forearm-hand', 'hip-thigh', 'leg-foot'].flatMap((m) => [`icons/3d/${m}.webp`, `vendor/body/${m}.bin`]),
+  ...['ul', 'mc3', 'mc4', 'mc5', 'mc6', 'll', 'mc9', 'mc9s', 'mc10', 'mc11', 'mc12', 'mc13'].map((m) => `vendor/spec/${m}.bin`)];
 
 export const canSave = () => 'serviceWorker' in navigator && 'caches' in window;
 export const isReady = () => !!navigator.serviceWorker?.controller;
