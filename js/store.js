@@ -184,7 +184,7 @@ export function setIn(name, block, k, v) { update(`${name}:${block}`, {}, (m) =>
 
 // ----- exam results history
 export function results(block) { const a = get(`results:${block}`, []); return Array.isArray(a) ? a.filter((r) => r && typeof r === 'object') : []; }
-export function addResult(block, r) { update(`results:${block}`, [], (a) => { a = Array.isArray(a) ? a : []; a.unshift(r); return a.slice(0, 200); }); }
+export function addResult(block, r) { update(`results:${block}`, [], (a) => { a = Array.isArray(a) ? a : []; a.unshift(r); let k = 0; for (const x of a) if (x.qa && ++k > 20) delete x.qa; return a.slice(0, 200); }); /* answers kept for the newest 20 exams only */ }
 
 // ----- export / import of everything (backup or moving to a new device)
 const deviceOnly = (k) => k === 'k' || k === 'fk' || k === 'fails' || k === 'lockwait' || k.startsWith('offline:') || k.startsWith('sync:'); // the key and the lock counters never travel in a backup

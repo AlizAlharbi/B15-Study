@@ -19,7 +19,16 @@ export function runQuiz(el, opts) {
   const saved = mode === 'exam' ? store.get('exam:active', null) : null;
   if (mode === 'tutor') { const fl = store.flagged(bid); for (const q of qs) if (fl[q.id]) st.flags.add(q.id); } // flags kept from before
   if (saved && saved.sig === opts.sig) { Object.assign(st, { i: Math.min(saved.i || 0, qs.length - 1), ans: saved.ans || {}, flags: new Set(saved.flags || []), left: saved.left, spent0: saved.spent || 0, tq: saved.tq || {}, chg: saved.chg || {}, first: saved.first || {}, conf: saved.conf || {} }); }
-  let timer = null;
+  if (opts.review) { const v = opts.review; Object.assign(st, { ans: v.ans || {}, flags: new Set(v.flags || []), tq: v.tq || {}, chg: v.chg || {}, first: v.first || {}, conf: v.conf || {}, done: true }); }
+  let timer = null; const warned = new Set();
+  // Which part of the paper a question is in (the full final has the written paper, then the theme MCQs).
+  const partOf = (i) => (opts.parts || []).find((p) => i >= p.from && i <= p.to) || null;
+  // Pace: at 2 min per question, how far along you should be by now, against how many you have answered.
+  const paceInfo = () => {
+    if (!opts.seconds) return null; const used = opts.seconds - st.left; if (used < 240) return { cls: '', t: 'Pace: just started' };
+    const should = Math.min(qs.length, Math.floor(used / (opts.seconds / qs.length))); const done = Object.keys(st.ans).length; const d = done - should;
+    return d >= -1 ? { cls: 'ok', t: d >= 3 ? `Pace: ${d} ahead` : 'Pace: on time' } : { cls: d <= -5 ? 'bad' : 'warn', t: `Pace: ${-d} behind` };
+  };
   // Time actually spent on this set, across leaving and resuming.
   const spent = () => st.spent0 + (Date.now() - st.start) / 1000;
   const persist = () => { if (mode === 'exam' && !st.done) store.set('exam:active', { ...store.get('exam:active', {}), sig: opts.sig, i: st.i, ans: st.ans, flags: [...st.flags], left: st.left, spent: spent(), title: opts.title, at: Date.now(), tq: st.tq, chg: st.chg, first: st.first, conf: st.conf }); };
@@ -39,6 +48,8 @@ export function runQuiz(el, opts) {
   function tick() {
     st.left--; const t = $('#tm', el);
     if (t) { t.textContent = fmtTime(st.left); t.classList.toggle('low', st.left < 300); }
+    if (st.left % 10 === 0) { const pe = $('#pace', el); const pi = paceInfo(); if (pe && pi) { pe.textContent = pi.t; pe.className = 'pill pace ' + pi.cls; } }
+    for (const m of [30, 10, 5, 1]) if (st.left === m * 60 && opts.seconds > m * 120 && !warned.has(m)) { warned.add(m); const un = qs.filter((q) => !q.short && st.ans[q.id] == null).length; toast(`${m} minute${m > 1 ? 's' : ''} left${un ? ` · ${un} not answered yet` : ''}`, 5000); }
     if (st.left % 15 === 0) persist();
     if (st.left <= 0) { toast('Time is up'); finish(); }
   }
@@ -49,7 +60,7 @@ export function runQuiz(el, opts) {
     const [tier, tc] = tierOf(q.n); const qsS = store.qstat(bid)[q.id];
     return html`
     <div class="spread" style="margin-bottom:12px">
-      <div class="row"><b>Question ${st.i + 1} of ${qs.length}</b>${mode === 'exam' && opts.seconds ? html`<span class="pill" aria-label="Time left">${icon('clock')} <span class="timer" id="tm">${fmtTime(st.left)}</span></span>` : ''}</div>
+      <div class="row"><b>Question ${st.i + 1} of ${qs.length}</b>${partOf(st.i) ? html`<span class="pill block">${partOf(st.i).name}</span>` : ''}${mode === 'exam' && opts.seconds ? html`<span class="pill" aria-label="Time left">${icon('clock')} <span class="timer" id="tm">${fmtTime(st.left)}</span></span>${paceHTML()}` : ''}</div>
       <div class="row"><button class="btn sm ${st.flags.has(q.id) ? 'primary' : ''}" data-flag aria-pressed="${st.flags.has(q.id)}" title="Flag (F)">${icon('flag')} Flag</button>
         <button class="btn sm" data-star aria-pressed="${!!qsS?.star}" title="Save to my starred list">${icon('star')} ${qsS?.star ? 'Starred' : 'Star'}</button>
         ${mode === 'exam' ? html`<button class="btn sm primary" data-submit>Submit</button>` : html`<button class="btn sm" data-exit>Finish</button>`}</div>
@@ -82,16 +93,29 @@ export function runQuiz(el, opts) {
   // plain choices with round buttons, a highlighter, a scratch pad, the timer at the top). No colours until submitted.
   function hallView() {
     const q = qs[st.i]; const a = st.ans[q.id];
-    return html`<div class="hall-top"><b>${opts.title}</b><span class="row" style="gap:8px">${opts.seconds ? html`<span class="hall-timer" ${st.hideT ? 'hidden' : ''}>${icon('clock')} <span class="timer" id="tm">${fmtTime(st.left)}</span></span><button class="btn sm" data-hidet>${st.hideT ? 'Show time' : 'Hide time'}</button>` : ''}<button class="btn sm" data-hl aria-pressed="${!!st.hlOn}" title="Select words in the question to highlight them">${icon('pen')} Highlighter</button><button class="btn sm" data-pad aria-pressed="${!!st.padOn}">${icon('note')} Notes</button><button class="btn sm primary" data-submit>Submit</button></span></div>
-      <div class="hall-body"><nav class="hall-nav" aria-label="Questions">${qs.map((x, k) => html`<button data-go="${k}" class="${k === st.i ? 'cur' : ''}" aria-current="${k === st.i}"><span>${k + 1}</span>${st.ans[x.id] != null ? html`<i class="dot" title="Answered"></i>` : html`<i class="dot no" title="Not answered"></i>`}${st.flags.has(x.id) ? icon('flag') : ''}</button>`)}</nav>
-      <main class="hall-q"><div class="spread small muted"><span>Question ${st.i + 1} of ${qs.length}</span><button class="btn sm ${st.flags.has(q.id) ? 'primary' : ''}" data-flag aria-pressed="${st.flags.has(q.id)}">${icon('flag')} ${st.flags.has(q.id) ? 'Flagged' : 'Flag for review'}</button></div>
+    return html`<div class="hall-top"><b>${opts.title}</b><span class="row" style="gap:8px">${opts.seconds ? html`<span class="hall-timer" ${st.hideT ? 'hidden' : ''}>${icon('clock')} <span class="timer" id="tm">${fmtTime(st.left)}</span></span>${st.hideT ? '' : paceHTML()}<button class="btn sm" data-hidet>${st.hideT ? 'Show time' : 'Hide time'}</button>` : ''}<button class="btn sm" data-hl aria-pressed="${!!st.hlOn}" title="Select words in the question to highlight them">${icon('pen')} Highlighter</button><button class="btn sm" data-pad aria-pressed="${!!st.padOn}">${icon('note')} Notes</button><button class="btn sm primary" data-submit>Submit</button></span></div>
+      <div class="hall-body"><nav class="hall-nav" aria-label="Questions">${qs.map((x, k) => html`${partOf(k)?.from === k ? html`<span class="hall-part">${partOf(k).name}</span>` : ''}<button data-go="${k}" class="${k === st.i ? 'cur' : ''}" aria-current="${k === st.i}"><span>${k + 1}</span>${st.ans[x.id] != null ? html`<i class="dot" title="Answered"></i>` : html`<i class="dot no" title="Not answered"></i>`}${st.flags.has(x.id) ? icon('flag') : ''}</button>`)}</nav>
+      <main class="hall-q"><div class="spread small muted"><span>Question ${st.i + 1} of ${qs.length}${partOf(st.i) ? ` · ${partOf(st.i).name}` : ''}</span><button class="btn sm ${st.flags.has(q.id) ? 'primary' : ''}" data-flag aria-pressed="${st.flags.has(q.id)}">${icon('flag')} ${st.flags.has(q.id) ? 'Flagged' : 'Flag for review'}</button></div>
         ${q.imgs?.length ? html`<div class="qimgs">${q.imgs.map((n, k) => html`<button class="qimg" data-zoom="${k}" aria-label="Enlarge picture ${k + 1}"><img data-img="${n}" alt="Picture ${k + 1}"></button>`)}</div>` : ''}
         <div class="q hall-stem" id="qstem">${st.hlStem?.[q.id] ? raw(st.hlStem[q.id]) : q.stem}</div>
         <div class="hall-opts" role="radiogroup" aria-labelledby="qstem">${q.ch.map(([l, t]) => html`<button class="hall-opt ${st.struck[q.id + l] ? 'struck' : ''}" role="radio" data-opt="${l}" aria-checked="${a === l}"><span class="rd"></span><span class="l">${l}.</span><span class="t">${t}</span><span class="small muted" data-strike="${l}" role="button" aria-label="Cross out ${l}" title="Cross out">${icon('x')}</span></button>`)}</div>
         ${st.padOn ? html`<label class="field small" style="margin-top:14px">Notes (scratch pad, not marked)<textarea data-padtxt rows="4">${st.pad || ''}</textarea></label>` : ''}
         <div class="spread hall-foot"><button class="btn" data-prev ${st.i === 0 ? 'disabled' : ''}>${icon('left')} Previous</button><button class="btn primary" data-next>${st.i === qs.length - 1 ? 'Review & submit' : 'Next'} ${icon('right')}</button></div></main></div>`;
   }
-  const draw = () => { el.classList.toggle('hall', hallOn()); mount(el, hallOn() ? hallView() : html`<h1 style="font-size:1.4rem">${opts.title}</h1>${qView()}`); hydrate(el); el.querySelector('.hall-nav .cur')?.scrollIntoView?.({ block: 'nearest' }); };
+  const paceHTML = () => { const p = paceInfo(); return p ? html`<span class="pill pace ${p.cls}" id="pace" title="At 2 minutes a question, how many you have answered against how many you should have by now">${p.t}</span>` : ''; };
+  // The review screen before submitting, like the exam software's: every question with its state, jump to any.
+  function reviewView() {
+    const f = st.rvF || 'all'; const un = qs.filter((q) => !q.short && st.ans[q.id] == null).length;
+    const show = (x) => f === 'all' || (f === 'un' ? st.ans[x.id] == null : f === 'flag' ? st.flags.has(x.id) : f === 'unsure' ? st.conf[x.id] && st.conf[x.id] !== 'sure' : true);
+    return html`<div class="card exrev"><div class="spread"><h1 style="font-size:1.4rem;margin:0">Review before you submit</h1>${opts.seconds ? html`<span class="pill">${icon('clock')} <span class="timer" id="tm">${fmtTime(st.left)}</span></span>` : ''}</div>
+      <p class="muted" style="margin:6px 0 14px">${qs.length - un} of ${qs.length} answered · ${un} not answered · ${st.flags.size} flagged. Tap a number to go back to it.${opts.seconds ? ' The clock keeps running.' : ''}</p>
+      <div class="seg" role="group" aria-label="Show"><button data-rvf="all" aria-pressed="${f === 'all'}">All</button><button data-rvf="un" aria-pressed="${f === 'un'}">Not answered (${un})</button><button data-rvf="flag" aria-pressed="${f === 'flag'}">Flagged (${st.flags.size})</button>${Object.keys(st.conf).length ? html`<button data-rvf="unsure" aria-pressed="${f === 'unsure'}">Not sure / guessing</button>` : ''}</div>
+      ${(opts.parts?.length ? opts.parts : [{ from: 0, to: qs.length - 1, name: '' }]).map((p) => { const ks = qs.map((x, k) => k).filter((k) => k >= p.from && k <= p.to && show(qs[k])); return ks.length ? html`${p.name ? html`<h3 style="margin:16px 0 8px">${p.name}</h3>` : ''}<div class="qnav exrev-g" style="margin-top:12px">${ks.map((k) => { const x = qs[k]; return html`<button data-rvgo="${k}" class="${st.ans[x.id] != null ? 'ans' : 'un'} ${st.flags.has(x.id) ? 'flag' : ''}" aria-label="Question ${k + 1}${st.ans[x.id] != null ? ', answered ' + st.ans[x.id] : ', not answered'}${st.flags.has(x.id) ? ', flagged' : ''}">${k + 1}<small>${st.ans[x.id] || '–'}</small></button>`; })}</div>` : ''; })}
+      ${f !== 'all' && !qs.some(show) ? html`<p class="muted">Nothing here.</p>` : ''}
+      <div class="row small muted" style="margin-top:14px;gap:14px"><span><i class="lg ans"></i> answered</span><span><i class="lg un"></i> not answered</span><span><i class="lg flag"></i> flagged</span></div>
+      <div class="spread" style="margin-top:18px"><button class="btn" data-rvback>${icon('left')} Back to the exam</button><button class="btn primary" data-rvsubmit>Submit the exam</button></div></div>`;
+  }
+  const draw = () => { if (st.reviewing && !st.done) { el.classList.remove('hall'); mount(el, reviewView()); return; } el.classList.toggle('hall', hallOn()); mount(el, hallOn() ? hallView() : html`<h1 style="font-size:1.4rem">${opts.title}</h1>${qView()}`); hydrate(el); el.querySelector('.hall-nav .cur')?.scrollIntoView?.({ block: 'nearest' }); };
   on(el, 'click', '[data-hidet]', () => { st.hideT = !st.hideT; draw(); });
   on(el, 'click', '[data-pad]', () => { st.padOn = !st.padOn; draw(); });
   el.addEventListener('input', (e) => { if (e.target.matches?.('[data-padtxt]')) st.pad = e.target.value; });
@@ -133,6 +157,9 @@ export function runQuiz(el, opts) {
     const times = mcqs.map((q) => Math.round(st.tq[q.id] || 0));
     const review = { avg: times.length ? Math.round(times.reduce((a, b) => a + b, 0) / times.length) : 0, slow: mcqs.filter((q) => (st.tq[q.id] || 0) > 120).length, chg, cf, neg: { n: mcqs.filter((q) => store.isNegative(q.stem)).length, r: mcqs.filter((q) => store.isNegative(q.stem) && st.ans[q.id] === letter(q)).length } };
     const res = { id: store.uid(), at: Date.now(), title: opts.title, mode, n: scored.length, right, secs: Math.round(spent()), weight: opts.weightPerQ || null, exam: opts.examName || null, byLec: Object.values(byLec), review };
+    if (opts.parts?.length) res.parts = opts.parts.map((p) => { const ps = scored.filter((q) => { const k = qs.indexOf(q); return k >= p.from && k <= p.to; }); return { name: p.name, n: ps.length, r: ps.filter((q) => st.ans[q.id] === letter(q)).length, w: p.w ?? null, of: p.of ?? null }; });
+    // the answers themselves, so the attempt can be opened and reviewed again later (kept for the newest exams only)
+    if (opts.keepAnswers) res.qa = { ids: qs.map((q) => q.id), a: qs.map((q) => st.ans[q.id] || ''), t: qs.map((q) => Math.round(st.tq[q.id] || 0)), f: qs.map((q, k) => (st.flags.has(q.id) ? k : -1)).filter((k) => k >= 0), c: qs.map((q) => (st.conf[q.id] || ' ')[0]).join(''), fa: qs.map((q) => (st.chg[q.id] ? st.first[q.id] || '' : '')), parts: opts.parts || null };
     store.addResult(bid, res);
     if (opts.onFinish) { opts.onFinish(res, { ...st.ans }); return; }
     results(res);
@@ -149,6 +176,8 @@ export function runQuiz(el, opts) {
       <p>${p >= 85 ? 'Excellent — exam-ready on this set.' : p >= 70 ? 'Solid. Review the misses below and you’ll lock these in.' : p >= 50 ? 'Getting there. Go through the explanations, then retry the missed ones.' : 'A tough set. Read each explanation, then retry the missed questions in tutor mode.'}</p>
       <div class="row" style="justify-content:center"><button class="btn primary" data-share>${icon('share')} Share result</button><button class="btn" data-card>${icon('dl')} Result card (PNG)</button>${wrong.length ? html`<button class="btn" data-retry>${icon('refresh')} Retry ${wrong.length} missed</button>` : ''}<button class="btn" data-exit>Done</button></div>
     </div>
+    ${res.parts?.length > 1 ? html`<section class="section"><h2>By part of the paper</h2><div class="grid stats">${res.parts.map((p) => html`<div class="card stat"><b>${p.r}/${p.n}</b><span>${p.name}${p.w ? html` · <span style="font-weight:700;color:var(--ink)">${(p.r * p.w).toFixed(1)}%</span> of ${p.of ?? (p.n * p.w)}% of the block grade` : ''}</span></div>`)}</div></section>` : ''}
+    ${weekHTML(res)}
     <section class="section"><h2>By lecture</h2><div class="card">${res.byLec.sort((a, b) => a.r / a.n - b.r / b.n).map((b) => html`<div style="margin:10px 0"><div class="spread small"><span><b>${b.lec}</b> ${b.title}</span><span>${b.r}/${b.n}</span></div><div class="bar ${pct(b.r, b.n) >= 70 ? 'ok' : pct(b.r, b.n) >= 50 ? 'warn' : 'bad'}"><i style="width:${pct(b.r, b.n)}%"></i></div></div>`)}</div></section>
     ${reviewHTML(res)}
     <section class="section"><h2>Review</h2><div class="seg" role="group" aria-label="Review filter"><button data-rf="slow" aria-pressed="false">Slowest</button><button data-rf="chg" aria-pressed="false">Changed (${Object.keys(st.chg).length})</button><button data-rf="wrong" aria-pressed="true">Missed (${wrong.length})</button><button data-rf="flag" aria-pressed="false">Flagged (${st.flags.size})</button><button data-rf="all" aria-pressed="false">All</button></div><div id="rv" class="stack" style="margin-top:14px"></div></section>`);
@@ -185,6 +214,12 @@ export function runQuiz(el, opts) {
   }
   function wrap(g, text, x, y, w, lh) { const words = String(text).split(' '); let line = ''; for (const wd of words) { if (g.measureText(line + wd).width > w) { g.fillText(line, x, y); line = ''; y += lh; } line += wd + ' '; } g.fillText(line, x, y); }
 
+  function weekHTML(res) {
+    if (!opts.weekOf) return ''; const W = {};
+    for (const b of res.byLec) { const w = opts.weekOf(b.lec); const k = w ? 'Week ' + w : /^Case/.test(b.lec) ? 'PBL cases' : b.lec === 'EBM·PPD·CDT' || /^EBM/.test(b.lec) ? 'Theme (CDT, PPD & EBM)' : 'Other'; const x = W[k] || (W[k] = { k, w: w || 99, n: 0, r: 0 }); x.n += b.n; x.r += b.r; }
+    const list = Object.values(W).sort((a, b) => a.w - b.w || a.k.localeCompare(b.k)); if (list.length < 2) return '';
+    return html`<section class="section"><h2>By week</h2><div class="card wkbars">${list.map((x) => html`<div class="wkb"><span class="small"><b>${x.k}</b></span><div class="bar ${pct(x.r, x.n) >= 70 ? 'ok' : pct(x.r, x.n) >= 50 ? 'warn' : 'bad'}"><i style="width:${pct(x.r, x.n)}%"></i></div><span class="small">${x.r}/${x.n} · ${pct(x.r, x.n)}%</span></div>`)}</div></section>`;
+  }
   function reviewHTML(res) {
     const r = res.review; if (!r) return '';
     const per = res.n ? Math.round(res.secs / res.n) : 0; const C = r.cf || {}; const lab = Object.fromEntries(CONF);
@@ -215,19 +250,25 @@ export function runQuiz(el, opts) {
   on(el, 'click', '[data-reveal]', () => { st.revealed[qs[st.i].id] = true; draw(); });
   on(el, 'click', '[data-self]', (e, t) => { const q = qs[st.i]; st.ans[q.id] = t.dataset.self; store.recordAnswer(bid, q.id, t.dataset.self === '1'); logOne(q, t.dataset.self === '1'); move(1); });
   on(el, 'click', '[data-submit]', () => submit());
+  on(el, 'click', '[data-rvf]', (e, t) => { st.rvF = t.dataset.rvf; draw(); });
+  on(el, 'click', '[data-rvgo]', (e, t) => { st.reviewing = false; st.i = +t.dataset.rvgo; st.enter = Date.now(); persist(); draw(); window.scrollTo({ top: 0 }); });
+  on(el, 'click', '[data-rvback]', () => { st.reviewing = false; st.enter = Date.now(); draw(); });
+  on(el, 'click', '[data-rvsubmit]', async () => { const un = qs.filter((q) => !q.short && st.ans[q.id] == null).length; st.enter = Date.now(); if (!un || await confirmBox('Submit with questions not answered?', `${un} question${un > 1 ? 's are' : ' is'} not answered. An unanswered question scores zero, like a wrong one.`, { ok: 'Submit' })) finish(); });
   el.addEventListener('click', (e) => { if (e.target.closest('[data-exit]') && !st.done) { st.revealed = {}; finish(); } });
   async function submit() {
+    if (qs.length >= 5) { clock(); st.reviewing = true; st.rvF = 'all'; draw(); window.scrollTo({ top: 0 }); return; }
     const un = qs.filter((q) => !q.short && st.ans[q.id] == null).length;
     if (await confirmBox('Submit the exam?', un ? `${un} question${un > 1 ? 's are' : ' is'} unanswered and ${st.flags.size} flagged.` : `All answered${st.flags.size ? `, ${st.flags.size} flagged` : ''}.`, { ok: 'Submit' })) finish();
   }
   function key(e) {
-    if (st.done || e.target.closest?.('input,textarea,select') || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (st.done || st.reviewing || e.target.closest?.('input,textarea,select') || e.metaKey || e.ctrlKey || e.altKey) return;
     if (document.querySelector('dialog[open], .viewer')) return; // a pop-up or the photo viewer has the keyboard
     const k = e.key.toUpperCase();
     if (/^[A-E]$/.test(k) && qs[st.i].ch.some((c) => c[0] === k)) answer(k);
     else if (e.key === 'ArrowRight') move(1); else if (e.key === 'ArrowLeft') move(-1);
     else if (k === 'F') { el.querySelector('[data-flag]')?.click(); }
   }
+  if (opts.review) { results(opts.review.res); return () => {}; }
   document.addEventListener('keydown', key);
   draw();
   return () => { clearInterval(timer); persist(); document.removeEventListener('keydown', key); };

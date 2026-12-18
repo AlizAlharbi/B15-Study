@@ -1737,3 +1737,32 @@ body.fabc .aifab:hover, body.fabc .aifab:focus-visible { padding: 12px 18px; gap
 .apin.sel { background: #7CF2D6; z-index: 2; min-width: 26px; height: 26px; border-radius: 13px; font-size: .8rem; }
 .akey { max-height: none; }
 @media print { .aplate { break-inside: avoid; } }
+/* exam simulator: options, the block-book paper, weeks picker, past attempts, review screen, pace */
+.exopts { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: flex-start; }
+.exopts > div { display: grid; gap: 6px; justify-items: start; }
+.exopts > p { flex-basis: 100%; }
+.exhero { grid-column: 1 / -1; border: 2px solid var(--cat, var(--block)); }
+.exweeks { display: grid; gap: 8px; }
+.exwk { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; background: var(--paper); }
+.exwk-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.exwk-b { margin: 8px 0 4px; }
+.exatt { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+.exatt summary { cursor: pointer; }
+.exatt-r { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.exatt-r:last-child { border-bottom: 0; }
+@media (max-width: 560px) { .exatt-r { grid-template-columns: minmax(0, 1fr) auto; } .exatt-r > .row { grid-column: 1 / -1; } }
+.exrev-g button { width: 46px; height: 46px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+.exrev-g button small { font-size: .7rem; font-weight: 500; opacity: .75; }
+.exrev-g button.un { border-style: dashed; border-color: var(--warn); background: var(--warn-bg); }
+.lg { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; border: 1px solid var(--line); }
+.lg.ans { background: color-mix(in srgb, var(--block) 16%, var(--paper)); border-color: var(--block); }
+.lg.un { background: var(--warn-bg); border: 1px dashed var(--warn); }
+.lg.flag { box-shadow: inset 0 -4px 0 var(--warn); }
+.pill.pace { font-variant-numeric: tabular-nums; }
+.hall .pill.pace { background: #334155; color: #fff; } .hall .pill.pace.warn { background: #b45309; } .hall .pill.pace.bad { background: #b91c1c; } .hall .pill.pace.ok { background: #166534; }
+.hall-part { display: block; padding: 6px 10px; font: 700 .68rem/1.2 Inter, system-ui, sans-serif; text-transform: uppercase; letter-spacing: .04em; color: #475569; background: #e2e8f0; }
+@media (max-width: 640px) { .hall-part { writing-mode: vertical-rl; transform: rotate(180deg); padding: 6px 4px; } }
+.wkbars { display: grid; gap: 10px; }
+.wkb { display: grid; grid-template-columns: 170px minmax(0, 1fr) 110px; gap: 12px; align-items: center; }
+.wkb > span:last-child { text-align: right; }
+@media (max-width: 560px) { .wkb { grid-template-columns: 1fr auto; } .wkb .bar { grid-column: 1 / -1; grid-row: 2; } }
