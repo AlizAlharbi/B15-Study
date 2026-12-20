@@ -121,7 +121,7 @@ function zoomClip(fig) {
 }
 const clipById0 = (id) => CLIPS.find((c) => c.id === id);
 
-export async function render(el) {
+export async function render(el, params = []) {
   const [b, exams, past, clips, gdata] = await Promise.all([block(), D.data('osce'), D.data('past').catch(() => null), D.data('osce_clips').catch(() => null), D.data('osce_guide').catch(() => null)]);
   CLIPS = Array.isArray(clips) ? clips : []; GUIDE = gdata?.exams ? gdata : null; DECKS = past?.slides || []; cache.clear();
   const clipById = (id) => CLIPS.find((c) => c.id === id);
@@ -135,6 +135,7 @@ export async function render(el) {
     const hist = store.get(`osce:${bid}`, {});
     mount(el, html`<h1>OSCE trainer</h1><p class="muted">Eight examinations from the batch’s OSCE checklists (student-made, built on the CDS sessions — the CDS slides are in <a href="#/cds">Clinical skills slides</a>). The real station is <b>5 minutes</b> (block book §3.2).</p>
       ${GUIDE ? html`<article class="card section osce-std"><div><h2 style="margin:0">${icon('layers')} The standard: what all 8 share</h2><p class="muted small" style="margin:6px 0 0">One frame for every examination (prepare, look, feel, move, power, special tests, neurovascular, finish), the patterns several examinations share, and a side-by-side table. Every point is linked to its CDS slide.</p></div><button class="btn primary" data-std>${icon('book')} Open the standard</button></article>` : ''}
+      <article class="card section osce-std"><div><h2 style="margin:0">${icon('target')} Special tests only</h2><p class="muted small" style="margin:6px 0 0">Every special test of the eight examinations in one place (${allTests().length}): how to do it, what a positive test means, its clip and its CDS slide. Filter by examination, search, or quiz yourself.</p></div><button class="btn primary" data-tests>${icon('target')} Open special tests</button></article>
       <article class="card section osce-circ"><div><h2 style="margin:0">${icon('clock')} Mock OSCE circuit</h2><p class="muted small" style="margin:6px 0 0">Three examinations picked at random, 5 minutes each, one after the other, like the exam's manned stations (block book: at least 3 manned stations, 5 minutes each). You see your total at the end.</p></div><button class="btn primary" data-circ>${icon('play')} Start the circuit</button></article>
       <div class="grid wide section">${exams.map((x, k) => { const h = hist[x.name]; return html`<article class="card"><h3>${icon('steth')} ${x.name} examination</h3><p class="muted small">${steps(x).length} steps · Look → Feel → Move → special tests${clipsOf(x).length ? ` · ${clipsOf(x).length} clips` : ''}</p>${h ? html`<p class="small">Best station score: <b>${h.best}%</b></p>` : ''}
         ${GUIDE && gx(x).about ? html`<p class="small" style="margin:6px 0 10px">${gx(x).position || ''}</p>` : ''}
@@ -162,6 +163,51 @@ export async function render(el) {
       <h2 class="section">Normal ranges to quote</h2>
       <div class="osce-pats">${exams.filter((x) => gx(x).normals?.length).map((x) => html`<article class="card"><h3 style="margin-top:0">${x.name}</h3><table class="osce-norm"><tbody>${gx(x).normals.map((n) => html`<tr><td>${n[0]}</td><td><b>${n[1]}</b></td></tr>`)}</tbody></table>${srcHTML([...new Set(gx(x).normals.map((n) => n[2]))], '')}</article>`)}</div>
       <p class="muted small section">Built from the CDS session slides and the block book. The college's own mark sheet is not published, so this is the standard the CDS slides teach, not an official scoring key.</p>`);
+  }
+  // Special tests only: every special test of the eight examinations in one place, with a filter, a search and a quiz
+  const allTests = () => exams.flatMap((x) => steps(x).map((s, i) => ({ s, i, x })).filter((o) => o.s.ph === 4));
+  const testName = (s) => (/^Step \d/.test(s.t) && s.grp ? s.grp : s.t.replace(/:.*$/, '').replace(/\s*\([^)]*\)\s*$/, '').trim());
+  let tf = 'all'; let tq = '';
+  function tests() {
+    stop(); const all = allTests();
+    const pool = () => all.filter((o) => (tf === 'all' || o.x.name === tf) && (!tq || [o.s.t, ...o.s.sub, o.s.grp || '', o.s.why?.t || ''].join(' ').toLowerCase().includes(tq)));
+    const listHTML = () => { const L = pool(); return html`${exams.map((x) => [x, L.filter((o) => o.x === x)]).filter(([, a]) => a.length).map(([x, a]) => html`<section class="section"><h2>${x.name} <span class="count-pill">${a.length}</span></h2><div class="stack">${a.map((o, j) => stepHTML(o.s, j, '', false, x.name, true))}</div></section>`)}${L.length ? '' : html`<p class="muted section">No special test matches.</p>`}`; };
+    const qbtn = () => html`${icon('play')} Quiz me (${pool().length})`;
+    mount(el, html`<p><button class="btn ghost sm" data-home>${icon('left')} All examinations</button></p><h1>Special tests</h1>
+      <p class="muted" style="max-width:70ch">All ${all.length} special tests of the eight OSCE examinations: how to do each one, what a positive test means, its clip, and the CDS slide it comes from. Corrections to the batch checklist are marked.</p>
+      <div class="osce-tbar card"><div class="row" style="gap:6px">${['all', ...exams.map((x) => x.name)].map((n) => html`<button class="btn sm${tf === n ? ' primary' : ''}" data-tf="${n}" aria-pressed="${tf === n}">${n === 'all' ? `All (${all.length})` : `${n} (${all.filter((o) => o.x.name === n).length})`}</button>`)}</div>
+        <div class="row" style="margin-top:10px"><input type="search" class="input" data-tq placeholder="Find a test: drawer, Tinel, meniscus, nerve…" value="${tq}" aria-label="Find a special test" style="flex:1;min-width:200px"><button class="btn primary" data-quiz>${qbtn()}</button></div></div>
+      <div class="osce-tlist">${listHTML()}</div>`);
+    D.hydrate(el);
+    const relist = () => { const box = el.querySelector('.osce-tlist'); mount(box, listHTML()); D.hydrate(box); const q = el.querySelector('[data-quiz]'); if (q) q.innerHTML = qbtn().s; };
+    el.oninput = (e) => { if (e.target.matches('[data-tq]')) { tq = e.target.value.trim().toLowerCase(); relist(); } };
+    el.onclick = (e) => {
+      const f = e.target.closest('[data-tf]'); if (f) { tf = f.dataset.tf; for (const b of el.querySelectorAll('[data-tf]')) { const on2 = b.dataset.tf === tf; b.classList.toggle('primary', on2); b.setAttribute('aria-pressed', on2); } relist(); }
+      if (e.target.closest('[data-quiz]')) { const p = pool(); if (p.length) { el.onclick = el.oninput = null; tquiz(p); window.scrollTo({ top: 0 }); } }
+    };
+  }
+  // Quiz: the test's name, say how to do it and what positive means, reveal, mark yourself
+  function tquiz(pool) {
+    const q = shuffle(pool.slice()); let i = 0; const res = [];
+    function draw() {
+      if (i >= q.length) {
+        const got = res.filter(Boolean).length;
+        store.update(`osce:${bid}`, {}, (m) => { const h = m['Special tests'] || { best: 0 }; h.best = Math.max(h.best, pct(got, q.length)); h.last = pct(got, q.length); m['Special tests'] = h; });
+        mount(el, html`<p><button class="btn ghost sm" data-tests>${icon('left')} Special tests</button></p><h1>Special tests quiz</h1><div class="card" style="text-align:center"><div class="ring" style="--p:${pct(got, q.length)};margin:10px auto"><div>${pct(got, q.length)}%</div></div><p>You knew <b>${got}</b> of ${q.length} tests.</p><div class="row" style="justify-content:center"><button class="btn primary" data-qagain>${icon('refresh')} Again</button><button class="btn" data-tests>All special tests</button></div></div>
+          ${got < q.length ? html`<h2 class="section">Tests to go over</h2><div class="stack">${q.map((o, j) => (res[j] ? '' : html`<p class="small muted" style="margin:10px 0 -4px">${o.x.name}</p>${stepHTML(o.s, j, 'miss', false, o.x.name, 'open')}`))}</div>` : ''}`);
+        D.hydrate(el); return;
+      }
+      const o = q[i];
+      mount(el, html`<p><button class="btn ghost sm" data-tests>${icon('left')} Special tests</button></p><div class="spread"><h1 style="margin:0">Special tests quiz</h1><span class="pill block">${i + 1} of ${q.length}</span></div>
+        <article class="card section osce-qcard"><p class="eyebrow">${o.x.name} examination${o.s.grp ? ` · ${o.s.grp}` : ''}</p><h2 style="margin:4px 0 8px">${testName(o.s)}</h2><p class="muted" style="margin:0">Say how you do it and what a positive test means, then reveal.</p></article>
+        <div class="osce-qans"></div><div class="row" style="margin-top:14px" data-qrow><button class="btn primary" data-qrev>${icon('eye')} Reveal</button></div>`);
+    }
+    draw();
+    el.onclick = (e) => {
+      if (e.target.closest('[data-qrev]')) { const box = el.querySelector('.osce-qans'); mount(box, stepHTML(q[i].s, i, '', true, q[i].x.name, 'open')); D.hydrate(box); el.querySelector('[data-qrow]').innerHTML = html`<button class="btn primary" data-qr="1">${icon('check')} I knew it</button><button class="btn" data-qr="0">I didn't</button>`.s; }
+      const r = e.target.closest('[data-qr]'); if (r) { res[i] = r.dataset.qr === '1'; i++; draw(); window.scrollTo({ top: 0 }); }
+      if (e.target.closest('[data-qagain]')) { i = 0; res.length = 0; q.splice(0, q.length, ...shuffle(q.slice())); draw(); }
+    };
   }
   // Guide: one examination explained: what it is, how it is marked, normal values, traps, corrections, shared patterns, every step with its reason
   function guide(k) {
@@ -286,9 +332,10 @@ export async function render(el) {
     el.ondragover = (e) => e.preventDefault();
     el.ondrop = (e) => { e.preventDefault(); const t = e.target.closest('[data-j]'); if (t == null || drag == null) return; const [m] = list.splice(drag, 1); list.splice(+t.dataset.j, 0, m); checked = false; draw(); };
   }
-  home();
+  if (params[0] === 'tests') tests(); else home();
   el.addEventListener('click', (e) => {
     const sb = e.target.closest('[data-src]'); if (sb) { e.stopPropagation(); e.preventDefault(); openSrc(sb.dataset.src); return; }
+    if (e.target.closest('[data-tests]')) { circ = null; el.onclick = el.oninput = el.ondragstart = el.ondrop = el.ondragover = null; tests(); window.scrollTo({ top: 0 }); return; }
     if (e.target.closest('[data-std]') && GUIDE) { stop(); circ = null; el.onclick = el.ondragstart = el.ondrop = el.ondragover = null; standard(); window.scrollTo({ top: 0 }); return; }
     const zf = (e.target.closest('[data-zoom]') || e.target.closest('.osce-clip img'))?.closest('.osce-clip');
     if (zf) { e.stopPropagation(); zoomClip(zf); return; }
@@ -301,8 +348,8 @@ export async function render(el) {
     }
     if (e.target.closest('[data-circ]')) { stop(); el.onclick = null; circ = { ks: shuffle(exams.map((x, i) => i)).slice(0, 3), i: 0, res: [] }; station(circ.ks[0]); window.scrollTo({ top: 0 }); return; }
     if (e.target.closest('[data-cnext]') && circ) { stop(); el.onclick = null; circ.i++; station(circ.ks[circ.i]); window.scrollTo({ top: 0 }); return; }
-    const m = e.target.closest('[data-m]'); if (m) { stop(); circ = null; el.onclick = el.ondragstart = el.ondrop = el.ondragover = null; const [mode, k] = m.dataset.m.split(':'); ({ learn, recall, station, order, gallery, guide })[mode](+k); window.scrollTo({ top: 0 }); }
-    if (e.target.closest('[data-home]')) { el.onclick = el.ondragstart = el.ondrop = el.ondragover = null; home(); }
+    const m = e.target.closest('[data-m]'); if (m) { stop(); circ = null; el.oninput = null; el.onclick = el.ondragstart = el.ondrop = el.ondragover = null; const [mode, k] = m.dataset.m.split(':'); ({ learn, recall, station, order, gallery, guide })[mode](+k); window.scrollTo({ top: 0 }); }
+    if (e.target.closest('[data-home]')) { el.oninput = null; el.onclick = el.ondragstart = el.ondrop = el.ondragover = null; home(); }
   }, true);
   return stop;
 }

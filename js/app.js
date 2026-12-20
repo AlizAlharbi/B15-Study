@@ -73,6 +73,7 @@ const NAV = [
   { r: 'xray', t: 'X-ray & imaging', i: 'xray', more: 1 },
   { sep: 'OSCE & CRE', cat: 'osce' },
   { r: 'osce', t: 'OSCE trainer', i: 'steth' },
+  { r: 'osce/tests', t: 'OSCE special tests', i: 'target' },
   { r: 'cre', t: 'CRE past papers', i: 'note' },
   { r: 'cds', t: 'Clinical skills slides', i: 'present', more: 1 },
   { sep: 'The batch', cat: 'batch' },

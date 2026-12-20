@@ -2045,3 +2045,8 @@ body.sbig-on main.fade-in, body.sbig-on .main > main { transform: none !importan
 .three.spec { container-type: inline-size; }
 @container (max-width: 620px) { .three.spec .hint { top: 56px; max-width: calc(100% - 24px); } }
 .spanel .icon-btn.sm { width: 34px; min-height: 34px; padding: 0; justify-content: center; }
+/* OSCE special tests section */
+.osce-tbar { padding: 14px 16px; }
+.osce-qcard .eyebrow { margin: 0; font-size: .78rem; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; color: var(--block-ink, var(--muted)); }
+.osce-qans:not(:empty) { margin-top: 14px; }
+.osce-tlist { margin-top: 18px; }
