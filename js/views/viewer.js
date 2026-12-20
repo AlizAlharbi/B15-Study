@@ -46,30 +46,41 @@ export function openViewer(items, opts = {}) {
     else if (t.dataset.z) { s = Math.min(8, Math.max(1, s * (t.dataset.z === '1' ? 1.5 : 1 / 1.5))); if (s === 1) { x = 0; y = 0; } apply(v.querySelector('#vimg')); }
   });
   v.addEventListener('input', (e) => { if (e.target.matches('[data-cw]')) { coverW = +e.target.value; v.querySelectorAll('[data-peek]').forEach((p) => { p.style.width = coverW + '%'; }); } });
-  // gestures on the stage
-  v.addEventListener('pointerdown', (e) => {
-    if (!e.target.closest('#stage') || e.target.closest('button,[data-peek]')) return;
-    pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); e.target.setPointerCapture?.(e.pointerId);
-    start = { s, x, y, pts: new Map(pts), t: Date.now() };
-  });
-  v.addEventListener('pointermove', (e) => {
-    if (!pts.has(e.pointerId) || !start) return;
-    pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); const img = v.querySelector('#vimg'); if (!img) return;
+  // gestures on the stage. Phones and tablets use touch events (iPhone/iPad Safari handles a pinch on them reliably and
+  // lets us stop the page itself from zooming or scrolling); a mouse or pen uses pointer events.
+  const onStage = (t) => !!t.closest?.('#stage') && !t.closest('button');
+  function begin(list) { pts.clear(); for (const p of list) pts.set(p.id, { x: p.x, y: p.y }); start = { s, x, y, pts: new Map(pts), t: Date.now() }; }
+  function moveTo(list) {
+    if (!start) return; for (const p of list) if (pts.has(p.id)) pts.set(p.id, { x: p.x, y: p.y }); const img = v.querySelector('#vimg'); if (!img) return;
     const a = [...pts.values()], b = [...start.pts.values()];
     if (a.length >= 2 && b.length >= 2) {
-      const d = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
-      s = Math.min(8, Math.max(1, start.s * (d(a[0], a[1]) / d(b[0], b[1]))));
+      const d = (p, q) => Math.hypot(p.x - q.x, p.y - q.y); const c = (p, q) => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 });
+      const ns = Math.min(8, Math.max(1, start.s * (d(a[0], a[1]) / Math.max(1, d(b[0], b[1]))))); const m0 = c(b[0], b[1]); const m1 = c(a[0], a[1]);
+      s = ns; x = start.x + (m1.x - m0.x); y = start.y + (m1.y - m0.y); if (s === 1) { x = 0; y = 0; } // two fingers zoom and move together
     } else if (s > 1) { x = start.x + (a[0].x - b[0].x); y = start.y + (a[0].y - b[0].y); }
     apply(img);
-  });
-  const up = (e) => {
-    if (!pts.has(e.pointerId)) return;
-    const p0 = start?.pts.get(e.pointerId); const p = pts.get(e.pointerId); pts.delete(e.pointerId);
-    if (p0 && start && start.s === 1 && s === 1 && start.pts.size === 1) {
-      const dx = p.x - p0.x; if (Math.abs(dx) > 60 && Date.now() - start.t < 600) move(dx < 0 ? 1 : -1);
+  }
+  let lastTap = 0;
+  function end(id, list) {
+    const p0 = start?.pts.get(id); const p = pts.get(id); pts.delete(id);
+    if (p0 && p && start && start.s === 1 && s === 1 && start.pts.size === 1) { const dx = p.x - p0.x; if (Math.abs(dx) > 60 && Date.now() - start.t < 600) { move(dx < 0 ? 1 : -1); start = null; return; } }
+    if (p0 && p && start?.pts.size === 1 && Math.hypot(p.x - p0.x, p.y - p0.y) < 10 && Date.now() - start.t < 300) { // a double tap zooms in or back out
+      if (Date.now() - lastTap < 320) { s = s > 1 ? 1 : 2.5; x = 0; y = 0; apply(v.querySelector('#vimg')); lastTap = 0; } else lastTap = Date.now();
     }
-    if (!pts.size) start = null; else start = { s, x, y, pts: new Map(pts), t: Date.now() };
-  };
+    if (list.length) begin(list); else start = null;
+  }
+  const tl = (tl0) => [...tl0].map((t) => ({ id: 't' + t.identifier, x: t.clientX, y: t.clientY }));
+  v.addEventListener('touchstart', (e) => { if (!onStage(e.target) && !pts.size) return; begin(tl(e.touches)); }, { passive: true });
+  v.addEventListener('touchmove', (e) => { if (!start) return; e.preventDefault(); moveTo(tl(e.touches)); }, { passive: false });
+  const tend = (e) => { for (const t of e.changedTouches) if (pts.has('t' + t.identifier)) end('t' + t.identifier, tl(e.touches)); };
+  v.addEventListener('touchend', tend); v.addEventListener('touchcancel', tend);
+  for (const g of ['gesturestart', 'gesturechange', 'gestureend']) v.addEventListener(g, (e) => e.preventDefault()); // Safari's own page zoom
+  v.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch' || !onStage(e.target) || e.target.closest('[data-peek]')) return;
+    e.target.setPointerCapture?.(e.pointerId); begin([...[...pts].map(([id, q]) => ({ id, ...q })), { id: e.pointerId, x: e.clientX, y: e.clientY }]);
+  });
+  v.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch' || !pts.has(e.pointerId)) return; moveTo([{ id: e.pointerId, x: e.clientX, y: e.clientY }]); });
+  const up = (e) => { if (e.pointerType === 'touch' || !pts.has(e.pointerId)) return; end(e.pointerId, [...pts].filter(([id]) => id !== e.pointerId).map(([id, q]) => ({ id, ...q }))); };
   v.addEventListener('pointerup', up); v.addEventListener('pointercancel', up);
   v.addEventListener('wheel', (e) => { if (!e.target.closest('#stage')) return; e.preventDefault(); s = Math.min(8, Math.max(1, s * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); if (s === 1) { x = 0; y = 0; } apply(v.querySelector('#vimg')); }, { passive: false });
   v.addEventListener('dblclick', (e) => { if (!e.target.closest('#stage')) return; s = s > 1 ? 1 : 2.5; x = 0; y = 0; apply(v.querySelector('#vimg')); });
