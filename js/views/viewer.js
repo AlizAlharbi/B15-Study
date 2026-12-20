@@ -2,7 +2,7 @@
 import { html, mount, icon, esc } from '../ui.js';
 
 /**
- * items: [{ src: Promise<string>|string, cap: string, alt: string, alt2?: Promise<string> (second image e.g. answers) }]
+ * items: [{ src: Promise<string>|string|() => Promise<string> (a function is called only when the picture is shown), cap: string, alt: string, alt2?: the same kinds (second image e.g. answers) }]
  * opts: { start, covers: bool, title }
  */
 export function openViewer(items, opts = {}) {
@@ -27,7 +27,9 @@ export function openViewer(items, opts = {}) {
       <div class="cap">${it.cap || ''}${cover === 1 ? html` <label style="display:inline-flex;gap:8px;align-items:center;margin-inline-start:12px">Cover width <input type="range" min="10" max="45" value="${coverW}" data-cw style="width:140px"></label>` : ''}</div>`);
     const img = v.querySelector('#vimg');
     v.querySelector('[data-x]').focus();
-    try { img.src = await (showAlt && it.alt2 ? it.alt2 : it.src); } catch { img.alt = 'Could not load image'; }
+    const want = showAlt && it.alt2 ? it.alt2 : it.src; img.closest('.stage')?.classList.add('loading');
+    try { const u = await (typeof want === 'function' ? want() : want); if (closed || items[i] !== it) return; img.src = u; } catch { img.alt = 'Could not load the image. Check your connection and try again.'; } // a picture is fetched only when it is shown
+    img.closest('.stage')?.classList.remove('loading');
     apply(img);
   }
   function close() { if (closed) return; closed = true; window.removeEventListener('hashchange', close); v.remove(); document.body.style.overflow = ''; if (appRoot) appRoot.inert = false; document.removeEventListener('keydown', key); prevFocus?.focus?.(); }

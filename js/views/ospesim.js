@@ -46,7 +46,7 @@ export function runStations(el, stations, { secs = 120, bid, title = 'OSPE', onD
     on(box, 'click', '[data-quit]', () => onDone?.());
   }
   on(box, 'click', '[data-next]', () => { save(); i++; show(); });
-  on(box, 'click', '[data-z]', (e, t) => { const s = stations[i]; closeView = openViewer(s.img.map((im) => ({ src: D.imgURL(im), cap: s.tag || '' })), { start: +t.dataset.z, title: 'Station ' + (i + 1) }); });
+  on(box, 'click', '[data-z]', (e, t) => { const s = stations[i]; closeView = openViewer(s.img.map((im) => ({ src: () => D.imgURL(im), cap: s.tag || '' })), { start: +t.dataset.z, title: 'Station ' + (i + 1) }); });
   show();
   return () => { clearInterval(timer); closeView?.(); };
 }

@@ -87,13 +87,13 @@ if (typeof document !== 'undefined' && !window.b15More) {
     const qid = b.dataset.more || b.dataset.openslide || b.dataset.slidepic || b.dataset.notepic; const q = (await allQuestions()).find((x) => x.id === qid); if (!q) return;
     if (b.dataset.notepic) {
       const { openViewer } = await import('./viewer.js');
-      openViewer([{ src: D.imgURL(q.pic), cap: q.papers.join(' · '), alt: 'The question as asked in class' }], { title: 'As asked in class' });
+      openViewer([{ src: () => D.imgURL(q.pic), cap: q.papers.join(' · '), alt: 'The question as asked in class' }], { title: 'As asked in class' });
       return;
     }
     if (b.dataset.slidepic) {
       const e = (q.ai || q.tn || q.pq) ? q.src : (await D.data('explain').catch(() => null))?.[qid]; if (!e?.img) return;
       const { openViewer } = await import('./viewer.js');
-      openViewer([{ src: D.imgURL(e.img), cap: `${q.lec} ${q.lecture} · slide ${e.s}`, alt: `Slide ${e.s} of ${q.lecture}` }], { title: `Slide ${e.s}` });
+      openViewer([{ src: () => D.imgURL(e.img), cap: `${q.lec} ${q.lecture} · slide ${e.s}`, alt: `Slide ${e.s} of ${q.lecture}` }], { title: `Slide ${e.s}` });
       return;
     }
     if (b.dataset.openslide && q.tn) { if (q.src?.s) location.hash = `#/lecture/${encodeURIComponent(q.lec.split(' + ').pop())}/${q.src.s}`; return; }

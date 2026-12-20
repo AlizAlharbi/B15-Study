@@ -82,7 +82,7 @@ function picards(el, P) {
   on(el, 'click', '[data-mark]', (e, t) => { if (t.dataset.mark === '1') got++; else miss.push(list[i]); i++; shown = false; card(); });
   on(el, 'click', '[data-redo]', () => start(miss.slice()));
   on(el, 'click', '[data-home]', setup);
-  on(el, 'click', '[data-zoom]', () => { const p = list[i]; openViewer([{ src: D.imgURL(p.img), cap: shown ? p.cap : 'Name it, then close and tap “Show the label”' }], { title: 'Picture card' }); });
+  on(el, 'click', '[data-zoom]', () => { const p = list[i]; openViewer([{ src: () => D.imgURL(p.img), cap: shown ? p.cap : 'Name it, then close and tap “Show the label”' }], { title: 'Picture card' }); });
 }
 
 // ------------------------------------------------------------------ bone builder
@@ -220,6 +220,6 @@ function imgsearch(el, P) {
   on(el, 'click', '[data-more]', () => { max += 48; draw(); });
   on(el, 'click', '[data-i]', (e, t) => {
     const list = found.slice(0, max);
-    openViewer(list.map((p) => ({ src: D.imgURL(p.img), cap: `${p.cap} · ${p.grp}` })), { start: +t.dataset.i, title: 'Picture search' });
+    openViewer(list.map((p) => ({ src: () => D.imgURL(p.img), cap: `${p.cap} · ${p.grp}` })), { start: +t.dataset.i, title: 'Picture search' });
   });
 }

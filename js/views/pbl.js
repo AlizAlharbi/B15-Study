@@ -31,7 +31,7 @@ export async function render(el, params) {
   function one(c) {
     const q = qOf(c).sort((x, y) => y.n - x.n); const done = q.filter((x) => qst[x.id]?.a).length; const right = q.filter((x) => qst[x.id]?.a && !qst[x.id].wrongLast).length;
     const f = fileOf(c); const k = cases.indexOf(c);
-    const pages = () => c.pages.map((im, i) => ({ src: D.imgURL(im), cap: `Case ${c.n} summary · page ${i + 1} of ${c.pages.length}`, alt: `PBL case ${c.n} summary, page ${i + 1}` }));
+    const pages = () => c.pages.map((im, i) => ({ src: () => D.imgURL(im), cap: `Case ${c.n} summary · page ${i + 1} of ${c.pages.length}`, alt: `PBL case ${c.n} summary, page ${i + 1}` }));
     const read = (p) => openViewer(pages(), { start: Math.max(0, (p || 1) - 1), title: `PBL ${c.n} summary` });
     mount(el, html`<p><a href="#/pbl">${icon('left')} All PBL cases</a></p>
       <span class="pill block">Case ${c.n} · Week ${c.week}</span>

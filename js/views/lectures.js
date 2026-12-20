@@ -52,7 +52,7 @@ async function lecture(el, code, slideNo) {
     ${margins.length ? html`<div class="note info" style="margin-top:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1 1 260px"><b>Files for this lecture</b>${margins.some((f) => /margins/i.test(f.cat)) ? html` · the margins version has every past bank question beside its slide, with explanations and high-yield points.` : ''}</span>${margins.sort((x, y) => (/margins/i.test(y.cat) ? 1 : 0) - (/margins/i.test(x.cat) ? 1 : 0)).map((f) => html`<button class="btn ${/margins/i.test(f.cat) ? 'primary' : ''} sm" data-mf="${f.id}">${icon('eye')} ${/margins/i.test(f.cat) ? 'Margins' : /slides/i.test(f.cat) ? 'Original slides' : f.cat}${/\((text|graphic) version\)/.test(f.note || '') ? ' · ' + f.note.match(/\((text|graphic)/)[1] : ''}</button>`)}</div>` : ''}
     <div class="row" style="margin-top:14px"><span class="small muted">My checklist:</span><button class="tick" data-t="s" aria-pressed="${String(!!ck.s)}">${icon('check')} Studied</button><button class="tick rev" data-t="r" aria-pressed="${String(!!ck.r)}">${icon('check')} Revised</button></div>
 
-    ${n ? html`<div class="row" style="margin-top:12px"><a class="btn sm" href="#/mindmap/${encodeURIComponent(code)}">${icon('map')} Mind map</a><a class="btn sm" href="#/listen/${encodeURIComponent(code)}">${icon('volume')} Listen</a></div>` : ''}<div id="related"></div><div id="tnotes"></div>
+    ${n ? html`<div class="row" style="margin-top:12px"><a class="btn sm" href="#/mindmap/${encodeURIComponent(code)}">${icon('map')} Mind map</a><a class="btn sm" href="#/listen/${encodeURIComponent(code)}">${icon('volume')} Listen</a></div>` : ''}<div id="m3d"></div><div id="related"></div><div id="tnotes"></div>
     <section class="section" id="my"><h2>${icon('note')} Doctor’s notes</h2><p class="muted small">What the doctor stressed in class — saved on this device. Use “Share” to send them to your group, or to the site owner to publish for everyone.</p><div id="ne"></div></section>
 
     ${n ? html`<section class="section"><h2>${icon('book')} Study notes (slide by slide)</h2><p class="muted small">From the annotated lecture “${n.source.replace(/_/g, ' ')}” (slides first; tags show anything added from textbooks).</p>
@@ -81,6 +81,10 @@ async function lecture(el, code, slideNo) {
     D.hydrate(box); m.bindPics(box, d);
   }).catch(() => {});
   if (slideNo) { const d = el.querySelector(`#slide-${CSS.escape(slideNo)}`); if (d) { d.open = true; setTimeout(() => d.scrollIntoView({ block: 'start' }), 60); } }
+  import('../lab3d/specfind.js').then(async (m) => { // the structures of this lecture on the lab models in 3D
+    const ps = await m.partsOfLecture(code); const box = el.querySelector('#m3d'); if (!ps.length || !box) return;
+    mount(box, html`<section class="section"><h2>${icon('cube')} On the lab models in 3D <span class="count-pill">${ps.length}</span></h2><p class="muted small">The structures of this lecture on the anatomy-lab specimens: tap one to see it in place, turn it and take it apart.</p><div class="chips wrap">${ps.slice(0, 24).map((p) => html`<a class="chip" href="${p.href}">${p.name} <span class="muted small">· ${p.code}</span></a>`)}</div></section>`);
+  }).catch(() => {});
   import('../crosslinks.js').then(async (m) => {
     const rel = await m.related(code); const box = el.querySelector('#related'); if (!rel.length || !box) return;
     const title = (c) => b.lectures.find((x) => x.code === c)?.title || c;

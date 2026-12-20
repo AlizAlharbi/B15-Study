@@ -98,7 +98,7 @@ function srcHTML(list, here) {
 function openSrc(key) {
   const m = key.match(/^(.+):(\d+)$/); const d = m && deckOf(m[1]); if (!d) return;
   const k = Math.max(0, d.pages.findIndex((p) => p.p === +m[2]));
-  openViewer(d.pages.map((p) => ({ src: D.imgURL(p.img), cap: `${d.title} · slide ${p.p}` })), { start: k, title: m[1] === 'Intro' ? 'Introduction to the MSK examination' : `${m[1]} examination (CDS)` });
+  openViewer(d.pages.map((p) => ({ src: () => D.imgURL(p.img), cap: `${d.title} · slide ${p.p}` })), { start: k, title: m[1] === 'Intro' ? 'Introduction to the MSK examination' : `${m[1]} examination (CDS)` });
 }
 const whyHTML = (s, ex, open) => (s.why ? html`<details class="osce-why"${open ? ' open' : ''}><summary>${icon('info')} Why this step</summary><p>${s.why.t}</p>${srcHTML(s.why.src, ex)}</details>` : '');
 const fixHTML = (s, ex) => (s.fix || []).map((f) => html`<details class="osce-fix"><summary><span class="pill">Corrected</span> from the CDS slides</summary><p class="small"><b>Checklist said:</b> ${f.find}<br><b>Why:</b> ${f.why}</p>${srcHTML(f.src, ex)}</details>`);

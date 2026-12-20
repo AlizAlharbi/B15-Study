@@ -140,26 +140,62 @@ export async function createSpecStage(stage, spec, { onPick, onPin, onMove } = {
   }
   const boxOf = (ids) => { const b = new THREE.Box3(); for (const id of ids) { const s = parts.get(id); if (s) b.expandByPoint(s.c.clone().addScalar(s.r * 0.6)).expandByPoint(s.c.clone().addScalar(-s.r * 0.6)); } return b; };
 
+  // ---- what a camera would see: the side from which a structure is in plain view (not behind other parts, not its own far side)
+  const SEE = 0.12; // how close (in model units) the first thing a ray hits must be to the point for the point to count as seen
+  const camFrom = (yaw, pitch, t) => t.clone().addScaledVector(dirOf(yaw, pitch), -R * 2.4);
+  function sees(o, pt, ids, list) {
+    const d = pt.clone().sub(o); const len = d.length(); ray.set(o, d.normalize()); ray.near = 0; ray.far = len + SEE;
+    const h = ray.intersectObjects(list, false)[0]; return !h || (h.distance > len - SEE && (!ids.length || ids.includes(h.object.userData.id) || h.distance > len - SEE / 3));
+  }
+  function samples(ids, n = 14) {
+    const out = [];
+    for (const id of ids) { const s = parts.get(id); if (!s) continue; const pos = s.meshes[0].geometry.attributes.position; const k = Math.max(1, Math.floor(pos.count / n));
+      for (let i = Math.floor(k / 2); i < pos.count && out.length < n * ids.length; i += k) out.push(new THREE.Vector3(pos.getX(i) * mx, pos.getY(i), pos.getZ(i))); }
+    if (out.length > 40) { const step = out.length / 40; return Array.from({ length: 40 }, (_, i) => out[Math.floor(i * step)]); }
+    return out;
+  }
+  const angGap = (a, b) => Math.abs((((a - b) % 360) + 540) % 360 - 180);
+  /** the view (world yaw, pitch) that shows a point, or the most of some parts; tried first: `first`; ties go to the view nearest `prefer` */
+  function bestView(ids, at, { prefer = cam.yaw, first = null } = {}) {
+    place(); const list = solid(); ids = (ids || []).filter((id) => parts.has(id));
+    const pts = at ? [P(at)] : samples(ids); if (!pts.length) return null;
+    const t = at ? P(at) : boxOf(ids).getCenter(new THREE.Vector3());
+    const score = (yaw, pitch) => { const o = camFrom(yaw, pitch, t); let n = 0; for (const p of pts) if (sees(o, p, ids, list)) n++; return n / pts.length; };
+    if (first) { const f = score(first.yaw, first.pitch); if (f >= (at ? 1 : 0.5)) return { ...first, frac: f }; }
+    let best = null; const tried = [];
+    const out = new THREE.Vector3(t.x - centre.x, 0, t.z - centre.z); if (out.length() > R * 0.03) out.normalize(); else out.set(0, 0, 0); // ties go to the side the structure lies on (the back for a posterior one)
+    const tryAt = (pitch) => { for (let k = 0; k < 8; k++) { const yaw = Math.round(prefer / 45) * 45 + k * 45; const f = score(yaw, pitch); const sc = f + 0.12 * Math.max(0, -dirOf(yaw, pitch).dot(out)) - angGap(yaw, prefer) / 2000 - Math.abs(pitch) / 1500; tried.push([yaw, pitch, +f.toFixed(2)]); if (!best || sc > best.sc) best = { yaw, pitch, frac: f, sc, tried }; } };
+    tryAt(0); if (best.frac < 0.6) { tryAt(35); tryAt(-35); } if (best.frac < 0.3) tryAt(75);
+    return best.frac > 0 ? best : null;
+  }
+
   raf = requestAnimationFrame(frame);
   return {
-    mx, R, has: (id) => parts.has(id),
+    R, has: (id) => parts.has(id),
     /** which parts are there: fn(id, part) -> true / false */
     show(fn) { for (const s of parts.values()) s.on = !!fn(s.id, s.p); refresh(); },
     /** how each part is drawn: fn(id, part) -> 0 see-through, 1 normal, 2 lit */
     paint(fn) { for (const s of parts.values()) s.state = fn(s.id, s.p); refresh(); },
     /** the camera of a lab view */
     plate(pl, animate = true) { go({ yaw: pl.yaw * mx, pitch: pl.pitch, dist: fitDist(pl.half), t: P(pl.ctr) }, animate); },
-    fit(animate = true, yaw = 0, pitch = 0) { go({ yaw: yaw * mx, pitch, dist: (R / SIN) * (W < H ? Math.max(1, (H / W) * 0.62) : 1), t: centre.clone() }, animate); },
+    /** the whole specimen, as big as the stage allows (its height and its widest turn both fit) */
+    fit(animate = true, yaw = 0, pitch = 0) { const sz = all.getSize(new THREE.Vector3()); const vy = sz.y / 2; const vx = Math.hypot(sz.x, sz.z) / 2; go({ yaw: yaw * mx, pitch, dist: Math.max(vy / TAN, vx / (TAN * (W / H))) * 1.08 + vx * 0.4, t: centre.clone() }, animate); },
+    zoom(f) { tween = null; cam.dist *= f; dirty = true; settle(); onMove?.(); },
     turn(yaw, pitch = 0) { go({ yaw: yaw * mx, pitch }); },
-    /** bring some parts (or a point) to the middle, seen from their own side of the specimen */
-    focus(ids, at, { keepView = false, zoom = 1 } = {}) {
+    /** bring some parts (or a point) to the middle, turned to the side from which they can be seen best */
+    focus(ids, at, { keepView = false, zoom = 1, prefer } = {}) {
       const b = boxOf(ids); const t = at ? P(at) : b.isEmpty() ? centre.clone() : b.getCenter(new THREE.Vector3());
-      const half = (at ? R * 0.3 : Math.max(R * 0.12, b.isEmpty() ? R * 0.2 : b.getSize(new THREE.Vector3()).length() * 0.75)) * zoom; const to = { t, dist: fitDist(half) };
-      if (!keepView) { const ox = t.x - centre.x; const oz = t.z - centre.z; if (Math.hypot(ox, oz) > R * 0.02) { to.yaw = (Math.atan2(-ox, oz) * 180) / Math.PI; to.pitch = 0; } }
-      go(to);
+      const half = (at ? R * 0.32 : Math.max(R * 0.3, b.isEmpty() ? R * 0.3 : b.getSize(new THREE.Vector3()).length() * 0.9)) * zoom; const to = { t, dist: fitDist(half) }; // some of what is round it stays in view
+      if (!keepView) { const v = bestView(ids, at, { prefer }); if (v) { to.yaw = v.yaw; to.pitch = v.pitch; } }
+      go(to); return to;
     },
+    bestView, sees: (at, ids, yaw, pitch) => { place(); return sees(camFrom(yaw, pitch, P(at)), P(at), ids || [], solid()); },
+    /** is a point in plain view from the camera of a lab view? */
+    seenOnPlate(at, ids, pl) { place(); const o = P(pl.ctr).addScaledVector(dirOf(pl.yaw * mx, pl.pitch), -fitDist(pl.half)); return sees(o, P(at), ids || [], solid()); },
+    /** look at a point from a given (world) yaw and pitch, as close as a lab view of size `half` */
+    look(at, yaw, pitch, half, animate = true) { go({ yaw, pitch, dist: fitDist(half), t: P(at) }, animate); },
     setPins, pinClass(i, cls, on) { pins[i]?.b.classList.toggle(cls, on); }, pinText(i, t) { if (pins[i]) pins[i].b.textContent = t; },
-    view: () => ({ yaw: cam.yaw * mx, pitch: cam.pitch }),
+    view: () => ({ yaw: cam.yaw * mx, pitch: cam.pitch }), worldYaw: () => cam.yaw, mx,
     render() { place(); renderer.render(scene, camera); drawPins(); }, canvas: cv,
     destroy() { dead = true; cancelAnimationFrame(raf); clearTimeout(settleT); ro.disconnect(); layer.remove(); scene.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); renderer.dispose(); cv.remove(); },
   };

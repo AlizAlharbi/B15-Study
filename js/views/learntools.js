@@ -10,6 +10,7 @@ import * as store from '../store.js';
 import { html, mount, icon, on, shuffle, rich, esc, pct, raw } from '../ui.js';
 import { block } from './common.js';
 import * as D from '../data.js';
+import { link3D } from '../lab3d/specfind.js';
 
 export const src = (lec, s, title) => html`<a class="src" href="#/lecture/${encodeURIComponent(lec)}/${s}" title="${title || ''}">${lec} · slide ${s}</a>`;
 const srcs = (refs) => html`<span class="srcs">${refs.map((r) => src(r.lec, r.s))}</span>`;
@@ -52,7 +53,7 @@ function nerves(el, N, bid) {
         <div class="nvinj card"><p class="small muted" style="margin:0">${i0.site}</p>${real(i0.sign) ? html`<p class="nvsign">${i0.sign}</p>` : ''}
           <dl><div><dt>Cause</dt><dd>${i0.causes}</dd></div><div><dt>What is lost</dt><dd>${i0.loss}</dd></div></dl></div></section>` : html`<p class="note small section">The lecture names no injury pattern for this nerve.</p>`}
       ${n.hack ? html`<div class="hack section"><b>Memory hack:</b> ${n.hack}</div>` : ''}
-      <p class="row section"><a class="btn sm" href="#/muscles">${icon('muscle')} Its muscles in the drill</a>${n.limb === 'upper' ? html`<a class="btn sm" href="#/3d/brachial-plexus">${icon('cube')} Brachial plexus in 3D</a>` : html`<a class="btn sm" href="#/3d">${icon('cube')} Lower limb in 3D</a>`}<a class="btn sm" href="#/dermatomes">${icon('map')} Dermatomes</a></p>
+      <p class="row section"><a class="btn sm" href="#/muscles">${icon('muscle')} Its muscles in the drill</a>${n.limb === 'upper' ? html`<a class="btn sm" href="#/3d/brachial-plexus">${icon('cube')} Brachial plexus in 3D</a>` : html`<a class="btn sm" href="#/3d">${icon('cube')} Lower limb in 3D</a>`}<a class="btn sm" href="#/dermatomes">${icon('map')} Dermatomes</a><span data-m3d="${n.name}" data-label="On the lab model"></span></p>
       ${pics.length ? html`<section class="section"><h3>On the slides</h3><div class="nvpics">${pics.map((r) => html`<a href="#/lecture/${encodeURIComponent(r.lec)}/${r.s}"><img data-img="${r.im}" alt="Slide ${r.s} of ${r.lec}"><span class="small muted">${r.lec} · slide ${r.s}</span></a>`)}</div></section>` : html`<p class="small section">From ${srcs(n.refs)}</p>`}</article>`;
   };
   function list() {
@@ -65,7 +66,7 @@ function nerves(el, N, bid) {
         ${ns.map((n) => html`<button class="nvitem ${n === sel ? 'on' : ''}" data-nv="${n.id}" style="--k:${NCOL[N.indexOf(n) % NCOL.length]}"><b>${n.name}</b><small>${n.roots}${n.injuries.filter((i) => real(i.sign)).length ? ' · ' + [...new Set(n.injuries.filter((i) => real(i.sign)).map((i) => i.sign.replace(/\s*\(.*\)$/, '')))].join(', ') : ''}</small></button>`)}
         ${!ns.length ? html`<p class="small muted">Nothing matches.</p>` : ''}</aside>
         <div id="nvd">${sel ? detail(sel) : ''}</div></div>`);
-    D.hydrate(el);
+    D.hydrate(el); link3D(el);
   }
   // sign wall: every sign as a card; say the nerve and the site, tap to check
   function wall() {
@@ -105,8 +106,8 @@ function nerves(el, N, bid) {
   }
   list();
   on(el, 'click', '[data-limb]', (e, t) => { limb = t.dataset.limb; store.set('ui:nvLimb', limb); sel = null; pt = 0; list(); });
-  on(el, 'click', '[data-nv]', (e, t) => { sel = N.find((n) => n.id === t.dataset.nv); pt = 0; for (const b2 of el.querySelectorAll('[data-nv]')) b2.classList.toggle('on', b2 === t); mount(el.querySelector('#nvd'), detail(sel)); D.hydrate(el); if (innerWidth < 900) el.querySelector('#nvd').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
-  on(el, 'click', '[data-pt]', (e, t) => { pt = +t.dataset.pt; mount(el.querySelector('#nvd'), detail(sel)); D.hydrate(el); });
+  on(el, 'click', '[data-nv]', (e, t) => { sel = N.find((n) => n.id === t.dataset.nv); pt = 0; for (const b2 of el.querySelectorAll('[data-nv]')) b2.classList.toggle('on', b2 === t); mount(el.querySelector('#nvd'), detail(sel)); D.hydrate(el); link3D(el); if (innerWidth < 900) el.querySelector('#nvd').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  on(el, 'click', '[data-pt]', (e, t) => { pt = +t.dataset.pt; mount(el.querySelector('#nvd'), detail(sel)); D.hydrate(el); link3D(el); });
   on(el, 'input', '#nvf', (e) => { f = e.target.value.trim().toLowerCase(); const pos = e.target.selectionStart; list(); const i2 = el.querySelector('#nvf'); i2.focus(); i2.setSelectionRange(pos, pos); });
   on(el, 'click', '[data-mode]', (e, t) => { el.onclick = null; t.dataset.mode === 'wall' ? wall() : clinic(); });
   on(el, 'click', '[data-back]', () => { el.onclick = null; list(); });
@@ -214,7 +215,7 @@ function muscles(el, M, bid) {
     }
     if (tab === 'table') return html`<div class="scroll"><table class="small mtable"><thead><tr><th>Muscle</th><th>Origin</th><th>Insertion</th><th>Nerve</th><th>Action</th><th></th></tr></thead><tbody>${ms.map((m) => html`<tr><td><b>${m.name}</b></td><td>${val(m, 'o')}</td><td>${val(m, 'i')}</td><td>${val(m, 'n')}</td><td>${val(m, 'a')}</td><td>${src(m.lec, m.s)}</td></tr>`)}</tbody></table></div>`;
     return html`<div class="mcards">${ms.map((m) => html`<article class="mcard ${known(m) ? 'got' : ''}" style="--k:${rcol(m.region)}"><div class="spread"><h3>${m.name}</h3>${known(m) ? html`<span class="small ok">${icon('check')}</span>` : ''}</div><span class="small muted">${m.region}</span>
-      <dl>${['o', 'i', 'n', 'a'].map((k) => html`<div><dt>${F[k]}</dt><dd>${val(m, k)}</dd></div>`)}</dl><p class="small" style="margin:8px 0 0">${src(m.lec, m.s)}</p></article>`)}</div>`;
+      <dl>${['o', 'i', 'n', 'a'].map((k) => html`<div><dt>${F[k]}</dt><dd>${val(m, k)}</dd></div>`)}</dl><p class="small" style="margin:8px 0 0">${src(m.lec, m.s)}</p><span data-m3d="${m.name}" data-cls="btn sm ghost" data-label="See it on" class="m3dlink"></span></article>`)}</div>`;
   };
   const list = () => {
     el.onclick = null;
@@ -233,6 +234,7 @@ function muscles(el, M, bid) {
       <div class="spread section" style="gap:10px"><label class="field" style="margin:0;flex:1;max-width:360px"><span class="sr">Find</span><input id="mf" type="search" placeholder="Find a muscle, bone or nerve…" value="${f}" autocomplete="off"></label>
         <span class="row"><div class="seg" role="group" aria-label="View">${[['cards', 'Cards'], ['nerve', 'By nerve'], ['table', 'Table']].map(([k, t]) => html`<button data-tab="${k}" aria-pressed="${tab === k}">${t}</button>`)}</div>${tab !== 'nerve' ? html`<button class="btn ${cover ? 'primary' : ''}" data-cover aria-pressed="${cover}">${icon('eye')} Cover</button>` : ''}</span></div>
       <div id="mbody" class="section">${body()}</div>`);
+    link3D(el);
   };
   const drill = (k0) => {
     const ms = M.filter((m) => reg === 'all' || m.region === reg);
@@ -266,7 +268,7 @@ function muscles(el, M, bid) {
   on(el, 'click', '[data-tab]', (e, t) => { tab = t.dataset.tab; store.set('ui:mtab', tab); list(); });
   on(el, 'click', '[data-cover]', () => { cover = !cover; list(); });
   on(el, 'click', '[data-flip]', (e, t) => t.classList.toggle('hid'));
-  on(el, 'input', '#mf', (e) => { f = e.target.value.trim().toLowerCase(); mount(el.querySelector('#mbody'), body()); });
+  on(el, 'input', '#mf', (e) => { f = e.target.value.trim().toLowerCase(); mount(el.querySelector('#mbody'), body()); link3D(el); });
   on(el, 'click', '[data-drill]', (e, t) => drill(t.dataset.drill));
   on(el, 'click', '[data-flash]', () => flash());
   on(el, 'click', '[data-mback]', () => list());

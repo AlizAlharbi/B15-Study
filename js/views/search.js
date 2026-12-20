@@ -101,7 +101,7 @@ export async function render(el, params) {
   on(el, 'click', '[data-more]', (e, t) => { const k = t.dataset.more; open.has(k) ? open.delete(k) : open.add(k); draw(); });
   on(el, 'click', '[data-slide]', (e, t) => { const f = D.files().find((x) => x.id === t.dataset.slide); const it = items?.find((x) => x.kind === 'slide' && x.fid === t.dataset.slide && x.page === +t.dataset.page); if (f) preview(f, null, { page: +t.dataset.page, text: it?.full || '', ocr: !!it?.ocr }); });
   on(el, 'click', '[data-file]', (e, t) => { const f = D.files().find((x) => x.id === t.dataset.file); if (f) preview(f); });
-  on(el, 'click', '[data-photo]', (e, t) => openViewer([{ src: D.imgURL(t.dataset.photo), cap: t.dataset.cap, alt: t.dataset.cap }], { title: t.dataset.cap }));
+  on(el, 'click', '[data-photo]', (e, t) => openViewer([{ src: () => D.imgURL(t.dataset.photo), cap: t.dataset.cap, alt: t.dataset.cap }], { title: t.dataset.cap }));
   draw();
   items = await buildIndex(bid);
   draw();

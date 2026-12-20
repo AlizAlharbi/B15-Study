@@ -47,14 +47,19 @@ export async function render(el) {
 
   function lab(n) {
     const l = labs.find((x) => x.lab === n);
-    mount(el, html`<p><button class="btn ghost sm" data-home>${icon('left')} All labs</button></p><span class="pill block">Lab ${l.lab}</span><h1 style="margin-top:8px">${l.title}</h1>
+    mount(el, html`<p><button class="btn ghost sm" data-home>${icon('left')} All labs</button></p><span class="pill block">Lab ${l.lab}</span><h1 style="margin-top:8px">${l.title}</h1><div id="m3dlab"></div>
       <div class="stack" style="margin-top:16px">${l.stations.map((s, k) => stationCard(l, s, k))}</div>`);
     D.hydrate(el);
+    import('../lab3d/specfind.js').then(async (m) => { // this lab's specimens in 3D, and each station's structures on them
+      const ms = await m.modelsOfLab(l.lab); const box = el.querySelector('#m3dlab');
+      if (box && ms.length) mount(box, html`<div class="note info" style="margin-top:12px"><b>${icon('cube')} This lab’s models in 3D:</b> <span class="chips wrap" style="display:inline-flex;margin-top:6px">${ms.map((x) => html`<a class="chip" href="#/models/${x.id}">${x.code} · ${x.title}</a>`)}</span></div>`);
+      for (const sp of el.querySelectorAll('[data-m3dst]')) { const [k] = sp.dataset.m3dst.split('|'); const st = l.stations[+k]; const L = await m.ospeLinks(l.lab, st.src); if (L.length && sp.isConnected) mount(sp, html`<span class="row" style="gap:6px;margin-top:8px"><span class="small muted">See it in 3D:</span>${L.slice(0, 3).map((x) => html`<a class="btn sm" href="${x.href}" title="${x.title}">${icon('cube')} ${x.code}</a>`)}</span>`); }
+    }).catch(() => {});
   }
   function stationCard(l, s, k, exam) {
     const m = marks();
     return html`<article class="card" id="st-${l.lab}-${k}"><div class="spread"><h2 style="margin:0">${s.name}</h2><span class="muted small">${s.src}</span></div>
-      ${s.note ? html`<p class="muted small">${s.note}</p>` : ''}
+      ${s.note ? html`<p class="muted small">${s.note}</p>` : ''}${exam ? '' : html`<div data-m3dst="${k}|"></div>`}
       <div class="grid" style="margin:12px 0">${s.img.map((im, j) => html`<button class="thumb" style="aspect-ratio:auto;min-height:220px" data-zoom="${l.lab}:${k}:${j}" aria-label="Open photo ${j + 1} full screen"><img data-img="${im}" alt="Station photo ${j + 1}" style="height:auto;max-height:520px;object-fit:contain;background:#111"></button>`)}</div>
       ${s.qs.map((q, j) => { const mk = m[`${l.lab}:${k}:${j}`]; return html`<div style="padding:12px 0;border-top:1px solid var(--line)">
         <p style="margin:0 0 6px"><b>${q.id.includes('.') ? 'Q' + q.id : q.id + ':'}</b> ${q.q}</p>
@@ -75,8 +80,8 @@ export async function render(el) {
   });
   on(el, 'click', '[data-home]', () => home());
   on(el, 'click', '[data-mark]', (e, t) => { const [a, k, j, v] = t.dataset.mark.split(':'); store.update(`ospe:${bid}`, {}, (m) => { m[`${a}:${k}:${j}`] = +v; }); t.parentElement.querySelectorAll('button').forEach((x) => x.classList.remove('primary', 'danger')); t.classList.add(+v ? 'primary' : 'danger'); });
-  on(el, 'click', '[data-zoom]', (e, t) => { const [a, k, j] = t.dataset.zoom.split(':').map(Number); const s = labs.find((x) => x.lab === a).stations[k]; openViewer(s.img.map((im) => ({ src: D.imgURL(im), cap: `${s.name} · ${s.src}` })), { start: j, title: `Lab ${a} · ${s.name}` }); });
-  on(el, 'click', '[data-pp]', (e, t) => { const pages = past.ospebank.pages; openViewer(pages.map((p) => ({ src: D.imgURL(p.img), alt2: p.ans ? D.imgURL(p.ans) : null, cap: `OSPE past papers · page ${p.p}` })), { start: +t.dataset.pp, title: 'OSPE past papers' }); });
+  on(el, 'click', '[data-zoom]', (e, t) => { const [a, k, j] = t.dataset.zoom.split(':').map(Number); const s = labs.find((x) => x.lab === a).stations[k]; openViewer(s.img.map((im) => ({ src: () => D.imgURL(im), cap: `${s.name} · ${s.src}` })), { start: j, title: `Lab ${a} · ${s.name}` }); });
+  on(el, 'click', '[data-pp]', (e, t) => { const pages = past.ospebank.pages; openViewer(pages.map((p) => ({ src: () => D.imgURL(p.img), alt2: p.ans ? () => D.imgURL(p.ans) : null, cap: `OSPE past papers · page ${p.p}` })), { start: +t.dataset.pp, title: 'OSPE past papers' }); });
   on(el, 'click', '[data-xstart]', () => {
     const sel = [...el.querySelectorAll('input[name=xl]:checked')].map((x) => +x.value);
     const pool = stations.filter((s) => sel.includes(s.lab));
