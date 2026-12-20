@@ -9,6 +9,7 @@ import { html, mount, icon, on, rich, pct } from '../ui.js';
 import { block, questions, tierOf, emptyState } from './common.js';
 import * as D from '../data.js';
 import { codesMatch } from './lectures.js';
+import { lfMount, lfMatch } from '../lecfilter.js';
 
 const SKIP = /objectives|outline|what this lecture covers|learning outcomes|references?$|thank|questions\??$/i;
 const ansOf = (q) => (q.short ? q.key : `${q.key[0]}. ${(q.ch.find((c) => c[0] === q.key[0]) || [, ''])[1]}`);
@@ -44,7 +45,7 @@ export async function render(el, params) {
       <small class="muted">${l.rep.length ? `${l.rep.length} repeated` : 'no repeated questions'} · ${l.occ ? `asked ${l.occ}×` : 'not asked yet'}${l.slides.length ? ` · ${l.slides.filter((s) => s.one).length} slide points` : ''}</small></span>
       <span class="hyme">${done ? html`<b class="${pct(right, done) >= 70 ? 'ok' : pct(right, done) >= 40 ? 'warn' : 'bad'}">${pct(right, done)}%</b><small class="muted">${done}/${l.lq.length} done</small>` : html`<small class="muted">${l.lq.length ? `${l.lq.length} Qs` : ''}</small>`}</span></a>`; };
   const draw = () => {
-    const m = (l) => !f || lname(l).toLowerCase().includes(f);
+    const m = (l) => (!f || lname(l).toLowerCase().includes(f)) && lfMatch(b, l.code);
     const L = list.filter(m);
     let body;
     if (sort === 'week') { const ws = [...new Set(L.map((l) => l.week || 0))].sort((x, y) => (x || 99) - (y || 99)); body = html`${ws.map((w) => html`<h2 class="hywk">${w ? `Week ${w}` : 'Other'}</h2><div class="hylist">${L.filter((l) => (l.week || 0) === w).sort((x, y) => y.occ - x.occ).map(row)}</div>`)}`; }
@@ -56,7 +57,8 @@ export async function render(el, params) {
       <span class="row"><a class="btn primary" href="#/highyield/top">${icon('bolt')} The repeated questions</a>${weak.length ? html`<a class="btn" href="#/highyield/top/weak">${icon('redo')} The ones I missed</a>` : ''}</span></div>
     <div class="spread section" style="gap:10px;flex-wrap:wrap"><label class="field" style="margin:0;flex:1 1 220px;max-width:380px"><span class="sr">Find a lecture</span><input id="hyf" type="search" placeholder="Find a lecture…" autocomplete="off"></label>
       <div class="seg" role="group" aria-label="Order"><button data-sort="exam" aria-pressed="${sort === 'exam'}">Most examined</button><button data-sort="week" aria-pressed="${sort === 'week'}">By week</button></div></div>
-    <div id="hyl" class="section"></div>`);
+    <div id="lfbar"></div><div id="hyl" class="section"></div>`);
+  lfMount(el.querySelector('#lfbar'), b, list.map((l) => l.code), () => draw());
   draw();
   on(el, 'input', '#hyf', (e) => { f = e.target.value.trim().toLowerCase(); draw(); });
   on(el, 'click', '[data-sort]', (e, t) => { sort = t.dataset.sort; store.set('ui:hySort', sort); for (const x of el.querySelectorAll('[data-sort]')) x.setAttribute('aria-pressed', String(x === t)); draw(); });

@@ -13,6 +13,7 @@ import { html, mount, icon, on, rich, shuffle } from '../ui.js';
 import { block, aiQuestions, questions } from './common.js';
 import * as cont from '../cont.js';
 import { contStrip } from './continue.js';
+import { lfMount, lfApply } from '../lecfilter.js';
 
 const KEY = (bid) => `teach:${bid}`;
 const plain = (s) => String(s || '').replace(/\*\*/g, '');
@@ -186,12 +187,14 @@ function chooser(el, b, lecs, notes, prog) {
   const other = lecs.filter((l) => !l.week);
   const size = (l) => notes[l.code].slides.filter((s) => (s.b?.length || s.one || s.table) && !SKIP.test(plain(s.t))).length;
   const tile = (l) => { const p = prog[l.code]; const n = size(l); const steps = n * 2 + Math.ceil(n / 5) + 1; const pc = p?.done ? 100 : Math.round(((p?.i || 0) / steps) * 100);
-    return html`<a class="card link tcard" href="#/teach/${encodeURIComponent(l.code)}"><span class="spread"><span class="pill">${l.code}</span><span class="small muted">${n} slides · ~${Math.max(5, Math.round(n * 0.6))} min</span></span><b>${l.title}</b>
+    return html`<a class="card link tcard" data-lf="${l.code}" href="#/teach/${encodeURIComponent(l.code)}"><span class="spread"><span class="pill">${l.code}</span><span class="small muted">${n} slides · ~${Math.max(5, Math.round(n * 0.6))} min</span></span><b>${l.title}</b>
       <span class="tcbar"><i style="width:${pc}%"></i></span>${p?.done ? html`<span class="small ok">${icon('check')} Done${p.seen ? ` · ${p.right}/${p.seen} right` : ''}</span>` : p?.i ? html`<span class="small muted">${pc}% · carry on</span>` : html`<span class="small muted">Start</span>`}</a>`; };
   mount(el, html`<div class="phead"><h1>Teach me</h1><p class="muted">A lecture taught to you from its slides: the slide picture, its points one at a time, then a quick check, and a recall recap every five slides. Use → or Space to move on.</p></div>
     ${contStrip(b.block.id, { here: '' })}
     <ol class="teach-how section"><li><b>Learn</b><span>The slide and its points, one by one</span></li><li><b>Check</b><span>A question on that slide straight away</span></li><li><b>Recall</b><span>Say the key lines before you see them</span></li></ol>
-    ${cont.length ? html`<section class="section"><h2>Carry on</h2><div class="tgrid">${cont.map(tile)}</div></section>` : ''}
-    ${weeks.map((w) => html`<section class="section"><h2>Week ${w}</h2><div class="tgrid">${lecs.filter((l) => l.week === w).map(tile)}</div></section>`)}
-    ${other.length ? html`<section class="section"><h2>Other lectures</h2><div class="tgrid">${other.map(tile)}</div></section>` : ''}`);
+    <div id="lfbar"></div><p class="muted section" data-lfempty hidden>No lecture matches this filter.</p>
+    ${cont.length ? html`<section class="section" data-lfsec><h2>Carry on</h2><div class="tgrid">${cont.map(tile)}</div></section>` : ''}
+    ${weeks.map((w) => html`<section class="section" data-lfsec><h2>Week ${w}</h2><div class="tgrid">${lecs.filter((l) => l.week === w).map(tile)}</div></section>`)}
+    ${other.length ? html`<section class="section" data-lfsec><h2>Other lectures</h2><div class="tgrid">${other.map(tile)}</div></section>` : ''}`);
+  lfMount(el.querySelector('#lfbar'), b, lecs.map((l) => l.code), () => lfApply(el, b)); lfApply(el, b);
 }
