@@ -5,6 +5,7 @@ import { html, mount, icon, localISO, fmtDay, daysBetween, parseDay, pct } from 
 import { block, questions, typeColor } from './common.js';
 import { dueCount } from './flashcards.js';
 import { buildPlan } from './plan.js';
+import { contStrip } from './continue.js';
 import { collect as newsList, iconOf as newsIcon } from './news.js';
 import { on } from '../ui.js';
 
@@ -87,6 +88,7 @@ export async function render(el) {
 
   ${newsNew.length ? html`<div class="newslinew"><a class="newsline" href="#/news">${icon('bell')}<span><b>${newsNew.length} new in News</b> · ${newsNew[0].title}</span>${icon('right')}</a><button type="button" class="btn ghost icon-btn newsx" data-newsx aria-label="Dismiss: mark the news as seen" title="Dismiss (marks it as seen)">${icon('x')}</button></div>` : ''}
   <h2 class="home-h">${icon('today')} Today</h2>
+  ${contStrip(b.block.id)}
   ${goal.gq || goal.gf ? html`<section class="card goal" aria-label="Daily goal">
       <svg viewBox="0 0 80 80" width="76" height="76" aria-hidden="true"><g class="g-q">${ring(goal.q, goal.gq, 34)}</g><g class="g-f">${goal.gf ? ring(goal.f, goal.gf, 24) : ''}</g></svg>
       <div class="sres-t"><b>${goal.met ? 'Today’s goal is done' : 'Today’s goal'}${goal.streak ? html` <span class="pill ok">${goal.streak}-day streak</span>` : ''}</b>

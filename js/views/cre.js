@@ -37,7 +37,7 @@ export async function render(el) {
   function practise(qs, title, sid) {
     const box = document.createElement('div'); el.replaceChildren(box); window.scrollTo({ top: 0 });
     if (sid) store.update(`cre:${bid}`, {}, (m) => { m[sid] = 1; });
-    stop = runQuiz(box, { bid, qs, mode: 'tutor', title, onExit: () => home(), onRetry: (w) => practise(w, 'Retry missed CRE questions') });
+    stop = runQuiz(box, { bid, qs, mode: 'tutor', title, cont: false, onExit: () => home(), onRetry: (w) => practise(w, 'Retry missed CRE questions') });
   }
 
   home();

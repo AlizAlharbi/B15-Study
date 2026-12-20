@@ -2,14 +2,17 @@
 // using only what is on the slides and in the site's notes.
 //   learn  - one slide: its picture beside it, then its points revealed one at a time (tap, Space or →), its table,
 //            the line to remember, the memory hack, the clinical link and its "ask yourself" questions
-//   check  - right after: an AI practice question written from that slide; else the slide's self-test question;
+//   check  - right after: an AI practice question written from that slide (one not done yet first, wherever it was
+//            answered; the answer counts as done in AI practice, mistakes and progress too); else the slide's self-test question;
 //            else a fill-the-gap line made from the slide's own bold words
 //   recap  - every five slides: active recall (say each slide's key line, then tap to see it)
 // An outline (slide list) lets you jump anywhere. Progress per lecture in teach:<bid>.
 import * as D from '../data.js';
 import * as store from '../store.js';
 import { html, mount, icon, on, rich, shuffle } from '../ui.js';
-import { block, aiQuestions } from './common.js';
+import { block, aiQuestions, questions } from './common.js';
+import * as cont from '../cont.js';
+import { contStrip } from './continue.js';
 
 const KEY = (bid) => `teach:${bid}`;
 const plain = (s) => String(s || '').replace(/\*\*/g, '');
@@ -17,16 +20,19 @@ const SKIP = /^(Thank|References?\b|Contents|End of lecture|Opening images)/i;
 const bolds = (s) => [...String(s || '').matchAll(/\*\*(.+?)\*\*/g)].map((m) => m[1].trim()).filter((w) => w.length > 2 && w.length < 40);
 
 export async function render(el, params) {
-  const [b, notes, ai] = await Promise.all([block(), D.data('notes'), aiQuestions()]);
+  const [b, notes, ai, bank] = await Promise.all([block(), D.data('notes'), aiQuestions(), questions()]);
   const bid = b.block.id; const lecs = b.lectures.filter((l) => notes?.[l.code]?.slides?.some((s) => s.b?.length || s.one));
   const prog = store.get(KEY(bid), {});
   const code = params[0] && lecs.some((l) => l.code === params[0]) ? params[0] : null;
   if (!code) return chooser(el, b, lecs, notes, prog);
+  const nBank = bank.filter((q) => String(q.lec).split(/\s*\+\s*/).some((c) => code.split('+').map((x) => x.trim()).includes(c))).length;
 
   const lec = lecs.find((l) => l.code === code);
   const slides = notes[code].slides.filter((s) => (s.b?.length || s.one || s.table) && !SKIP.test(plain(s.t)));
   const parts = code.split('+').map((s) => s.trim());
   const qOf = (s) => ai.filter((q) => parts.includes(q.lec) && q.src?.s === s.s);
+  // the slide's question: one you have not answered anywhere yet, then one you missed last time, then any
+  const pickQ = (s) => { const all = qOf(s); if (!all.length) return null; const qst = store.qstat(bid); const fresh = all.filter((q) => !qst[q.id]?.a); const wrong = all.filter((q) => qst[q.id]?.wrongLast); const p = fresh.length ? fresh : wrong.length ? wrong : all; return p[(st.i * 7) % p.length]; };
   const img = (s) => { const m = D.manifest()?.img || {}; const c = code.replace(/\./g, '-').replace(/\s/g, ''); return [`sl_${c}_${s.s}.webp`, `ai_${c}_${s.s}.webp`].find((n) => m[n]) || null; };
   // The real lecture slide, rendered from the lecture PDF at screen sharpness (page = slide number). The small
   // picture shows at once; the sharp page covers it when ready, and the next slide is prepared in the background.
@@ -48,7 +54,7 @@ export async function render(el, params) {
   steps.push({ t: 'end' });
   const st = prog[code] || { i: 0, right: 0, seen: 0 }; if (st.i >= steps.length) st.i = 0;
   if (params[1]) { const k = steps.findIndex((x) => x.t === 'learn' && String(x.s.s) === params[1]); if (k >= 0) st.i = k; }
-  const save = () => { prog[code] = st; store.set(KEY(bid), prog); };
+  const save = () => { prog[code] = st; store.set(KEY(bid), prog); const sl = steps[st.i]?.s; if (st.done && steps[st.i]?.t === 'end') cont.clearTeach(bid, code); else cont.saveTeach(bid, { code, title: lec.title, slide: sl ? slides.indexOf(sl) + 1 : slides.length, n: slides.length }); };
   const paced = store.get('ui:teachPace', true); let pace = paced; let big = store.get('ui:teachBig', false);
   let answered = null; let shown = 0; let outline = false; const gaps = new Map();
 
@@ -79,14 +85,14 @@ export async function render(el, params) {
           ${!more && s.self?.length ? html`<div class="teach-self"><b class="small">Ask yourself</b>${s.self.map(([q, a]) => html`<button class="teach-flip" data-flip><span>${plain(q)}</span><span class="ans">${rich(a)}</span></button>`)}</div>` : ''}</div></div>
         <div class="row teach-go"><button class="btn" data-back ${st.i ? '' : 'disabled'}>${icon('left')} Back</button>${more ? html`<button class="btn ghost" data-next>Skip to the check</button>` : html`<button class="btn primary" data-next>Got it, check me ${icon('right')}</button>`}<a class="btn ghost" href="#/lecture/${encodeURIComponent(code)}/${s.s}">Open in the notes</a></div></article>`;
     } else if (step.t === 'check') {
-      const s = step.s; const qs = qOf(s); const q = qs.length ? qs[(st.i * 7) % qs.length] : null; const self = s.self?.[0];
+      const s = step.s; const q = answered?.q || pickQ(s); const self = s.self?.[0];
       if (q) {
         const ch = answered?.order || shuffle(q.ch.map((c) => c[0]));
-        if (!answered) answered = { order: ch, pick: null };
+        if (!answered) answered = { q, order: ch, pick: null };
         body = html`<article class="card teach-card fade-in"><span class="pill test">Quick check · slide ${s.s}</span><h2 class="teach-q">${q.stem}</h2>
           <div class="teach-ch">${ch.map((L) => { const c = q.ch.find((x) => x[0] === L); const pk = answered.pick; const cls = pk ? (L === q.key ? 'ok' : L === pk ? 'bad' : '') : ''; return html`<button class="teach-opt ${cls}" data-pick="${L}" ${pk ? 'disabled' : ''}>${c[1]}</button>`; })}</div>
           ${answered.pick ? html`<div class="teach-why ${answered.pick === q.key ? 'ok' : 'bad'}"><b>${answered.pick === q.key ? 'Right.' : 'Not quite.'}</b> ${q.why}${answered.pick !== q.key && q.wrong?.[answered.pick] ? html`<br><span class="small">Your choice: ${q.wrong[answered.pick]}</span>` : ''}</div>
-          <div class="row teach-go"><button class="btn" data-reread>${icon('left')} Read the slide again</button><button class="btn primary" data-next>Next ${icon('right')}</button></div>` : html`<p class="small muted" style="margin-top:10px">An AI practice question written from this slide.</p>`}</article>`;
+          <div class="row teach-go"><button class="btn" data-reread>${icon('left')} Read the slide again</button><button class="btn primary" data-next>Next ${icon('right')}</button></div>` : html`<p class="small muted" style="margin-top:10px">An AI practice question written from this slide. Your answer counts in AI practice questions too.</p>`}</article>`;
       } else if (self) {
         body = html`<article class="card teach-card fade-in"><span class="pill test">Quick check · slide ${s.s}</span><h2 class="teach-q">${plain(self[0])}</h2>
           ${answered?.shown ? html`<div class="teach-why"><b>Answer:</b> ${rich(self[1])}</div><p class="small muted">Did you have it?</p><div class="row teach-go"><button class="btn" data-self="0">Not yet</button><button class="btn primary" data-self="1">I knew it ${icon('right')}</button></div>`
@@ -108,7 +114,7 @@ export async function render(el, params) {
     } else {
       st.done = true; save();
       body = html`<article class="card teach-card fade-in" style="text-align:center"><h2>Lecture done</h2><p class="muted">${n} slides learnt${st.seen ? ` · ${st.right} of ${st.seen} checks right` : ''}.</p>
-        <div class="row" style="justify-content:center"><a class="btn primary" href="#/aiq/${encodeURIComponent(parts[0])}">${icon('quiz')} Questions on it</a><a class="btn" href="#/mindmap/${encodeURIComponent(code)}">${icon('route')} Its mind map</a><a class="btn" href="#/flashcards">${icon('cards')} Flashcards</a><button class="btn ghost" data-restart>Start again</button></div></article>`;
+        <div class="row" style="justify-content:center"><a class="btn primary" href="#/aiq/${encodeURIComponent(parts[0])}">${icon('spark')} AI questions on it</a>${nBank ? html`<a class="btn" href="#/practice/${encodeURIComponent(code)}">${icon('quiz')} Past-paper questions (${nBank})</a>` : ''}<a class="btn" href="#/mindmap/${encodeURIComponent(code)}">${icon('route')} Its mind map</a><a class="btn" href="#/flashcards">${icon('cards')} Flashcards</a><button class="btn ghost" data-restart>Start again</button></div></article>`;
     }
     mount(el, html`${head}${body}`); D.hydrate?.(el);
     if (step.t === 'learn' && slideFile) { const nx = slides[slides.indexOf(step.s) + 1]; sharpen(step.s.s, nx?.s); }
@@ -120,7 +126,10 @@ export async function render(el, params) {
   on(el, 'click', '[data-reread]', () => go(st.i - 1));
   on(el, 'click', '[data-more]', () => { shown = Math.max(1, shown) + 1; draw(); });
   on(el, 'click', '[data-allpts]', () => { shown = 999; draw(); });
-  on(el, 'click', '[data-pick]', (e, t) => { if (answered.pick) return; const step = steps[st.i]; const qs = qOf(step.s); const q = qs[(st.i * 7) % qs.length]; answered.pick = t.dataset.pick; st.seen++; if (answered.pick === q.key) st.right++; save(); draw(); });
+  on(el, 'click', '[data-pick]', (e, t) => { if (!answered?.q || answered.pick) return; const q = answered.q; answered.pick = t.dataset.pick; const ok = answered.pick === q.key; st.seen++; if (ok) st.right++;
+    // the same answer the AI practice page would record: done, mistakes notebook, daily goal, progress
+    store.recordAnswer(bid, q.id, ok); store.logAnswer(bid, { q: q.id, ok, conf: null, neg: store.isNegative(q.stem), chg: false, secs: 0, lec: q.lec });
+    save(); draw(); });
   on(el, 'click', '[data-gap]', (e, t) => { if (answered?.gap) return; const g = gaps.get(steps[st.i].s); answered = { gap: t.dataset.gap }; st.seen++; if (t.dataset.gap === g.ans) st.right++; save(); draw(); });
   on(el, 'click', '[data-show]', () => { answered = { shown: true }; draw(); });
   on(el, 'click', '[data-self]', (e, t) => { st.seen++; if (t.dataset.self === '1') st.right++; next(); });
@@ -180,6 +189,7 @@ function chooser(el, b, lecs, notes, prog) {
     return html`<a class="card link tcard" href="#/teach/${encodeURIComponent(l.code)}"><span class="spread"><span class="pill">${l.code}</span><span class="small muted">${n} slides · ~${Math.max(5, Math.round(n * 0.6))} min</span></span><b>${l.title}</b>
       <span class="tcbar"><i style="width:${pc}%"></i></span>${p?.done ? html`<span class="small ok">${icon('check')} Done${p.seen ? ` · ${p.right}/${p.seen} right` : ''}</span>` : p?.i ? html`<span class="small muted">${pc}% · carry on</span>` : html`<span class="small muted">Start</span>`}</a>`; };
   mount(el, html`<div class="phead"><h1>Teach me</h1><p class="muted">A lecture taught to you from its slides: the slide picture, its points one at a time, then a quick check, and a recall recap every five slides. Use → or Space to move on.</p></div>
+    ${contStrip(b.block.id, { here: '' })}
     <ol class="teach-how section"><li><b>Learn</b><span>The slide and its points, one by one</span></li><li><b>Check</b><span>A question on that slide straight away</span></li><li><b>Recall</b><span>Say the key lines before you see them</span></li></ol>
     ${cont.length ? html`<section class="section"><h2>Carry on</h2><div class="tgrid">${cont.map(tile)}</div></section>` : ''}
     ${weeks.map((w) => html`<section class="section"><h2>Week ${w}</h2><div class="tgrid">${lecs.filter((l) => l.week === w).map(tile)}</div></section>`)}

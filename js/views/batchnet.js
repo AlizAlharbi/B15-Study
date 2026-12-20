@@ -96,7 +96,7 @@ async function suggest(el, b) {
   on(el, 'click', '[data-try]', () => {
     const qs = approved.map((x) => ({ id: 'st-' + x.id, lec: x.lec, lecture: lecs.find((l) => l.code === x.lec)?.title || x.lec, stem: x.stem, ch: Object.entries(x.ch || {}).sort(), key: [x.key], why: `${x.why || ''}${x.src ? ` (${x.src})` : ''}${x.n ? ` · Suggested by ${x.n}` : ''}`, papers: ['Student question, checked by the owner'], n: 0, flags: [], short: false, own: false }));
     const box = document.createElement('div'); el.replaceChildren(box);
-    runQuiz(box, { bid: b.block.id, qs: shuffle(qs), mode: 'tutor', title: 'Questions from students', noConf: true, onExit: () => suggest(el, b), onRetry: () => suggest(el, b) });
+    runQuiz(box, { bid: b.block.id, qs: shuffle(qs), mode: 'tutor', title: 'Questions from students', noConf: true, cont: false, onExit: () => suggest(el, b), onRetry: () => suggest(el, b) });
   });
 }
 

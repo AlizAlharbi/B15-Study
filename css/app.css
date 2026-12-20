@@ -204,6 +204,7 @@ dialog.full { width: 100vw; height: 100dvh; max-width: none; max-height: none; b
 .qnav button { width: 38px; height: 38px; border-radius: 9px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); font: inherit; font-size: .85rem; font-weight: 650; cursor: pointer; }
 .qnav button.ans { background: color-mix(in srgb, var(--block) 16%, var(--paper)); border-color: var(--block); }
 .qnav button.flag { box-shadow: inset 0 -4px 0 var(--warn); }
+.qnav button.before { background: var(--soft); color: var(--muted); border-style: dashed; }
 .qnav button.cur { outline: 3px solid var(--ink); outline-offset: 1px; }
 .qnav button.right { background: var(--ok-bg); border-color: var(--ok); }
 .qnav button.wrong { background: var(--bad-bg); border-color: var(--bad); }
@@ -1925,3 +1926,16 @@ body.in-hall { overflow: hidden; } body.in-hall main.fade-in, body.in-hall .fade
   .clipbox p { position: absolute; bottom: 16px; left: 16px; right: 16px; }
   .clipbox-turn { display: inline; }
 }
+
+/* Continue (cont.js, views/continue.js): top-bar button and the "carry on" strip on the question pages */
+.top .contbtn { flex: none; gap: 6px; border-color: var(--block); color: var(--block); }
+.top .contbtn svg { width: 14px; height: 14px; }
+@media (max-width: 560px) { .top .contbtn span { display: none; } .top .contbtn { padding: 0 10px; } }
+body.in-hall .top .contbtn { display: none; }
+.card.contstrip { display: flex; gap: 14px; align-items: center; margin: 0 0 14px; text-decoration: none; color: var(--ink); border-left: 4px solid var(--block); }
+.card.contstrip .sres-t { display: grid; gap: 2px; min-width: 0; }
+.card.contstrip .sres-t > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.contstrip .btn { flex: none; margin-left: auto; }
+.contother { margin: -6px 0 14px; }
+@media (max-width: 560px) { .contstrip .btn { display: none; } }
+.plan-qs { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; }

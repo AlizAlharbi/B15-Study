@@ -3,6 +3,8 @@ import { html, mount, icon, on, shuffle, pct, $ } from '../ui.js';
 import { block, questions, topics } from './common.js';
 import { runQuiz } from './quiz.js';
 import { codesMatch } from './lectures.js';
+import { continueOrder } from '../cont.js';
+import { contStrip } from './continue.js';
 
 export async function render(el, params) {
   const [b, qs, tps] = await Promise.all([block(), questions(), topics()]);
@@ -55,6 +57,7 @@ export async function render(el, params) {
         <b>${t.title}</b><span class="bar"><i style="width:${pct(done, t.n)}%"></i></span><span class="muted small">${done}/${t.n} done · asked ${t.occ}×</span></button>`; };
     mount(el, html`<div class="phead"><h1>Question bank</h1>
       <p class="muted">${qs.length} questions from every MSK midterm and final paper (all batches), grouped by lecture, ranked by how often they were asked. Every answer has a short “why”. Tutor mode shows the answer as soon as you pick.</p></div>
+      ${contStrip(bid)}
       <div class="pqstats"><div><b>${answered.length}</b><span>of ${qs.length} done</span></div><div><b>${answered.length ? Math.round(right / answered.length * 100) + '%' : '–'}</b><span>right last time</span></div><div><b>${Q.missed.d.split(' ')[0]}</b><span>missed to put right</span></div><a href="#/practice/weak"><b>${icon('target')}</b><span>My weakest lectures</span></a></div>
       <section class="section"><h2>Start quickly</h2><div class="fcquick">${Object.entries(Q).filter(([, v]) => v.q.length).map(([k, v]) => html`<button class="fcq" data-quick="${k}" style="--k:${v.k}">${icon(v.i)}<b>${v.t}</b><span>${v.d}</span></button>`)}</div></section>
       <section class="card section stack">
@@ -72,13 +75,15 @@ export async function render(el, params) {
     filt();
   }
   function filt() { for (const c of el.querySelectorAll('.pqcard')) c.hidden = !!find && !c.dataset.k.includes(find); for (const w of el.querySelectorAll('.pqweek')) w.hidden = ![...w.querySelectorAll('.pqcard')].some((c) => !c.hidden); }
-  function start(list) {
-    store.set('practice:cfg', { ...cfg, sel: pre ? saved.sel : cfg.sel });
-    let p = list || pool();
-    if (!list) { p = cfg.order === 'random' ? shuffle(p) : [...p].sort((a, b2) => b2.n - a.n); if (cfg.count) p = p.slice(0, cfg.count); }
+  function start(list, carry = false) {
+    if (!carry) store.set('practice:cfg', { ...cfg, sel: pre ? saved.sel : cfg.sel });
+    let p = list || pool(); let at = 0;
+    if (!list) { p = cfg.order === 'random' && !carry ? shuffle(p) : [...p].sort((a, b2) => b2.n - a.n); if (cfg.count) p = p.slice(0, cfg.count); }
+    // one lecture opened from a link (study plan, lecture page, Teach me): carry on at its first question not done yet
+    if (carry) ({ qs: p, at } = continueOrder(bid, p));
     const box = document.createElement('div'); el.replaceChildren(box);
     stop?.();
-    stop = runQuiz(box, { bid, qs: p, mode: 'tutor', title: cfg.sel.length === 1 ? (tps.find((t) => t.code === cfg.sel[0])?.title || 'Practice') : `Practice · ${p.length} questions`, onExit: () => { stop?.(); stop = null; setup(); }, onRetry: (w) => start(w) });
+    stop = runQuiz(box, { bid, qs: p, mode: 'tutor', title: cfg.sel.length === 1 ? (tps.find((t) => t.code === cfg.sel[0])?.title || 'Practice') : `Practice · ${p.length} questions`, startAt: at, onExit: () => { stop?.(); stop = null; setup(); }, onRetry: (w) => start(w) });
   }
   setup();
   on(el, 'click', '[data-t]', (e, t) => { const c = t.dataset.t; cfg.sel = cfg.sel.includes(c) ? cfg.sel.filter((x) => x !== c) : [...cfg.sel, c]; setup(); });
@@ -94,7 +99,7 @@ export async function render(el, params) {
     if (e.target.id === 'ord') cfg.order = e.target.value;
   });
   on(el, 'click', '[data-start]', () => start());
-  if (pre && qs.some((q) => q.lec === pre || codesMatch(q.lec, pre))) { cfg.count = 0; start(); }
+  if (pre && qs.some((q) => q.lec === pre || codesMatch(q.lec, pre))) { const keep = { count: cfg.count, filter: cfg.filter }; cfg.count = 0; cfg.filter = 'all'; start(null, true); Object.assign(cfg, keep); }
   if (weakMode) {
     // 20 questions from your weakest lectures: the ones you missed first, then the ones you have not tried, most examined first.
     const qst = store.qstat(bid); const acc = new Map();

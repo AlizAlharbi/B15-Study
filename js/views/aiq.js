@@ -5,6 +5,8 @@ import * as store from '../store.js';
 import { html, mount, icon, on, shuffle, pct } from '../ui.js';
 import { block, aiQuestions, emptyState } from './common.js';
 import { runQuiz } from './quiz.js';
+import { continueOrder } from '../cont.js';
+import { contStrip } from './continue.js';
 
 export const AI_DISCLAIMER = 'These questions were written by AI from the lecture slides, to copy the way our doctors ask. They are not past exam questions and they will not be the same as the exam. Each answer was checked against the slide it came from, and that slide is shown with the answer. If something looks wrong, trust the slide and press “Report a mistake”.';
 
@@ -44,6 +46,7 @@ export async function render(el, params) {
     const qst = store.qstat(bid); const p = pool();
     mount(el, html`<header class="phead"><h1>AI practice questions</h1>
       <p class="muted" style="max-width:72ch">${qs.length} new questions from ${tps.length} lectures, written in the style of our doctors' questions. Each answer has its explanation, the slide number, and the picture of that slide.</p></header>
+      ${contStrip(bid)}
       <div class="note aiq" role="note" style="margin-bottom:16px"><b>✦ Please read: AI-written questions.</b> ${AI_DISCLAIMER}</div>
       ${(() => { const answered = qs.filter((q) => qst[q.id]?.a); const right = answered.filter((q) => !qst[q.id].wrongLast).length; return html`<div class="pqstats"><div><b>${answered.length}</b><span>of ${qs.length} done</span></div><div><b>${answered.length ? Math.round(right / answered.length * 100) + '%' : '–'}</b><span>right last time</span></div><div><b>${tps.length}</b><span>lectures covered</span></div><a href="#/mistakes"><b>${icon('redo')}</b><span>My mistakes</span></a></div>`; })()}
       <section class="section"><h2>Start quickly</h2><div class="fcquick">${Object.entries(quick()).filter(([, v]) => v.q.length).map(([k, v]) => html`<button class="fcq" data-quick="${k}" style="--k:${v.k}">${icon(v.i)}<b>${v.t}</b><span>${v.d}</span></button>`)}</div></section>
@@ -61,14 +64,16 @@ export async function render(el, params) {
   }
   function filt() { for (const c of el.querySelectorAll('.pqcard')) c.hidden = !!find && !c.dataset.k.includes(find); for (const w of el.querySelectorAll('.pqweek')) w.hidden = ![...w.querySelectorAll('.pqcard')].some((c) => !c.hidden); }
   function startList(list, title) { const box = document.createElement('div'); el.replaceChildren(box); stop?.(); stop = runQuiz(box, { bid, qs: list, mode: 'tutor', title, onExit: () => { stop?.(); stop = null; setup(); }, onRetry: (w) => startList(w, 'Retry missed questions') }); }
-  function start() {
-    store.set('aiq:cfg', { ...cfg, sel: pre ? saved.sel : cfg.sel });
-    let p = pool();
-    p = cfg.order === 'random' ? shuffle(p) : [...p].sort((x, y) => ord(x.lec) - ord(y.lec) || (x.src?.s || 0) - (y.src?.s || 0));
+  function start(carry = false) {
+    if (!carry) store.set('aiq:cfg', { ...cfg, sel: pre ? saved.sel : cfg.sel });
+    let p = pool(); let at = 0;
+    p = cfg.order === 'random' && !carry ? shuffle(p) : [...p].sort((x, y) => ord(x.lec) - ord(y.lec) || (x.src?.s || 0) - (y.src?.s || 0));
     if (cfg.count) p = p.slice(0, cfg.count);
+    // one lecture opened from a link (Teach me, the study plan): slide order, carrying on at the first question not done
+    if (carry) ({ qs: p, at } = continueOrder(bid, p));
     const box = document.createElement('div'); el.replaceChildren(box);
     stop?.();
-    stop = runQuiz(box, { bid, qs: p, mode: 'tutor', title: cfg.sel.length === 1 ? `AI practice · ${tps.find((t) => t.code === cfg.sel[0])?.title || ''}` : `AI practice · ${p.length} questions`, onExit: () => { stop?.(); stop = null; setup(); }, onRetry: (w) => { const box2 = document.createElement('div'); el.replaceChildren(box2); stop?.(); stop = runQuiz(box2, { bid, qs: w, mode: 'tutor', title: 'AI practice · retry', onExit: () => { stop?.(); stop = null; setup(); } }); } });
+    stop = runQuiz(box, { bid, qs: p, mode: 'tutor', title: cfg.sel.length === 1 ? `AI practice · ${tps.find((t) => t.code === cfg.sel[0])?.title || ''}` : `AI practice · ${p.length} questions`, startAt: at, onExit: () => { stop?.(); stop = null; setup(); }, onRetry: (w) => { const box2 = document.createElement('div'); el.replaceChildren(box2); stop?.(); stop = runQuiz(box2, { bid, qs: w, mode: 'tutor', title: 'AI practice · retry', onExit: () => { stop?.(); stop = null; setup(); } }); } });
   }
   setup();
   on(el, 'click', '[data-t]', (e, t) => { const c = t.dataset.t; cfg.sel = cfg.sel.includes(c) ? cfg.sel.filter((x) => x !== c) : [...cfg.sel, c]; setup(); });
@@ -83,6 +88,6 @@ export async function render(el, params) {
     if (e.target.id === 'ord') cfg.order = e.target.value;
   });
   on(el, 'click', '[data-start]', () => start());
-  if (pre && qs.some((q) => q.lec === pre)) { cfg.count = 0; start(); }
+  if (pre && qs.some((q) => q.lec === pre)) { const keep = { count: cfg.count, filter: cfg.filter }; cfg.count = 0; cfg.filter = 'all'; start(true); Object.assign(cfg, keep); }
   return () => stop?.();
 }
