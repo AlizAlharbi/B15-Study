@@ -2,6 +2,7 @@ import * as store from '../store.js';
 import { html, mount, icon, on, $, fmtDay, fmtTime, localISO, pct, raw, toast } from '../ui.js';
 import { block, questions, aiQuestions } from './common.js';
 import { runQuiz } from './quiz.js';
+import { SUBJECTS, subjectsOf, examsOf } from '../lecfilter.js';
 
 /** Weighted sample without replacement: questions asked more often are more likely (like the real paper's high-yield topics). */
 function sample(pool, n, prefer) {
@@ -135,6 +136,11 @@ export async function render(el) {
       </section>
       <section class="card section stack" id="custom"><div class="spread"><h2 style="margin:0">Custom exam</h2><span class="row" style="gap:6px"><button class="btn sm" data-csel="all">All</button><button class="btn sm" data-csel="after">Weeks 4–8</button><button class="btn sm" data-csel="none">Clear</button></span></div>
         <p class="small muted" style="margin:0">Pick whole weeks or single lectures. Questions are spread over what you pick, one per lecture before any repeats. Uses the source and preference chosen above.</p>
+        ${(() => { const items = groupsL.flatMap((g) => g.items); const subs = SUBJECTS.map((x) => ({ ...x, cs: items.filter((t) => subjectsOf(b, t.code).includes(x.id)).map((t) => t.code) })).filter((x) => x.cs.length);
+          const ex = [['mid', 'Midterm part'], ['new', 'New since the midterm']].map(([k, t]) => ({ k, t, cs: items.filter((it) => examsOf(b, it.code).has(k)).map((it) => it.code) })).filter((x) => x.cs.length);
+          return html`<div class="lfrow"><span class="lflab">Subject</span><div class="chips wrap">${subs.map((x) => { const on2 = x.cs.every((c) => sel.has(c)); return html`<button class="chip" data-csubj="${x.cs.join('|')}" aria-pressed="${on2}" style="--cat:${x.c}"><span class="dot" style="background:${x.c}"></span>${x.t} <span class="muted small">${x.cs.length}</span></button>`; })}</div></div>
+            ${ex.length ? html`<div class="lfrow"><span class="lflab">Exam</span><div class="chips wrap">${ex.map((x) => html`<button class="chip" data-csubj="${x.cs.join('|')}" aria-pressed="${x.cs.every((c) => sel.has(c))}">${x.t} <span class="muted small">${x.cs.length}</span></button>`)}</div></div>` : ''}
+            <p class="small muted" style="margin:0">Tap a subject or exam to tick all its lectures (tap again to untick). Mix as many as you like.</p>`; })()}
         <div class="exweeks">${groupsL.map((g) => { const all = g.items.every((t) => sel.has(t.code)); const some = g.items.some((t) => sel.has(t.code)); const op = openG.has(g.k); return html`<div class="exwk" data-g="${g.k}"><div class="exwk-h"><label class="check"><input type="checkbox" data-wk="${g.k}" ${all ? 'checked' : ''} ${!all && some ? 'data-mixed' : ''}> <b>${g.name}</b></label><button class="btn ghost sm" data-wopen="${g.k}" aria-expanded="${op}"><span data-wcount>${g.items.length} ${g.k === 'pbl' ? 'case' : g.k === 'theme' ? 'question set' : 'lecture'}${g.items.length > 1 ? 's' : ''} · ${g.items.reduce((a, t) => a + t.n, 0)} Qs${some ? ` · ${g.items.filter((t) => sel.has(t.code)).length} picked` : ''}</span> <span data-wch aria-hidden="true">${op ? '▴' : '▾'}</span></button></div>
           <div class="grid tight exwk-b" ${op ? '' : 'hidden'}>${g.items.map((t) => html`<label class="check small"><input type="checkbox" name="lec" value="${t.code}" ${sel.has(t.code) ? 'checked' : ''}> <span><b>${t.code}</b> ${t.title} <span class="muted">(${t.n})</span></span></label>`)}</div></div>`; })}</div>
         <div class="row" style="align-items:end"><label class="field" style="max-width:180px">Questions<input type="number" id="cn" min="5" max="200" value="${store.get('exam:cn', 30)}"></label><label class="check"><input type="checkbox" id="untimed"> Untimed</label><span class="muted small" id="cavail"></span></div>
@@ -143,6 +149,7 @@ export async function render(el) {
     avail();
   }
   async function avail() {
+    el.querySelectorAll('[data-csubj]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.csubj.split('|').every((c) => sel.has(c)))));
     const P = await cands(); const n = sel.size ? P.filter((q) => sel.has(q.lec)).length : P.filter((q) => isLec(q) || isCase(q)).length;
     const a = el.querySelector('#cavail'); if (a) a.textContent = `${n} questions to pick from${sel.size ? ` in ${sel.size} lecture${sel.size > 1 ? 's' : ''}` : ' (nothing ticked = the whole block)'}`;
   }
@@ -187,6 +194,12 @@ export async function render(el) {
     if (k === 'all') gs.forEach((g) => g.items.forEach((x) => sel.add(x.code)));
     if (k === 'after') gs.filter((g) => g.k[0] === 'w' && +g.k.slice(1) >= 4).forEach((g) => g.items.forEach((x) => sel.add(x.code)));
     saveSel(); el.querySelectorAll('.exwk').forEach((g) => { g.querySelectorAll('input[name=lec]').forEach((i) => { i.checked = sel.has(i.value); }); syncWeek(g); }); avail();
+  });
+  // tick or untick every lecture of a subject (or of the midterm / new part)
+  on(el, 'click', '[data-csubj]', (e, t) => {
+    const cs = t.dataset.csubj.split('|'); const all = cs.every((c) => sel.has(c)); cs.forEach((c) => (all ? sel.delete(c) : sel.add(c)));
+    saveSel(); el.querySelectorAll('.exwk').forEach((g) => { g.querySelectorAll('input[name=lec]').forEach((i) => { i.checked = sel.has(i.value); }); syncWeek(g); });
+    avail();
   });
   on(el, 'click', '[data-custom]', async () => {
     const P = await cands(); const pool = sel.size ? P.filter((q) => sel.has(q.lec)) : P.filter((q) => isLec(q) || isCase(q));

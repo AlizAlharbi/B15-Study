@@ -5,6 +5,7 @@ import { html, mount, icon, on, rich, localISO, parseDay, shuffle, pct, $ } from
 import { block, questions, topics } from './common.js';
 import { cardsFromNotes } from './mynotes.js';
 import { codesMatch } from './lectures.js';
+import { lfMount, lfMatch, lfOn, lfText } from '../lecfilter.js';
 
 const DAY = 86400000;
 const todayN = () => Math.floor(parseDay(localISO()).getTime() / DAY);
@@ -43,7 +44,9 @@ export async function render(el, params) {
   let src = store.get('fc:src', 'all');
   let session = null; let i = 0; let flipped = false; let fq = ''; let quickSets = {}; let tally = [0, 0, 0, 0];
 
-  const inSel = (c) => (!sel.length || sel.some((s) => c.lec === s || codesMatch(c.lec, s))) && (src === 'all' || c.id.startsWith(src));
+  // a lecture opened by link (#/flashcards/<code>) keeps all its cards; otherwise the subject/exam filter applies
+  let pinned = !!params[0];
+  const inSel = (c) => (!sel.length || sel.some((s) => c.lec === s || codesMatch(c.lec, s))) && (src === 'all' || c.id.startsWith(src)) && (pinned || lfMatch(b, c.lec));
   function setup() {
     const st = store.get(`fc:${bid}`, {}); const t = todayN();
     const mine = cards.filter(inSel); const due = mine.filter((c) => st[c.id] && st[c.id].due <= t); const fresh = mine.filter((c) => !st[c.id]);
@@ -56,7 +59,7 @@ export async function render(el, params) {
     const lastN = store.get('ui:fcLast:' + bid, null);
     mount(el, html`<div class="phead"><h1>Flashcards</h1><p class="muted">Cards from the lecture study notes, every past-paper question and your own notes (lines written as <b>question :: answer</b>). Rate each card and it comes back just before you would forget it.</p></div>
       <div class="fchero"><div class="fcnums"><div><b>${dueAll.length}</b><span>due today</span></div><div><b>${allSt.length}</b><span>cards started</span></div><div><b>${allSt.filter((c) => st[c.id].ivl >= 21).length}</b><span>learnt for 3 weeks+</span></div></div>
-        <button class="btn primary fcgo" data-go ${due.length + fresh.length ? '' : 'disabled'}>${icon('play')} ${due.length ? `Review ${due.length} due${fresh.length ? ` + ${Math.min(20, fresh.length)} new` : ''}` : `Start ${Math.min(20, fresh.length)} new cards`}<small>${sel.length ? `${sel.length} lecture${sel.length > 1 ? 's' : ''} picked below` : 'from all lectures'}</small></button></div>
+        <button class="btn primary fcgo" data-go ${due.length + fresh.length ? '' : 'disabled'}>${icon('play')} ${due.length ? `Review ${due.length} due${fresh.length ? ` + ${Math.min(20, fresh.length)} new` : ''}` : `Start ${Math.min(20, fresh.length)} new cards`}<small>${sel.length ? `${sel.length} lecture${sel.length > 1 ? 's' : ''} picked below` : lfOn() && !pinned ? `from ${lfText(b)} lectures` : 'from all lectures'}</small></button></div>
       <section class="section"><h2 style="margin-bottom:10px">Quick decks</h2><div class="fcquick">
         ${wkCards.length ? html`<button class="fcq" data-quick="week" style="--k:#3D7EA6">${icon('cal')}<b>This week's lectures</b><span>Week ${weekNow} · ${wkCards.length} cards</span></button>` : ''}
         <button class="fcq" data-quick="rep" style="--k:#B8505B">${icon('star')}<b>Repeated exam questions</b><span>Asked in 2+ past papers · ${rep.length} cards</span></button>
@@ -67,10 +70,12 @@ export async function render(el, params) {
         <div class="chips">${[['all', 'All sources'], ['s:', 'Study notes'], ['q:', 'Past papers'], ['n:', 'My notes']].map(([k, t]) => html`<button class="chip" data-src="${k}" aria-pressed="${src === k}">${t}</button>`)}</div>
         <div class="spread"><label class="search" style="flex:1;max-width:460px">${icon('search')}<input type="search" id="fcq" placeholder="Find a lecture by name, code or topic" aria-label="Find a lecture"></label>
           <button class="chip" data-lec="" aria-pressed="${!sel.length}">All lectures</button></div>
+        <div id="lfbar"></div>
         <div class="lecpick" id="lp" role="group" aria-label="Lectures"></div>
         <div class="row end"><button class="btn primary" data-go ${due.length + fresh.length ? '' : 'disabled'}>${icon('play')} Study ${due.length} due + ${Math.min(20, fresh.length)} new</button></div></section>
       ${lastN ? html`<p class="small muted section">Last session: ${lastN.n} cards · ${lastN.g.map((x, k) => `${['Again', 'Hard', 'Good', 'Easy'][k]} ${x}`).join(' · ')}</p>` : ''}`);
     quickSets = { week: wkCards, rep, hard: hardOnes };
+    lfMount($('#lfbar', el), b, tps.map((t) => t.code), () => { pinned = false; setup(); });
     drawPicks();
     const qi = $('#fcq', el); qi.value = fq; if (fq) drawPicks(fq);
     qi.addEventListener('input', (e) => { fq = e.target.value; drawPicks(fq); });
@@ -80,7 +85,7 @@ export async function render(el, params) {
     const stx = store.get(`fc:${bid}`, {});
     const ofL = (code) => cards.filter((c) => (c.lec === code || codesMatch(c.lec, code)) && (src === 'all' || c.id.startsWith(src)));
     const n = (code) => { const L = ofL(code); const st2 = L.filter((c) => stx[c.id]).length; return html`${L.length}${st2 ? html`<i class="lpbar"><i style="width:${(100 * st2) / L.length}%"></i></i>` : ''}`; };
-    const list = tps.filter((t) => words.every((w) => (t.code + ' ' + t.title).toLowerCase().includes(w)));
+    const list = tps.filter((t) => words.every((w) => (t.code + ' ' + t.title).toLowerCase().includes(w)) && (lfMatch(b, t.code) || (pinned && sel.includes(t.code))));
     const box = $('#lp', el); if (!box) return;
     mount(box, list.length ? html`${list.map((t) => html`<button class="lp" data-lec="${t.code}" aria-pressed="${sel.includes(t.code)}"><span class="lpc">${t.code}</span><span class="lpt">${t.title}</span><span class="lpn">${n(t.code)}</span></button>`)}` : html`<p class="muted small" style="padding:12px">No lecture matches “${query}”.</p>`);
   }

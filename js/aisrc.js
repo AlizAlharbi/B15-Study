@@ -6,6 +6,9 @@
 import * as D from './data.js';
 import * as S from './slides.js';
 import { todayLine } from './aiprompt.js';
+import { SUBJECTS, subjectsOf, examsOf } from './lecfilter.js';
+const subjNames = (b, code) => { const n = subjectsOf(b, code).map((d) => SUBJECTS.find((x) => x.id === d)?.t).filter(Boolean); return n.length ? ` · discipline: ${n.join(', ')}` : ''; };
+const examNames = (b, code) => { const x = examsOf(b, code); return x.size ? ` · exams: ${[x.has('mid') ? 'midterm' : '', x.has('final') ? 'final' : ''].filter(Boolean).join(' and ')}` : ''; };
 
 const ONE = 11500;      // the longest single source (the relay refuses more than 12,000 characters in one)
 const BUDGET = 48000;   // source text for a question about everything
@@ -115,7 +118,7 @@ async function build(bid) {
     const days = new Map(); for (const e of evs) { if (!days.has(e.date)) days.set(e.date, []); days.get(e.date).push(e); }
     info({ k: `Schedule: week ${w} of ${short} (${longDay(evs[0].date)} to ${longDay(evs[evs.length - 1].date)})`, chip: `Schedule W${w}`, title: `Schedule, week ${w}`, sub: 'week', text: [...days].map(([d, l]) => `${longDay(d)}\n${l.map((e) => '  ' + eventLine(e)).join('\n')}`).join('\n'), href: '#/schedule', go: 'Open the schedule', head: `week ${w} schedule` });
   }
-  if (b?.lectures?.length) info({ k: `Lectures list: every ${short} lecture with its code, week, date and lecturer`, chip: 'Lectures list', title: `The ${short} lectures`, text: b.lectures.map((l) => `${l.code} ${l.title}${l.week ? ` · week ${l.week}` : ''}${l.date ? ` · ${longDay(l.date)}` : ''}${l.who ? ` · ${l.who}` : ''}${l.subject ? ` · ${l.subject}` : ''}`).join('\n'), href: '#/lectures', go: 'Open Lectures & notes', sub: 'lectures' });
+  if (b?.lectures?.length) info({ k: `Lectures list: every ${short} lecture with its code, week, date and lecturer`, chip: 'Lectures list', title: `The ${short} lectures`, text: b.lectures.map((l) => `${l.code} ${l.title}${l.week ? ` · week ${l.week}` : ''}${l.date ? ` · ${longDay(l.date)}` : ''}${l.who ? ` · ${l.who}` : ''}${l.subject ? ` · ${l.subject}` : ''}${subjNames(b, l.code)}${examNames(b, l.code)}`).join('\n'), href: '#/lectures', go: 'Open Lectures & notes', sub: 'lectures' });
   if (b?.block) {
     const B = b.block; const L = [`${B.name} (${B.code}), ${B.batch || ''}. ${longDay(B.start)} to ${longDay(B.end)}.${B.credits ? ` ${B.credits} credits.` : ''}${B.coordinator ? ` Coordinator: ${B.coordinator}.` : ''}`];
     for (const x of B.exams || []) L.push(`${x.name}: ${x.date ? longDay(x.date) : x.window ? `between ${longDay(x.window[0])} and ${longDay(x.window[1])}, date to be announced` : 'date to be announced'}${x.time ? `, ${x.time}` : ''}. ${x.detail || ''}${x.done ? ' (already done)' : ''}`);

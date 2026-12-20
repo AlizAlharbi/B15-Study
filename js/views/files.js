@@ -7,6 +7,7 @@ import { makeZip } from '../zip.js';
 import { html, mount, icon, on, $, $$, fmtSize, toast, debounce, dialog } from '../ui.js';
 import { emptyState, block, TYPE_COLOR } from './common.js';
 import * as S from '../slides.js';
+import { lfMount, lfMatch } from '../lecfilter.js';
 
 const pretty = (n) => n.replace(/\.[^.]+$/, '').replace(/_/g, ' ');
 /** Files published or changed since this device last looked at the Files page. */
@@ -25,12 +26,15 @@ export async function render(el, params = []) {
   // EBM, CDT and PPD sessions are themes across the year: they get their own group, not a week.
   const THEME = /^(EBM|CDT|PPD)\b/;
   const themeOf = (f) => (THEME.exec(f.note || '') || [])[1] || '';
+  // the lecture(s) a file belongs to, for the subject / exam filter ("4.01,4.02"; theme files count as EBM/PPD/CDT)
+  const lfCode = (f) => themeOf(f) || f.lec || '';
   const weekOf = (f) => { const w = f.week || Math.min(...(f.lec || '').split(',').map((c) => wk.get(c)).filter(Boolean)); return Number.isFinite(w) ? w : null; };
   mount(el, html`
     <header class="phead"><h1>Files</h1><p class="muted">${D.isFree() ? `${all.length} lecture and slide files. Tap one to preview it.` : `${all.length} study files: summaries, test banks, lab guides and the original papers. Tap one to preview it.`}</p></header>
     <div class="toolbar"><label class="search">${icon('search')}<input type="search" id="fq" placeholder="Search files and inside the slides" aria-label="Search files and inside the slides"></label><button class="btn" id="selbtn" aria-pressed="false">${icon('check')}<span>Select files</span></button></div>
     <div class="chips" id="cats" style="margin-top:14px"><button class="chip" aria-pressed="${!cat}" data-c="">All</button>${fresh.size ? html`<button class="chip" aria-pressed="${cat === '__new'}" data-c="__new">New since your last visit <span class="muted small">${fresh.size}</span></button>` : ''}${cats.map(([o, c]) => html`<button class="chip" aria-pressed="false" data-c="${o}">${c.replace(/_/g, ' ')}</button>`)}</div>
     <div class="chips sub" id="wks" role="group" aria-label="Week" hidden></div>
+    <div id="lfbar"></div>
     <div id="list"></div>
     <div id="inslides"></div>
     <div class="zipbar" id="zipbar" hidden><span><b id="zn">0</b> selected · <span id="zs"></span></span><span class="row"><button class="btn ghost sm" id="zclear">Clear</button><button class="btn primary" id="zgo">${icon('dl')} Download as ZIP</button></span></div>`);
@@ -62,7 +66,7 @@ export async function render(el, params = []) {
     mount(wb, html`<span class="small muted">Week:</span><button class="chip" data-w="0" aria-pressed="${!wsel}">All weeks</button>${weeks.map((w) => html`<button class="chip" data-w="${w}" aria-pressed="${wsel === w}">Week ${w} <span class="muted small">${inCat.filter((f) => weekOf(f) === w).length}</span></button>`)}`);
     // a search over every category lists a lecture once: its slides file, not the margins copy as well
     const twins = words.length && !cat ? D.marginTwins(bid) : null;
-    const fs = inCat.filter((f) => !twins?.has(f.id) && (!wsel || weekOf(f) === wsel) && words.every((w) => (f.name + ' ' + f.cat + ' ' + (f.note || '')).toLowerCase().includes(w)));
+    const fs = inCat.filter((f) => !twins?.has(f.id) && (!wsel || weekOf(f) === wsel) && (!blk || lfMatch(blk, lfCode(f))) && words.every((w) => (f.name + ' ' + f.cat + ' ' + (f.note || '')).toLowerCase().includes(w)));
     const groups = new Map(); for (const f of fs) (groups.get(f.order) || groups.set(f.order, []).get(f.order)).push(f);
     const card = (f) => html`<button class="fcard ${selecting ? 'selecting' : ''} ${sel.has(f.id) ? 'on' : ''}" data-f="${f.id}" ${selecting ? `aria-pressed="${sel.has(f.id)}"` : ''}>${selecting ? html`<span class="fchk" aria-hidden="true">${icon('check')}</span>` : ''}
         <span class="fprev">${fresh.has(f.id) ? html`<span class="fnew">${fresh.get(f.id)}</span>` : ''}${f.thumb ? html`<img class="ph" data-t="${f.thumb}" alt="">` : html`<span class="fext">${f.name.split('.').pop().toUpperCase()}</span>`}</span>
@@ -81,6 +85,7 @@ export async function render(el, params = []) {
     $('#zipbar', el).hidden = !selecting || !sel.size;
     $('#zn', el).textContent = sel.size; $('#zs', el).textContent = fmtSize(all.filter((f) => sel.has(f.id)).reduce((a, f) => a + f.size, 0));
   };
+  if (blk) lfMount($('#lfbar', el), blk, all.map(lfCode), () => draw(), { noun: 'file', each: true });
   draw();
   $('#fq', el).addEventListener('input', debounce((e) => { q = e.target.value; draw(); }, 150));
   on(el, 'click', '[data-sl]', (e, t) => { const h = slideHits[+t.dataset.sl]; if (h) preview(h.deck.f, null, { page: h.page, text: h.text, ocr: h.ocr }); });

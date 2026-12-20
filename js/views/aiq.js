@@ -7,11 +7,12 @@ import { block, aiQuestions, emptyState } from './common.js';
 import { runQuiz } from './quiz.js';
 import { continueOrder } from '../cont.js';
 import { contStrip } from './continue.js';
+import { lfMount, lfApply, lfMatch, lfOn, lfText } from '../lecfilter.js';
 
 export const AI_DISCLAIMER = 'These questions were written by AI from the lecture slides, to copy the way our doctors ask. They are not past exam questions and they will not be the same as the exam. Each answer was checked against the slide it came from, and that slide is shown with the answer. If something looks wrong, trust the slide and press “Report a mistake”.';
 
 export async function render(el, params) {
-  const [b, qs] = await Promise.all([block(), aiQuestions()]);
+  const [b, qs] = await Promise.all([block(), aiQuestions()]); const allQs = qs;
   const bid = b.block.id; const pre = params[0] || null;
   const order = new Map(b.lectures.map((l, i) => [l.code, i]));
   const ord = (c) => order.get(String(c).split('+')[0].trim()) ?? order.get(c) ?? 800;
@@ -27,15 +28,15 @@ export async function render(el, params) {
   const weekNow = (() => { const today = new Date().toISOString().slice(0, 10); const L = b.lectures.filter((l) => l.date && l.date <= today).sort((x, y) => (x.date < y.date ? 1 : -1)); return L[0]?.week || null; })();
   let find = '';
   const card = (t, qst) => { const done = qs.filter((q) => q.lec === t.code && qst[q.id]?.a); const sel = cfg.sel.includes(t.code); const a2 = done.length >= 3 ? done.filter((q) => !qst[q.id].wrongLast).length / done.length : null;
-    return html`<button class="pqcard" data-t="${t.code}" aria-pressed="${sel}" data-k="${(t.code + ' ' + t.title).toLowerCase()}"><span class="row" style="gap:6px"><span class="pill block">${t.code}</span>${a2 != null ? html`<span class="pqacc ${a2 >= 0.8 ? 'g' : a2 >= 0.6 ? 'a' : 'r'}">${Math.round(a2 * 100)}%</span>` : ''}</span>
+    return html`<button class="pqcard" data-t="${t.code}" data-lf="${t.code}" aria-pressed="${sel}" data-k="${(t.code + ' ' + t.title).toLowerCase()}"><span class="row" style="gap:6px"><span class="pill block">${t.code}</span>${a2 != null ? html`<span class="pqacc ${a2 >= 0.8 ? 'g' : a2 >= 0.6 ? 'a' : 'r'}">${Math.round(a2 * 100)}%</span>` : ''}</span>
       <b>${t.title}</b><span class="bar"><i style="width:${pct(done.length, t.n)}%"></i></span><span class="muted small">${done.length}/${t.n} done</span></button>`; };
-  const quick = () => { const qst = store.qstat(bid); const fresh = qs.filter((q) => !qst[q.id]?.a); const missed = qs.filter((q) => qst[q.id]?.wrongLast); const wk = weekNow ? qs.filter((q) => wkOf(q.lec) === weekNow) : [];
-    return { fresh: { q: shuffle(fresh).slice(0, 20), t: '20 I have not done', d: `${fresh.length} left to try`, i: 'spark', k: '#7A5AA6' }, missed: { q: shuffle(missed).slice(0, 30), t: 'Missed last time', d: `${missed.length} to put right`, i: 'redo', k: '#B3423A' }, week: { q: shuffle(wk).slice(0, 20), t: `This week${weekNow ? ` (week ${weekNow})` : ''}`, d: `${wk.length} questions`, i: 'cal', k: '#3D7EA6' }, rand: { q: shuffle(qs).slice(0, 20), t: 'Random 20', d: 'Any lecture', i: 'shuffle', k: '#4A6650' } }; };
-  let stop = null;
+  const quick = () => { const qst = store.qstat(bid); const qs = allQs.filter((q) => lfMatch(b, q.lec)); const fresh = qs.filter((q) => !qst[q.id]?.a); const missed = qs.filter((q) => qst[q.id]?.wrongLast); const wk = weekNow ? qs.filter((q) => wkOf(q.lec) === weekNow) : [];
+    return { fresh: { q: shuffle(fresh).slice(0, 20), t: '20 I have not done', d: `${fresh.length} left to try`, i: 'spark', k: '#7A5AA6' }, missed: { q: shuffle(missed).slice(0, 30), t: 'Missed last time', d: `${missed.length} to put right`, i: 'redo', k: '#B3423A' }, week: { q: shuffle(wk).slice(0, 20), t: `This week${weekNow ? ` (week ${weekNow})` : ''}`, d: `${wk.length} questions`, i: 'cal', k: '#3D7EA6' }, rand: { q: shuffle(qs).slice(0, 20), t: 'Random 20', d: lfOn() ? 'Any question in the filter' : 'Any lecture', i: 'shuffle', k: '#4A6650' } }; };
+  let stop = null; let bypass = false; // a lecture opened by link shows all its questions, whatever the filter
 
   function pool() {
     const qst = store.qstat(bid);
-    let p = qs.filter((q) => !cfg.sel.length || cfg.sel.includes(q.lec));
+    let p = qs.filter((q) => (!cfg.sel.length || cfg.sel.includes(q.lec)) && (bypass || lfMatch(b, q.lec)));
     if (cfg.filter === 'new') p = p.filter((q) => !qst[q.id]?.a);
     if (cfg.filter === 'missed') p = p.filter((q) => qst[q.id]?.wrongLast);
     if (cfg.filter === 'star') p = p.filter((q) => qst[q.id]?.star);
@@ -49,20 +50,22 @@ export async function render(el, params) {
       ${contStrip(bid)}
       <div class="note aiq" role="note" style="margin-bottom:16px"><b>✦ Please read: AI-written questions.</b> ${AI_DISCLAIMER}</div>
       ${(() => { const answered = qs.filter((q) => qst[q.id]?.a); const right = answered.filter((q) => !qst[q.id].wrongLast).length; return html`<div class="pqstats"><div><b>${answered.length}</b><span>of ${qs.length} done</span></div><div><b>${answered.length ? Math.round(right / answered.length * 100) + '%' : '–'}</b><span>right last time</span></div><div><b>${tps.length}</b><span>lectures covered</span></div><a href="#/mistakes"><b>${icon('redo')}</b><span>My mistakes</span></a></div>`; })()}
-      <section class="section"><h2>Start quickly</h2><div class="fcquick">${Object.entries(quick()).filter(([, v]) => v.q.length).map(([k, v]) => html`<button class="fcq" data-quick="${k}" style="--k:${v.k}">${icon(v.i)}<b>${v.t}</b><span>${v.d}</span></button>`)}</div></section>
+      <section class="section"><h2>Start quickly${lfOn() ? html` <span class="muted small" style="font-weight:500">· ${lfText(b)}</span>` : ''}</h2><div class="fcquick">${Object.entries(quick()).filter(([, v]) => v.q.length).map(([k, v]) => html`<button class="fcq" data-quick="${k}" style="--k:${v.k}">${icon(v.i)}<b>${v.t}</b><span>${v.d}</span></button>`)}</div></section>
       <section class="card section stack">
         <div class="spread"><h2 style="margin:0">Or build your own · 1 · Lectures</h2><div class="row"><input class="pqfind" type="search" placeholder="Find a lecture" value="${find}" aria-label="Find a lecture"><button class="btn sm" data-none>Clear</button></div></div>
+        <div id="lfbar"></div>
         ${weeks.map((w) => { const ts = tps.filter((t) => wkOf(t.code) === w); const all = ts.every((t) => cfg.sel.includes(t.code));
-          return html`<div class="pqweek"><div class="spread"><h3>${w === 'other' ? 'EBM, CDT, PPD' : `Week ${w}`}${w === weekNow ? html` <span class="pill info">this week</span>` : ''}</h3><button class="btn sm" data-wsel="${w}" aria-pressed="${all}">${all ? 'Unselect week' : 'Select week'}</button></div><div class="pqgrid">${ts.map((t) => card(t, qst))}</div></div>`; })}
+          return html`<div class="pqweek" data-lfsec><div class="spread"><h3>${w === 'other' ? 'EBM, CDT, PPD' : `Week ${w}`}${w === weekNow ? html` <span class="pill info">this week</span>` : ''}</h3><button class="btn sm" data-wsel="${w}" aria-pressed="${all}">${all ? 'Unselect week' : 'Select week'}</button></div><div class="pqgrid">${ts.map((t) => card(t, qst))}</div></div>`; })}
         <h2 style="margin:8px 0 0">2 · Which questions</h2>
         <div class="chips">${[['all', 'All'], ['new', 'Not done yet'], ['missed', 'Missed last time'], ['star', 'Starred']].map(([k, t]) => html`<button class="chip" data-f="${k}" aria-pressed="${cfg.filter === k}">${t}</button>`)}</div>
         <div class="row"><label class="field" style="max-width:180px">How many<select id="cnt">${[10, 20, 30, 50, 100, 0].map((n) => html`<option value="${n}" ${cfg.count === n ? 'selected' : ''}>${n || 'All'}</option>`)}</select></label>
           <label class="field" style="max-width:240px">Order<select id="ord"><option value="slide" ${cfg.order === 'slide' ? 'selected' : ''}>Lecture order (slide by slide)</option><option value="random" ${cfg.order === 'random' ? 'selected' : ''}>Shuffled</option></select></label></div>
       </section>
-      <div class="pqbar"><span><b>${p.length}</b> questions match <span class="muted small">· ${cfg.sel.length ? `${cfg.sel.length} lecture${cfg.sel.length > 1 ? 's' : ''}` : 'all lectures'}</span></span><button class="btn primary" data-start ${p.length ? '' : 'disabled'}>${icon('play')} Start<span class="pqlong"> tutor mode</span></button></div>`);
+      <div class="pqbar"><span><b>${p.length}</b> questions match <span class="muted small">· ${cfg.sel.length ? `${cfg.sel.length} lecture${cfg.sel.length > 1 ? 's' : ''}` : lfOn() ? 'all shown lectures' : 'all lectures'}${lfOn() ? ` · ${lfText(b)}` : ''}</span></span><button class="btn primary" data-start ${p.length ? '' : 'disabled'}>${icon('play')} Start<span class="pqlong"> tutor mode</span></button></div>`);
+    lfMount(el.querySelector('#lfbar'), b, tps.map((t) => t.code), () => setup());
     filt();
   }
-  function filt() { for (const c of el.querySelectorAll('.pqcard')) c.hidden = !!find && !c.dataset.k.includes(find); for (const w of el.querySelectorAll('.pqweek')) w.hidden = ![...w.querySelectorAll('.pqcard')].some((c) => !c.hidden); }
+  function filt() { for (const c of el.querySelectorAll('.pqcard')) c.hidden = !!find && !c.dataset.k.includes(find); for (const w of el.querySelectorAll('.pqweek')) w.hidden = ![...w.querySelectorAll('.pqcard')].some((c) => !c.hidden); lfApply(el, b); }
   function startList(list, title) { const box = document.createElement('div'); el.replaceChildren(box); stop?.(); stop = runQuiz(box, { bid, qs: list, mode: 'tutor', title, onExit: () => { stop?.(); stop = null; setup(); }, onRetry: (w) => startList(w, 'Retry missed questions') }); }
   function start(carry = false) {
     if (!carry) store.set('aiq:cfg', { ...cfg, sel: pre ? saved.sel : cfg.sel });
@@ -88,6 +91,6 @@ export async function render(el, params) {
     if (e.target.id === 'ord') cfg.order = e.target.value;
   });
   on(el, 'click', '[data-start]', () => start());
-  if (pre && qs.some((q) => q.lec === pre)) { const keep = { count: cfg.count, filter: cfg.filter }; cfg.count = 0; cfg.filter = 'all'; start(true); Object.assign(cfg, keep); }
+  if (pre && qs.some((q) => q.lec === pre)) { const keep = { count: cfg.count, filter: cfg.filter }; cfg.count = 0; cfg.filter = 'all'; bypass = true; start(true); bypass = false; Object.assign(cfg, keep); }
   return () => stop?.();
 }

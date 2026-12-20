@@ -4,6 +4,7 @@ import { html, mount, icon, rich, on, localISO, fmtDay, $ } from '../ui.js';
 import { block, questions, topics, tierOf, qFoot, reportMistake } from './common.js';
 import { noteEditor } from './mynotes.js';
 import { preview } from './files.js';
+import { lfMount, lfApply, subjectPills, examsOf } from '../lecfilter.js';
 
 export const codesMatch = (bankCode, code) => bankCode.split(' + ').includes(code);
 
@@ -20,15 +21,17 @@ export async function render(el, params, ctx) {
   let query = '';
   function draw() {
     const m = (l) => !query || (l.title + ' ' + l.code + ' ' + (l.who || '')).toLowerCase().includes(query);
-    mount($('#list', el), html`${[...byWeek.entries()].map(([w, ls]) => { const f = ls.filter(m); return f.length ? html`<section class="section"><h2>Week ${w}</h2><div class="grid wide">${f.map((l) => { const n = count(l.code); return html`<a class="card link" href="#/lecture/${encodeURIComponent(l.code)}">
+    mount($('#list', el), html`${[...byWeek.entries()].map(([w, ls]) => { const f = ls.filter(m); return f.length ? html`<section class="section" data-lfsec><h2>Week ${w}</h2><div class="grid wide">${f.map((l) => { const n = count(l.code); return html`<a class="card link" data-lf="${l.code}" href="#/lecture/${encodeURIComponent(l.code)}">
         <div class="spread"><span class="pill block">${l.code}</span><span class="small muted">${fmtDay(l.date)}</span></div>
-        <h3 style="margin-top:8px">${l.title}</h3><p class="muted small">${l.who || ''}</p>
+        <h3 style="margin-top:8px">${l.title}</h3><p class="muted small">${l.who || ''}</p><div class="subjpills">${subjectPills(b, l.code)}</div>
         <div class="row small">${ck[l.code]?.r ? html`<span class="pill info">✓ Revised</span>` : ck[l.code]?.s ? html`<span class="pill ok">✓ Studied</span>` : ''}${l.date > today ? html`<span class="pill">Upcoming</span>` : ''}${l.notes ? html`<span class="pill ok">Study notes</span>` : ''}${mset.has(l.code) ? html`<span class="pill block">Margins</span>` : ''}${n ? html`<span class="pill">${n} Qs · ${done(l.code)} done</span>` : html`<span class="pill">No past Qs</span>`}</div></a>`; })}</div></section>` : ''; })}
-      ${extra.filter(m).length ? html`<section class="section"><h2>PBL, theme sessions & older papers</h2><div class="grid wide">${extra.filter(m).map((t) => html`<a class="card link" href="#/practice/${encodeURIComponent(t.code)}"><span class="pill block">${t.code}</span><h3 style="margin-top:8px">${t.title}</h3><span class="pill">${t.n} Qs</span></a>`)}</div></section>` : ''}`);
+      ${extra.filter(m).length ? html`<section class="section" data-lfsec><h2>PBL, theme sessions & older papers</h2><div class="grid wide">${extra.filter(m).map((t) => html`<a class="card link" data-lf="${t.code}" href="#/practice/${encodeURIComponent(t.code)}"><span class="pill block">${t.code}</span><h3 style="margin-top:8px">${t.title}</h3><span class="pill">${t.n} Qs</span></a>`)}</div></section>` : ''}<p class="muted" data-lfempty hidden>No lecture matches this filter.</p>`);
+    lfApply($('#list', el), b);
   }
   mount(el, html`<h1>Lectures & notes</h1><p class="muted">Every ${b.block.short} session by week. Open one for its study notes, your doctor’s notes and its past questions.</p>
-    <label class="field" style="max-width:420px"><span class="sr">Search lectures</span><input type="search" id="q" placeholder="Search lecture, code or doctor…"></label> <a class="btn sm" href="#/checklist" style="margin-top:12px">${icon('check')} Lecture checklist</a><div id="list"></div>`);
+    <label class="field" style="max-width:420px"><span class="sr">Search lectures</span><input type="search" id="q" placeholder="Search lecture, code or doctor…"></label> <a class="btn sm" href="#/checklist" style="margin-top:12px">${icon('check')} Lecture checklist</a><div id="lfbar"></div><div id="list"></div>`);
   draw();
+  lfMount($('#lfbar', el), b, [...b.lectures.filter((l) => l.date).map((l) => l.code), ...extra.map((t) => t.code)], () => lfApply($('#list', el), b));
   $('#q', el).addEventListener('input', (e) => { query = e.target.value.trim().toLowerCase(); draw(); });
 }
 
@@ -43,7 +46,7 @@ async function lecture(el, code, slideNo) {
   const margins = D.files().filter((f) => (f.lec || '').split(',').includes(code));
   mount(el, html`<p><a href="#/lectures">${icon('left')} All lectures</a></p>
     <span class="pill block">${code}</span>
-    <h1 style="margin-top:8px">${l.title}</h1>
+    <h1 style="margin-top:8px">${l.title}</h1>${(() => { const x = examsOf(b, code); const pills = subjectPills(b, code); return x.size || pills.s ? html`<div class="subjpills" style="margin:-4px 0 10px">${pills}${x.has('mid') ? html`<span class="pill">In the midterm</span>` : ''}${x.has('final') ? html`<span class="pill">In the final</span>` : ''}</div>` : ''; })()}
     <p class="muted">${[l.who, events[0] ? fmtDay(events[0].date, { weekday: 'long', day: 'numeric', month: 'long' }) + ' · ' + events[0].start : ''].filter(Boolean).join(' · ')}</p>
     <div class="row"><a class="btn primary" href="#/practice/${encodeURIComponent(code)}" ${lq.length ? '' : 'aria-disabled="true"'}>${icon('quiz')} Practise ${lq.length} past questions</a><a class="btn" href="#/flashcards/${encodeURIComponent(code)}">${icon('cards')} Flashcards</a><a class="btn" href="#/highyield/${encodeURIComponent(code)}">${icon('star')} High-yield</a><a class="btn" href="#my">${icon('note')} My doctor’s notes</a>${D.aiUsable() && margins.some((f) => /slides/i.test(f.cat)) ? html`<a class="btn" href="#/ai/${encodeURIComponent(code)}">${icon('spark')} Ask B15 AI</a>` : ''}</div>
     ${margins.length ? html`<div class="note info" style="margin-top:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1 1 260px"><b>Files for this lecture</b>${margins.some((f) => /margins/i.test(f.cat)) ? html` · the margins version has every past bank question beside its slide, with explanations and high-yield points.` : ''}</span>${margins.sort((x, y) => (/margins/i.test(y.cat) ? 1 : 0) - (/margins/i.test(x.cat) ? 1 : 0)).map((f) => html`<button class="btn ${/margins/i.test(f.cat) ? 'primary' : ''} sm" data-mf="${f.id}">${icon('eye')} ${/margins/i.test(f.cat) ? 'Margins' : /slides/i.test(f.cat) ? 'Original slides' : f.cat}${/\((text|graphic) version\)/.test(f.note || '') ? ' · ' + f.note.match(/\((text|graphic)/)[1] : ''}</button>`)}</div>` : ''}

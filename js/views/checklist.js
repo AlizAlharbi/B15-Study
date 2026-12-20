@@ -3,6 +3,7 @@ import * as store from '../store.js';
 import { html, mount, icon, on, $, $$, pct, fmtDay, localISO, daysBetween, shareOrCopy, confirmBox } from '../ui.js';
 import { block, questions } from './common.js';
 import { codesMatch } from './lectures.js';
+import { lfMount, lfApply } from '../lecfilter.js';
 
 export async function render(el) {
   const [b, qs] = await Promise.all([block(), questions()]);
@@ -28,18 +29,19 @@ export async function render(el) {
       </div>
       <div class="seg section" role="group" aria-label="Show" style="margin-top:28px">
         ${[['all', 'All'], ['todo', 'Not studied'], ['rev', 'Studied, not revised']].map(([v, t]) => html`<button data-f="${v}" aria-pressed="${String(filter === v)}">${t}</button>`)}
-      </div>
+      </div><div id="lfbar"></div><p class="muted section" data-lfempty hidden>No lecture matches this filter.</p>
       ${weeks.map((w) => {
         const ls = lecs.filter((l) => l.week === w); const f = ls.filter(show); if (!f.length) return '';
         const ws = ls.filter((l) => ck[l.code]?.s).length;
-        return html`<section class="section" style="margin-top:32px"><div class="spread"><h2 style="margin:0">Week ${w}</h2><span class="pill ${ws === ls.length ? 'ok' : ''}">${ws}/${ls.length} studied</span></div>
+        return html`<section class="section" data-lfsec style="margin-top:32px"><div class="spread"><h2 style="margin:0">Week ${w}</h2><span class="pill ${ws === ls.length ? 'ok' : ''}">${ws}/${ls.length} studied</span></div>
           <div class="card" style="margin-top:12px;padding-block:4px">${f.map((l) => {
             const c = ck[l.code] || {}; const o = occ.get(l.code) || 0;
-            return html`<div class="ck-row ${c.s && c.r ? 'all' : ''}"><div><a class="ttl" href="#/lecture/${encodeURIComponent(l.code)}">${l.code} · ${l.title}</a>
+            return html`<div class="ck-row ${c.s && c.r ? 'all' : ''}" data-lf="${l.code}"><div><a class="ttl" href="#/lecture/${encodeURIComponent(l.code)}">${l.code} · ${l.title}</a>
               <div class="small muted">${fmtDay(l.date)}${l.who ? ` · ${l.who}` : ''}${o ? html` · <span class="pill ${o >= 25 ? 'bad' : o >= 12 ? 'warn' : ''}" title="Times its questions came in past exams">${o}× in past exams</span>` : ''}${l.date > today ? html` · <span class="pill">Upcoming</span>` : ''}</div></div>
               <div class="row" style="gap:8px;flex-wrap:nowrap"><button class="tick" data-t="s" data-c="${l.code}" aria-pressed="${String(!!c.s)}" aria-label="Studied ${l.title}">${icon('check')} Studied</button><button class="tick rev" data-t="r" data-c="${l.code}" aria-pressed="${String(!!c.r)}" aria-label="Revised ${l.title}">${icon('check')} Revised</button></div></div>`;
           })}</div></section>`;
       })}`);
+    lfMount($('#lfbar', el), b, lecs.map((l) => l.code), () => lfApply(el, b)); lfApply(el, b);
     $('#share', el).addEventListener('click', () => shareOrCopy({ title: 'My checklist', text: `B15 Study · ${b.block.short} checklist\nStudied ${s}/${lecs.length} lectures, revised ${r}/${lecs.length}${days ? `\n${d0} day${d0 === 1 ? '' : 's'} to the final written` : ''}` }));
     $('#reset', el).addEventListener('click', async () => { if (await confirmBox('Reset the checklist?', 'All ticks for this block will be cleared on this device.', { ok: 'Reset', danger: true })) { store.del(key); draw(); } });
   };
