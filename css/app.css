@@ -1954,3 +1954,37 @@ body.in-hall .top .contbtn { display: none; }
 .subjpills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
 @media (max-width: 560px) { .lfrow { flex-direction: column; gap: 4px; } .lflab { width: auto; padding-top: 0; } }
 .chip[aria-pressed="true"] .dot { background: #fff !important; }
+/* OSCE trainer guide: the standard, exam guides, "Why this step", corrections, CDS slide sources */
+.osce-phase { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+@media (max-width: 640px) { .osce-phase { grid-template-columns: repeat(4, minmax(0, 1fr)); } .osce-phase div { font-size: .75rem; padding: 8px 2px; } }
+.osce-std, .osce-circ { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; }
+.osce-std > div, .osce-circ > div { flex: 1 1 320px; }
+.osce-grp { display: block; font-size: .74rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--block-ink, var(--muted)); margin-bottom: 2px; }
+.osce-why, .osce-fix { margin-top: 10px; border-radius: 10px; padding: 8px 12px; }
+.osce-why { background: var(--soft); }
+.osce-fix { background: var(--bad-bg); }
+.osce-why summary, .osce-fix summary { cursor: pointer; font-weight: 650; font-size: .88rem; display: flex; align-items: center; gap: 6px; list-style: none; }
+.osce-why summary::-webkit-details-marker, .osce-fix summary::-webkit-details-marker { display: none; }
+.osce-why summary svg { width: 16px; height: 16px; flex: none; }
+.osce-why summary::after, .osce-fix summary::after { content: '▸'; margin-inline-start: auto; opacity: .6; transition: transform var(--dur); }
+.osce-why[open] summary::after, .osce-fix[open] summary::after { transform: rotate(90deg); }
+.osce-why p, .osce-fix p { margin: 8px 0 4px; line-height: 1.5; }
+.osce-srcs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--muted); margin-top: 4px; }
+.osce-srcs svg { width: 14px; height: 14px; }
+.osce-srcs > span { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.osce-src { font: inherit; font-weight: 700; min-width: 30px; min-height: 28px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--paper); color: var(--block-ink, inherit); cursor: pointer; }
+.osce-src:hover, .osce-src:focus-visible { border-color: var(--block); }
+.osce-frame { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.osce-frame .eyebrow { margin: 0 0 6px; font-size: .78rem; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; color: var(--block-ink, var(--muted)); }
+.osce-frame ul { margin: 0 0 8px; padding-inline-start: 18px; }
+.osce-pats { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.osce-marks { padding-inline-start: 20px; }
+.osce-marks li + li { margin-top: 8px; }
+.osce-norm { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.osce-norm td { padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.osce-cmp table { width: 100%; border-collapse: collapse; font-size: .9rem; min-width: 720px; }
+.osce-cmp th, .osce-cmp td { text-align: start; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.osce-cmp thead th { font-size: .8rem; color: var(--muted); }
+.osce-fixcard { padding: 12px 14px; }
+.osce-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; align-items: start; }
+.osce-two h2 + table + .osce-srcs + h2, .osce-two .osce-srcs + h2 { margin-top: 18px; }
