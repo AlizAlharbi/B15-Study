@@ -41,7 +41,7 @@ const sureness = (sd) => Math.max(0, Math.min(5, Math.round(((PRIOR - sd) / (PRI
 
 const SCOPES = [['all', 'Whole final'], ['after', 'Weeks 4–8'], ['mid', 'Weeks 1–3'], ['pick', 'Pick weeks']];
 const LENS = [[10, 'Quick · 10'], [20, 'Standard · 20'], [30, 'Precise · 30'], ['auto', 'Until it is sure']];
-const SRC = [['bank', 'Past papers'], ['mix', 'Past papers + AI practice']];
+const SRC = [['bank', 'Past papers'], ['mix', 'Past papers + AI practice'], ['ai', 'AI practice only']];
 const isCase = (q) => /^Case /.test(q.lec);
 const isTheme = (q) => q.lec === 'EBM·PPD·CDT' || /^EBM\b/.test(q.lec);
 
@@ -73,7 +73,7 @@ export async function render(el) {
   };
   const scopeName = (c) => (c.scope === 'pick' ? (c.weeks.length ? c.weeks.map((g) => (g === 'pbl' ? 'PBL' : g === 'theme' ? 'Theme' : 'Wk ' + g.slice(1))).join(', ') : 'nothing picked') : SCOPES.find((s) => s[0] === c.scope)[1]);
   async function poolFor(c) {
-    const src = c.src === 'mix' ? [...mcq, ...(await loadAI())] : mcq;
+    const src = c.src === 'ai' ? await loadAI() : c.src === 'mix' ? [...mcq, ...(await loadAI())] : mcq;
     let p = src.filter(inScope(c)); let freshOff = false;
     if (c.fresh) { const s = store.qstat(bid); const since = Date.now() - 7 * 864e5; const f = p.filter((q) => !(s[q.id]?.last > since)); if (f.length >= 40) p = f; else freshOff = true; }
     return { pool: p, freshOff };
@@ -92,7 +92,7 @@ export async function render(el) {
     estItems = mcq.filter(inScope(c)); if (!estItems.length) estItems = pool;
     if (pool.length < 5) { home('There are too few questions in what you picked. Pick more weeks.'); return; }
     st = { cfg: c, ids: [], picks: [], ok: [], ds: [], tr: [], secs: [], cur: null, picked: null, t0: Date.now(), freshOff: r.freshOff, done: false };
-    const prev = hist().find((x) => x.ad?.scope === scopeName(c) && x.ad.tr?.length);
+    const prev = hist().find((x) => x.ad?.scope === scopeName(c) && x.ad.tr?.length && (x.ad.src === 'ai') === (c.src === 'ai'));
     st.start = prev ? 0.5 * prev.ad.tr.at(-1)[0] : 0; // begin near half your last level, then let the answers move it
     if (saved) {
       Object.assign(st, { ids: saved.ids || [], picks: saved.picks || [], ok: saved.ok || [], ds: saved.ds || [], tr: saved.tr || [], secs: saved.secs || [] });
@@ -149,7 +149,7 @@ export async function render(el) {
     st.done = true; store.del('adaptive:active');
     const S = curveFor('scope:' + scopeName(st.cfg), estItems); const post = posterior(st.ids.map((_, i) => ({ d: st.ds[i], ok: st.ok[i] }))); const pr = predict(post, S);
     const byLec = new Map(); st.ids.forEach((id, i) => { const q = QS.get(id); const a = byLec.get(q.lec) || byLec.set(q.lec, { lec: q.lec, title: q.lecture, n: 0, r: 0 }).get(q.lec); a.n++; if (st.ok[i]) a.r++; });
-    const rec = { id: store.uid(), at: Date.now(), title: 'Adaptive test · ' + scopeName(st.cfg), mode: 'adaptive', exam: 'adaptive', n: st.ids.length, right: st.ok.filter(Boolean).length, secs: st.secs.reduce((a, x) => a + x, 0), byLec: [...byLec.values()], est: pr.est, lo: pr.lo, hi: pr.hi,
+    const rec = { id: store.uid(), at: Date.now(), title: 'Adaptive test · ' + scopeName(st.cfg) + (st.cfg.src === 'ai' ? ' · AI questions only' : ''), mode: 'adaptive', exam: 'adaptive', n: st.ids.length, right: st.ok.filter(Boolean).length, secs: st.secs.reduce((a, x) => a + x, 0), byLec: [...byLec.values()], est: pr.est, lo: pr.lo, hi: pr.hi,
       ad: { scope: scopeName(st.cfg), wide: st.cfg.scope === 'all', len: st.cfg.len, src: st.cfg.src, ids: st.ids, a: st.picks.join(''), ok: st.ok.map((x) => (x ? 1 : 0)).join(''), ds: st.ds, tr: st.tr, secs: st.secs } };
     store.addResult(bid, rec); st = null; results(rec, true);
   }
@@ -207,7 +207,7 @@ export async function render(el) {
     const c = cfg(); const active = store.get('adaptive:active', null); const H = hist();
     const { pool: p, freshOff } = await poolFor(c);
     const groups = [...Array.from({ length: 8 }, (_, i) => ['w' + (i + 1), 'Week ' + (i + 1)]), ['pbl', 'PBL cases'], ['theme', 'Theme (EBM, PPD, CDT)']];
-    const gN = new Map(); for (const q of mcq) { const g = groupOf(q); if (g) gN.set(g, (gN.get(g) || 0) + 1); }
+    const gN = new Map(); for (const q of (c.src === 'ai' ? await loadAI() : c.src === 'mix' ? [...mcq, ...(await loadAI())] : mcq)) { const g = groupOf(q); if (g) gN.set(g, (gN.get(g) || 0) + 1); }
     // level by subject, from every adaptive answer of the last 30 days (latest answer per question)
     const since = Date.now() - 30 * 864e5; const lastAns = new Map();
     for (const r of [...H].reverse()) if (r.at >= since && r.ad?.ids) r.ad.ids.forEach((id, i) => lastAns.set(id, { d: r.ad.ds[i], ok: r.ad.ok[i] === '1' }));
@@ -225,13 +225,13 @@ export async function render(el) {
         ${c.scope === 'pick' ? html`<div class="adwk">${groups.map(([g, t]) => html`<button class="chip" data-wk="${g}" aria-pressed="${c.weeks.includes(g)}">${t} <span class="muted small">${gN.get(g) || 0}</span></button>`)}</div>` : ''}
         <div><b class="small">Questions from</b><div class="seg" role="group" aria-label="Questions from">${SRC.map(([k, t]) => html`<button data-src="${k}" aria-pressed="${c.src === k}">${t}</button>`)}</div></div>
         <label class="check small"><input type="checkbox" id="adfresh" ${c.fresh ? 'checked' : ''}> Skip questions I answered in the last 7 days</label>
-        <p class="small muted" style="margin:0">${c.len === 'auto' ? `Stops as soon as the estimate is firm: at least ${AUTO.min} questions, at most ${AUTO.max}. ` : `${c.len} questions, about ${Math.round(c.len * 1.2)} minutes. `}${c.scope === 'all' ? 'Every lecture and PBL case of the block (the theme sessions are a separate part of the final). ' : c.scope === 'after' ? 'Weeks 4–8, the part the midterm did not test, with their PBL cases. ' : c.scope === 'mid' ? 'Weeks 1–3 with PBL cases 1–3. ' : ''}${c.src === 'mix' ? 'AI practice questions written from the slides join the past papers (marked ✦); the predicted score is still for a past-paper style exam.' : 'Real questions from past batches’ papers.'}${freshOff ? ' Too few questions are left after skipping the recent ones, so they are included.' : ''}</p>
+        <p class="small muted" style="margin:0">${c.len === 'auto' ? `Stops as soon as the estimate is firm: at least ${AUTO.min} questions, at most ${AUTO.max}. ` : `${c.len} questions, about ${Math.round(c.len * 1.2)} minutes. `}${c.scope === 'all' ? 'Every lecture and PBL case of the block (the theme sessions are a separate part of the final). ' : c.scope === 'after' ? 'Weeks 4–8, the part the midterm did not test, with their PBL cases. ' : c.scope === 'mid' ? 'Weeks 1–3 with PBL cases 1–3. ' : ''}${c.src === 'ai' ? 'Only the AI practice questions written from the slides (marked ✦), so you meet questions you have not seen in past papers. The predicted score is still for a past-paper style exam, and it is rougher: AI questions have no batch answers yet, so their difficulty is judged from the question alone.' : c.src === 'mix' ? 'AI practice questions written from the slides join the past papers (marked ✦); the predicted score is still for a past-paper style exam.' : 'Real questions from past batches’ papers.'}${freshOff ? ' Too few questions are left after skipping the recent ones, so they are included.' : ''}</p>
         <div class="spread adgo"><span><b>${p.length}</b> questions to draw from</span><button class="btn primary" data-start ${p.length >= 5 ? '' : 'disabled'}>${icon('target')} Start</button></div></section>
       ${trend.length ? html`<section class="card section"><div class="spread"><h2 style="margin:0">Your estimates</h2><span class="muted small">${H.length} test${H.length > 1 ? 's' : ''}</span></div>${trendSVG(trend)}</section>` : ''}
       ${lvl.length ? html`<section class="card section"><h2 style="margin-top:0">Your level by subject</h2><p class="small muted" style="margin-top:0">From your adaptive answers of the last 30 days (${lastAns.size} questions). Weakest first.</p>
         <div class="adsub">${lvl.map((s) => html`<div class="adsub-r"><span><b>${s.k}</b> <span class="muted small">${s.n} answers</span></span><div class="bar ${s.est >= 70 ? 'ok' : s.est >= 55 ? 'warn' : 'bad'}"><i style="width:${s.est}%"></i></div><b class="small">${s.est}%</b></div>`)}</div>
         ${thin.length ? html`<p class="small muted" style="margin:10px 0 0">Not enough answers yet: ${thin.join(', ')}.</p>` : ''}</section>` : ''}
-      ${H.some((r) => r.ad?.ids) ? html`<details class="card section adpast"><summary><b>Past tests</b> <span class="muted small">· open one to see every answer again</span></summary><div class="stack" style="margin-top:10px">${H.filter((r) => r.ad?.ids).slice(0, 30).map((r) => html`<div class="exatt-r"><span class="sres-t"><b>${r.ad.scope}</b><small class="muted">${fmtD(r.at)} · ${r.right}/${r.n} right</small></span><span class="pill ${r.est >= 70 ? 'ok' : r.est >= 55 ? 'warn' : 'bad'}">${r.est}%</span><button class="btn sm" data-rv="${r.id}">${icon('eye')} Review</button></div>`)}</div></details>` : ''}
+      ${H.some((r) => r.ad?.ids) ? html`<details class="card section adpast"><summary><b>Past tests</b> <span class="muted small">· open one to see every answer again</span></summary><div class="stack" style="margin-top:10px">${H.filter((r) => r.ad?.ids).slice(0, 30).map((r) => html`<div class="exatt-r"><span class="sres-t"><b>${r.ad.scope}${r.ad.src === 'ai' ? html` <span class="pill">AI only</span>` : ''}</b><small class="muted">${fmtD(r.at)} · ${r.right}/${r.n} right</small></span><span class="pill ${r.est >= 70 ? 'ok' : r.est >= 55 ? 'warn' : 'bad'}">${r.est}%</span><button class="btn sm" data-rv="${r.id}">${icon('eye')} Review</button></div>`)}</div></details>` : ''}
       <details class="card section hacks"><summary><b>How it works</b></summary><div class="small" style="max-width:72ch">
         <p>Each question has a difficulty. When at least 8 students of the batch have answered it, the difficulty comes from how many got it right. Otherwise it is judged from the question: “EXCEPT / NOT” stems, long stems and more choices count as harder, questions asked in many past papers as easier.</p>
         <p>After every answer the site updates its estimate of your level, then picks the next question nearest that level. It also spreads the questions over lectures and subjects, so one topic cannot decide the result.</p>

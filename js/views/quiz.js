@@ -1,5 +1,6 @@
 // The quiz engine used by the question bank (tutor mode) and the exam simulator (timed).
 import * as store from '../store.js';
+import * as cont from '../cont.js';
 import { html, mount, icon, on, toast, confirmBox, fmtTime, pct, shareOrCopy, download, debounce, $, esc, raw } from '../ui.js';
 import { flagPills, tierOf, qFoot, reportMistake } from './common.js';
 import { hydrate, imgURL } from '../data.js';
@@ -19,6 +20,18 @@ export function runQuiz(el, opts) {
   const saved = mode === 'exam' ? store.get('exam:active', null) : null;
   if (mode === 'tutor') { const fl = store.flagged(bid); for (const q of qs) if (fl[q.id]) st.flags.add(q.id); } // flags kept from before
   if (saved && saved.sig === opts.sig) { Object.assign(st, { i: Math.min(saved.i || 0, qs.length - 1), ans: saved.ans || {}, flags: new Set(saved.flags || []), left: saved.left, spent0: saved.spent || 0, tq: saved.tq || {}, chg: saved.chg || {}, first: saved.first || {}, conf: saved.conf || {} }); }
+  // Tutor sets are remembered for "Continue" (cont.js): the same list opened again, from any page, resumes where it was
+  // left with its answers. opts.startAt opens a fresh set further in (a lecture carried on from its first question not done).
+  const track = mode === 'tutor' && !opts.review && opts.cont !== false && qs.length > 0;
+  const sig = track ? cont.sigOf(qs.map((q) => q.id)) : null;
+  const from = opts.from || location.hash; const fromT = opts.fromT || document.querySelector('#ptitle')?.textContent || '';
+  let kept = false;
+  if (track) {
+    const c = cont.quiz(bid);
+    if (c && c.sig === sig) { st.i = Math.max(0, Math.min(qs.length - 1, c.i || 0)); st.ans = c.ans && typeof c.ans === 'object' ? { ...c.ans } : {}; kept = true; }
+    else if (opts.startAt > 0) st.i = Math.min(qs.length - 1, opts.startAt);
+  }
+  const saveCont = () => { if (!track || st.done) return; if (!kept && !Object.keys(st.ans).length) return; kept = true; cont.saveQuiz(bid, { sig, ids: qs.map((q) => q.id), i: st.i, ans: st.ans, title: opts.title || '', from, fromT }); };
   if (opts.review) { const v = opts.review; Object.assign(st, { ans: v.ans || {}, flags: new Set(v.flags || []), tq: v.tq || {}, chg: v.chg || {}, first: v.first || {}, conf: v.conf || {}, done: true }); }
   let timer = null; const warned = new Set();
   // Which part of the paper a question is in (the full final has the written paper, then the theme MCQs).
@@ -31,7 +44,7 @@ export function runQuiz(el, opts) {
   };
   // Time actually spent on this set, across leaving and resuming.
   const spent = () => st.spent0 + (Date.now() - st.start) / 1000;
-  const persist = () => { if (mode === 'exam' && !st.done) store.set('exam:active', { ...store.get('exam:active', {}), sig: opts.sig, i: st.i, ans: st.ans, flags: [...st.flags], left: st.left, spent: spent(), title: opts.title, at: Date.now(), tq: st.tq, chg: st.chg, first: st.first, conf: st.conf }); };
+  const persist = () => { saveCont(); if (mode === 'exam' && !st.done) store.set('exam:active', { ...store.get('exam:active', {}), sig: opts.sig, i: st.i, ans: st.ans, flags: [...st.flags], left: st.left, spent: spent(), title: opts.title, at: Date.now(), tq: st.tq, chg: st.chg, first: st.first, conf: st.conf }); };
   // time on each question: counted while it is on screen
   const clock = () => { const q = qs[st.i]; if (q) st.tq[q.id] = (st.tq[q.id] || 0) + (Date.now() - st.enter) / 1000; st.enter = Date.now(); };
   const CONF = [['sure', 'Sure'], ['unsure', 'Not sure'], ['guess', 'Guessing']];
@@ -60,7 +73,7 @@ export function runQuiz(el, opts) {
 
   function qView() {
     const q = qs[st.i]; const a = st.ans[q.id]; const showKey = mode === 'tutor' && (a != null || st.revealed[q.id]);
-    const [tier, tc] = tierOf(q.n); const qsS = store.qstat(bid)[q.id];
+    const [tier, tc] = tierOf(q.n); const qsAll = store.qstat(bid); const qsS = qsAll[q.id];
     return html`
     <div class="spread" style="margin-bottom:12px">
       <div class="row"><b>Question ${st.i + 1} of ${qs.length}</b>${partOf(st.i) ? html`<span class="pill block">${partOf(st.i).name}</span>` : ''}${mode === 'exam' && opts.seconds ? html`<span class="pill" aria-label="Time left">${icon('clock')} <span class="timer" id="tm">${fmtTime(st.left)}</span></span>${paceHTML()}` : ''}</div>
@@ -69,7 +82,7 @@ export function runQuiz(el, opts) {
         ${mode === 'exam' ? html`<button class="btn sm primary" data-submit>Submit</button>` : html`<button class="btn sm" data-exit>Finish</button>`}</div>
     </div>
     <article class="card" aria-live="polite">
-      <div class="meta"><span class="pill block">${q.lec}</span>${mode === 'tutor' && !q.ai && !q.tn && !q.pq ? html`<span class="pill ${tc}" title="How many past papers asked it">${tier}</span>` : ''}${q.pq ? html`<span class="pill" title="Written by the students who presented this session">Student-made</span>` : ''}${mode === 'tutor' ? flagPills(q) : ''}</div>
+      <div class="meta"><span class="pill block">${q.lec}</span>${mode === 'tutor' && !q.ai && !q.tn && !q.pq ? html`<span class="pill ${tc}" title="How many past papers asked it">${tier}</span>` : ''}${q.pq ? html`<span class="pill" title="Written by the students who presented this session">Student-made</span>` : ''}${mode === 'tutor' ? flagPills(q) : ''}${mode === 'tutor' && a == null && qsS?.a ? html`<span class="pill ${qsS.wrongLast ? 'bad' : 'ok'}" title="You answered it before, here or on another page">Done before · ${qsS.wrongLast ? 'missed' : 'right'} last time</span>` : ''}</div>
       <p class="muted small" style="margin:0 0 6px">${q.lecture}</p>
       ${q.imgs?.length ? html`<div class="qimgs">${q.imgs.map((n, k) => html`<button class="qimg" data-zoom="${k}" aria-label="Enlarge picture ${k + 1}"><img data-img="${n}" alt="Station picture ${k + 1}"></button>`)}</div>` : ''}
       <div class="q" id="qstem">${q.stem}</div>
@@ -87,7 +100,7 @@ export function runQuiz(el, opts) {
     <div class="spread" style="margin-top:14px"><button class="btn" data-prev ${st.i === 0 ? 'disabled' : ''}>${icon('left')} Previous</button><span class="muted small">Keys: A–E answer · ← → move · F flag</span><button class="btn primary" data-next>${st.i === qs.length - 1 ? (mode === 'exam' ? 'Review & submit' : 'Finish') : 'Next'} ${icon('right')}</button></div>
     <details class="card" style="margin-top:14px" ${qs.length <= 60 ? 'open' : ''}><summary><b>All questions</b> · ${Object.keys(st.ans).length} answered · ${st.flags.size} flagged</summary>
       <div class="qnav" style="margin-top:10px">${qs.map((x, k) => {
-        let c = ''; if (st.ans[x.id] != null) c = mode === 'tutor' && !x.short ? (st.ans[x.id] === letter(x) ? 'right' : 'wrong') : 'ans';
+        let c = ''; if (st.ans[x.id] != null) c = mode === 'tutor' && !x.short ? (st.ans[x.id] === letter(x) ? 'right' : 'wrong') : 'ans'; else if (mode === 'tutor' && qsAll[x.id]?.a) c = 'before';
         return html`<button data-go="${k}" class="${c} ${st.flags.has(x.id) ? 'flag' : ''} ${k === st.i ? 'cur' : ''}" aria-label="Question ${k + 1}${st.ans[x.id] != null ? ', answered' : ''}${st.flags.has(x.id) ? ', flagged' : ''}">${k + 1}</button>`;
       })}</div></details>`;
   }
@@ -242,7 +255,8 @@ export function runQuiz(el, opts) {
   function move(d) { clock(); st.i = Math.max(0, Math.min(qs.length - 1, st.i + d)); persist(); draw(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
 
   async function finish() {
-    if (st.done) return; clock(); st.done = true; el.classList.remove('hall'); setHallBody(false); hidePal(); clearInterval(timer); document.removeEventListener('keydown', key); store.del('exam:active');
+    if (st.done) return; clock(); st.done = true; el.classList.remove('hall'); setHallBody(false); hidePal(); clearInterval(timer); document.removeEventListener('keydown', key); if (mode === 'exam') store.del('exam:active');
+    if (track) cont.clearQuiz(bid, sig);
     const scored = qs.filter(counted);
     if (!scored.length) return opts.onExit?.(); // nothing answered: nothing to mark or save
     let right = 0; const byLec = {};

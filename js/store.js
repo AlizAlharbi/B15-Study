@@ -188,7 +188,7 @@ export function addResult(block, r) { update(`results:${block}`, [], (a) => { a 
 
 // ----- export / import of everything (backup or moving to a new device)
 const deviceOnly = (k) => k === 'k' || k === 'fk' || k === 'fails' || k === 'lockwait' || k.startsWith('offline:') || k.startsWith('sync:'); // the key and the lock counters never travel in a backup
-const LISTS = /^(notes|results|events):/; const MAPS = /^(q|fc|check|grades|osce|ospe|ospes|cre|plan|qnote|mis|flag|day|wl|conf|qotd|hl|badge|games|learn):|^settings$|^practice:cfg$|^exam:active$/;
+const LISTS = /^(notes|results|events):/; const MAPS = /^(q|fc|check|grades|osce|ospe|ospes|cre|plan|qnote|mis|flag|day|wl|conf|qotd|hl|badge|games|learn|teach|cont):|^settings$|^practice:cfg$|^exam:active$/;
 /** A backup value is accepted only if it is valid JSON of the shape the app saves under that key. */
 function validValue(k, v) {
   let j; try { j = JSON.parse(v); } catch { return false; }

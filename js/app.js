@@ -16,6 +16,7 @@ const app = document.getElementById('app');
 const NAV = [
   { sep: '', cat: 'start' },
   { r: 'home', t: 'Home', i: 'home', tab: 'Home' },
+  { r: 'continue', t: 'Continue where I left off', i: 'play' },
   { r: 'tools', t: 'All tools', i: 'grid' },
   { r: 'files', t: 'Files', i: 'folder' },
   { r: 'search', t: 'Search', i: 'search' },
@@ -135,7 +136,7 @@ const navRow = (n) => html`<div class="nrow" data-k="${(n.t + ' ' + (DESC[n.r] |
 async function newsDot() { try { const n = await (await import('./views/news.js')).unseen(); for (const a of document.querySelectorAll('[data-r="news"]')) a.toggleAttribute('data-dot', n > 0); } catch { /* not unlocked yet */ } }
 document.addEventListener('b15:news-seen', () => { for (const a of document.querySelectorAll('[data-r="news"]')) a.removeAttribute('data-dot'); });
 const VIEWS = {
-  home: () => import('./views/home.js'), teach: () => import('./views/teach.js'), polls: () => import('./views/batchnet.js'), calendar: () => import('./views/batchnet.js'), suggest: () => import('./views/batchnet.js'), challenge: () => import('./views/batchnet.js'), live: () => import('./views/batchnet.js'), health: () => import('./views/batchnet.js'), read: () => import('./views/reader.js'), highlights: () => import('./views/reading.js'), booklet: () => import('./views/reading.js'), listen: () => import('./views/reading.js'), changes: () => import('./views/reading.js'), xray: () => import('./views/practicals.js'), picards: () => import('./views/practicals.js'), bones: () => import('./views/practicals.js'), ospeday: () => import('./views/practicals.js'), cases: () => import('./views/practicals.js'), imgsearch: () => import('./views/practicals.js'), nerves: () => import('./views/learntools.js'), muscles: () => import('./views/learntools.js'), dermatomes: () => import('./views/learntools.js'), labvalues: () => import('./views/learntools.js'), pathways: () => import('./views/learntools.js'), compare: () => import('./views/compare.js'), mindmap: () => import('./views/learntools.js'), tools: () => import('./views/tools.js'), examday: () => import('./views/examday.js'), report: () => import('./views/report.js'), badges: () => import('./views/badges.js'), qotd: () => import('./views/qotd.js'), adaptive: () => import('./views/adaptive.js'), rapid: () => import('./views/games.js'), cloze: () => import('./views/games.js'), odd: () => import('./views/games.js'), patterns: () => import('./views/patterns.js'), search: () => import('./views/search.js'), ai: () => import('./views/ai.js'), news: () => import('./views/news.js'), pbl: () => import('./views/pbl.js'), mistakes: () => import('./views/mistakes.js'), flagged: () => import('./views/flagged.js'), highyield: () => import('./views/highyield.js'), inotes: () => import('./views/inotes.js'), plan: () => import('./views/plan.js'), schedule: () => import('./views/schedule.js'), lectures: () => import('./views/lectures.js'),
+  home: () => import('./views/home.js'), continue: () => import('./views/continue.js'), teach: () => import('./views/teach.js'), polls: () => import('./views/batchnet.js'), calendar: () => import('./views/batchnet.js'), suggest: () => import('./views/batchnet.js'), challenge: () => import('./views/batchnet.js'), live: () => import('./views/batchnet.js'), health: () => import('./views/batchnet.js'), read: () => import('./views/reader.js'), highlights: () => import('./views/reading.js'), booklet: () => import('./views/reading.js'), listen: () => import('./views/reading.js'), changes: () => import('./views/reading.js'), xray: () => import('./views/practicals.js'), picards: () => import('./views/practicals.js'), bones: () => import('./views/practicals.js'), ospeday: () => import('./views/practicals.js'), cases: () => import('./views/practicals.js'), imgsearch: () => import('./views/practicals.js'), nerves: () => import('./views/learntools.js'), muscles: () => import('./views/learntools.js'), dermatomes: () => import('./views/learntools.js'), labvalues: () => import('./views/learntools.js'), pathways: () => import('./views/learntools.js'), compare: () => import('./views/compare.js'), mindmap: () => import('./views/learntools.js'), tools: () => import('./views/tools.js'), examday: () => import('./views/examday.js'), report: () => import('./views/report.js'), badges: () => import('./views/badges.js'), qotd: () => import('./views/qotd.js'), adaptive: () => import('./views/adaptive.js'), rapid: () => import('./views/games.js'), cloze: () => import('./views/games.js'), odd: () => import('./views/games.js'), patterns: () => import('./views/patterns.js'), search: () => import('./views/search.js'), ai: () => import('./views/ai.js'), news: () => import('./views/news.js'), pbl: () => import('./views/pbl.js'), mistakes: () => import('./views/mistakes.js'), flagged: () => import('./views/flagged.js'), highyield: () => import('./views/highyield.js'), inotes: () => import('./views/inotes.js'), plan: () => import('./views/plan.js'), schedule: () => import('./views/schedule.js'), lectures: () => import('./views/lectures.js'),
   lecture: () => import('./views/lectures.js'), checklist: () => import('./views/checklist.js'), practice: () => import('./views/practice.js'), aiq: () => import('./views/aiq.js'), ppdq: () => import('./views/ppdq.js'), exam: () => import('./views/exam.js'),
   flashcards: () => import('./views/flashcards.js'), ospe: () => import('./views/ospe.js'), atlas: () => import('./views/atlas.js'),
   slides: () => import('./views/slides.js'), osce: () => import('./views/osce.js'), cds: () => import('./views/cds.js'), cre: () => import('./views/cre.js'), '3d': () => import('./views/lab3d.js'), models: () => import('./views/models.js'),
@@ -283,6 +284,13 @@ const setMini = (m) => { store.set('ui:aiMini', m); const show = !$('#aifabw').h
 document.addEventListener('click', (e) => { if (e.target.closest('#aifabx')) { setMini(true); toast('Hidden. Tap the small AI tab at the right edge to bring it back.'); } else if (e.target.closest('#aifabmini')) setMini(false); else if (e.target.closest('#aifab')) openAI(); else if (e.target.closest('#aidclose')) closeAI(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('aiopen')) closeAI(); });
 
+// ---------------- "Continue" in the top bar: back to the question you were on (views/continue.js)
+async function contBtn(view, free) {
+  const a = $('#contbtn'); if (!a) return;
+  a.hidden = free || view === 'continue';
+  try { const c = (await import('./cont.js')).current(D.currentBlockId()); a.title = c ? `Continue: ${c.head} · ${c.title}` : 'Continue: the next question you have not done'; } catch { /* keep the default title */ }
+}
+
 // ---------------- shell
 function shell() {
   const blocks = D.blocks(); const cur = D.currentBlockId();
@@ -298,7 +306,7 @@ function shell() {
     </aside>
     <div class="main-wrap" style="min-width:0">
       <div class="main">
-        <header class="top"><button class="btn ghost icon-btn side-btn" id="sidebtn" aria-controls="side" aria-pressed="false" title="Hide or show the side menu">${icon('sidebar')}<span class="sr">Hide side menu</span></button><button class="btn ghost icon-btn menu-btn" id="menubtn" aria-label="Open menu" aria-controls="side" aria-expanded="false">${icon('menu')}</button><div class="title"><small id="pcat"></small><span id="ptitle"></span></div><div class="pray" id="pray" dir="rtl" lang="ar" hidden></div><a class="btn ghost icon-btn" href="#/search" id="searchbtn" aria-label="Search" title="Search everything (press /)">${icon('search')}</a><span class="pill block" id="bpill">${D.blockMeta().short}</span></header>
+        <header class="top"><button class="btn ghost icon-btn side-btn" id="sidebtn" aria-controls="side" aria-pressed="false" title="Hide or show the side menu">${icon('sidebar')}<span class="sr">Hide side menu</span></button><button class="btn ghost icon-btn menu-btn" id="menubtn" aria-label="Open menu" aria-controls="side" aria-expanded="false">${icon('menu')}</button><div class="title"><small id="pcat"></small><span id="ptitle"></span></div><div class="pray" id="pray" dir="rtl" lang="ar" hidden></div><a class="btn sm contbtn" href="#/continue" id="contbtn" title="Continue: go back to the question you were on">${icon('play')}<span>Continue</span></a><a class="btn ghost icon-btn" href="#/search" id="searchbtn" aria-label="Search" title="Search everything (press /)">${icon('search')}</a><span class="pill block" id="bpill">${D.blockMeta().short}</span></header>
         <main id="main" tabindex="-1"></main>
         <footer class="site"><span>Made with <span class="heart" aria-label="love">♥</span> by A A · B15/11</span><span><a href="#/privacy">Privacy</a> · <a href="#/about">About</a> · <a href="#/settings">Settings</a></span></footer>
       </div>
@@ -391,6 +399,7 @@ async function route() {
   }
   paintNav();
   aiFab(view, rest, free);
+  contBtn(view, free);
   const main = $('#main'); if (!main) return;
   const navItem = NAV.find((n) => n.r === view);
   const cat = navItem?.cat || 'learn';

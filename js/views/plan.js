@@ -2,7 +2,8 @@
 // the plan is rebuilt from the lecture checklist every time, so it always matches what is really left.
 import * as store from '../store.js';
 import { html, mount, icon, on, $, pct, fmtDay, localISO, parseDay, daysBetween, shareOrCopy } from '../ui.js';
-import { block, questions } from './common.js';
+import { block, questions, aiQuestions } from './common.js';
+import { contStrip } from './continue.js';
 import { codesMatch } from './lectures.js';
 import { dueCount } from './flashcards.js';
 
@@ -51,14 +52,23 @@ export function buildPlan(b, qs, bid, today = localISO()) {
 }
 
 export async function render(el) {
-  const [b, qs] = await Promise.all([block(), questions()]);
+  const [b, qs, ai] = await Promise.all([block(), questions(), aiQuestions()]);
   const bid = b.block.id; const today = localISO();
+  // each lecture's questions as the question bank and AI practice count them (done = answered anywhere on the site),
+  // and how far Teach me got: the links carry on where you stopped
+  const aiOf = (code) => ai.filter((q) => q.lec === code || codesMatch(q.lec, code));
+  const teachAt = () => { const t = store.get(`teach:${bid}`, {}); return t && typeof t === 'object' ? t : {}; };
   const due = await dueCount(bid).catch(() => 0);
   const lecRow = (l, kind, done) => {
     const acc = l.seen >= 3 ? pct(l.right, l.seen) : null;
     return html`<div class="ck-row ${done ? 'all' : ''}"><div><a class="ttl" href="#/lecture/${encodeURIComponent(l.code)}">${l.code} · ${l.title}</a>
-      <div class="small muted">${l.occ ? html`<span class="pill ${l.occ >= 25 ? 'bad' : l.occ >= 12 ? 'warn' : ''}">${l.occ}× in past exams</span> ` : ''}${acc != null ? html`<span class="pill ${acc >= 70 ? 'ok' : acc >= 50 ? 'warn' : 'bad'}">you: ${acc}% right</span> ` : ''}${l.date > today ? html`<span class="pill">given ${fmtDay(l.date, { weekday: 'short', day: 'numeric', month: 'short' })}</span> ` : ''}${l.nq ? html`<a href="#/practice/${encodeURIComponent(l.code)}">Practise ${l.nq} questions</a>` : ''}</div></div>
+      <div class="small muted">${l.occ ? html`<span class="pill ${l.occ >= 25 ? 'bad' : l.occ >= 12 ? 'warn' : ''}">${l.occ}× in past exams</span> ` : ''}${acc != null ? html`<span class="pill ${acc >= 70 ? 'ok' : acc >= 50 ? 'warn' : 'bad'}">you: ${acc}% right</span> ` : ''}${l.date > today ? html`<span class="pill">given ${fmtDay(l.date, { weekday: 'short', day: 'numeric', month: 'short' })}</span> ` : ''}${qLinks(l)}</div></div>
       <div class="row" style="gap:8px;flex-wrap:nowrap"><button class="tick ${kind === 'rev' ? 'rev' : ''}" data-tick="${kind === 'rev' ? 'r' : 's'}" data-c="${l.code}" aria-pressed="${String(!!done)}" aria-label="${kind === 'rev' ? 'Revised' : 'Studied'} ${l.title}">${icon('check')} ${kind === 'rev' ? 'Revised' : 'Studied'}</button></div></div>`;
+  };
+  const qLinks = (l) => {
+    const qst = store.qstat(bid); const a = aiOf(l.code); const aDone = a.filter((q) => qst[q.id]?.a).length; const tp = teachAt()[l.code];
+    const go = (done, n) => (done >= n ? 'Again' : done ? 'Continue' : 'Start');
+    return html`<span class="plan-qs">${l.nq ? html`<a href="#/practice/${encodeURIComponent(l.code)}" title="Opens at the first question you have not done">Past papers ${l.seen}/${l.nq} done · ${go(l.seen, l.nq)}</a>` : ''}${a.length ? html`<a href="#/aiq/${encodeURIComponent(a[0].lec)}" title="Opens at the first question you have not done">AI questions ${aDone}/${a.length} · ${go(aDone, a.length)}</a>` : ''}<a href="#/teach/${encodeURIComponent(l.code)}">Teach me${tp?.done ? ' · done' : tp?.i ? ' · carry on' : ''}</a></span>`;
   };
   const dayName = (d) => (d === today ? 'Today' : daysBetween(today, d) === 1 ? 'Tomorrow' : fmtDay(d, { weekday: 'long' }));
   function draw() {
@@ -71,6 +81,7 @@ export async function render(el) {
       <div class="row" style="margin-top:14px"><a class="btn primary" href="#/practice">${icon('quiz')} Question bank</a><a class="btn" href="#/files">${icon('folder')} Files</a></div>`);
     const t = p.days[0]; const tDone = t.done.length; const tAll = t.lecs.length + tDone;
     mount(el, html`${head}
+      <div style="margin-top:16px">${contStrip(bid)}</div>
       <div class="grid stats section" style="margin-top:20px">
         <div class="card stat"><b>${p.d0}</b><span>${p.d0 === 1 ? 'day' : 'days'} to the final written</span></div>
         <div class="card stat"><b>${p.todo}</b><span>lectures still to study (of ${p.total})</span></div>

@@ -3,7 +3,7 @@ import { html, mount, icon, on } from '../ui.js';
 import { NAV_LIST, CATS, favs, favBtn, toggleFav } from '../app.js';
 
 export const DESC = {
-  home: 'Today at a glance: countdown, goal, next session.', tools: 'This page.', news: 'Every new file, question and note.', search: 'Search notes, slides, questions and files.', ai: 'Ask anything; answers come from the site.',
+  home: 'Today at a glance: countdown, goal, next session.', continue: 'Back to the question you were on, from any page.', tools: 'This page.', news: 'Every new file, question and note.', search: 'Search notes, slides, questions and files.', ai: 'Ask anything; answers come from the site.',
   plan: 'Your study plan to the final.', countdown: 'A day-by-day plan from today to the final.', schedule: 'Every session of the block.', checklist: 'Tick lectures as studied and revised.', examday: 'Exam format, timing and a last-hour list.',
   lectures: 'Notes for every lecture, slide by slide.', teach: 'A lecture taught step by step: explain, check, then the next step.', files: 'All PDFs and slides, with a reader.', highyield: 'What comes up again and again.', inotes: 'What the doctors said in class, from the batch’s Important Notes group, with questions.', mindmap: 'One map per lecture.', compare: 'Look-alikes side by side, cover and check, then a quiz.', pathways: 'Step through the key pathways.', labvalues: 'Normal ranges and key numbers.', pbl: 'PBL case summaries.', flashcards: 'Spaced-repetition cards.', '3d': '3D bones, joints and nerves.',
   nerves: 'Nerve injuries: site, loss and sign.', muscles: 'Origin, insertion, nerve, action.', dermatomes: 'Tap a skin area, name its root.', bones: 'Every landmark and what attaches there.',
