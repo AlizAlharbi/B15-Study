@@ -1988,3 +1988,60 @@ body.in-hall .top .contbtn { display: none; }
 .osce-fixcard { padding: 12px 14px; }
 .osce-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; align-items: start; }
 .osce-two h2 + table + .osce-srcs + h2, .osce-two .osce-srcs + h2 { margin-top: 18px; }
+/* lab models in 3D, round 2 (20 Dec): finder bar, controls on the model, steady panel, bigger view, notes */
+.viewer .stage.loading::after { content: 'Loading the picture…'; position: absolute; inset: auto 0 50% 0; text-align: center; color: rgba(255,255,255,.75); font-size: .9rem; }
+.labtags { display: flex; flex-wrap: wrap; gap: 6px; }
+.labpill { background: color-mix(in srgb, var(--block) 14%, var(--paper)); color: var(--block-ink, var(--block)); font-weight: 700; text-decoration: none; }
+a.labpill:hover { background: color-mix(in srgb, var(--block) 24%, var(--paper)); }
+.m3d .deckt .labtags { margin-bottom: 4px; }
+.pill.ospe, .ospe-dot { background: #FFE9A8; color: #6B4E00; font-weight: 700; }
+.ospe-dot { display: inline-block; font-style: normal; font-size: .62rem; letter-spacing: .03em; padding: 1px 5px; border-radius: 5px; margin-inline-start: 4px; vertical-align: 1px; }
+.spx { grid-template-columns: minmax(0, 2.2fr) minmax(280px, 1fr); }
+.spx-l { min-width: 0; }
+.sfind { position: relative; margin-bottom: 8px; z-index: 7; }
+.sfind .search { display: flex; width: 100%; max-width: none; }
+.pfl { position: absolute; left: 0; right: 0; top: calc(100% + 4px); background: var(--paper); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 34px -14px rgba(0,0,0,.4); padding: 6px; max-height: min(52dvh, 420px); overflow: auto; overscroll-behavior: contain; }
+.pfo { display: flex; gap: 10px; align-items: center; width: 100%; text-align: start; padding: 8px 10px; border: 0; border-radius: 9px; background: transparent; color: var(--ink); font: inherit; cursor: pointer; min-height: 44px; }
+.pfo span { display: grid; gap: 1px; flex: 1; min-width: 0; }
+.pfo small { font-size: .76rem; }
+.pfo.on, .pfo:hover { background: color-mix(in srgb, var(--block) 10%, var(--paper)); }
+.pfpin { min-width: 24px; height: 20px; border-radius: 10px; background: var(--soft); display: grid; place-items: center; font-size: .72rem; }
+.three.spec .sctl { position: absolute; right: 10px; bottom: 12px; display: flex; flex-direction: column; gap: 6px; z-index: 4; }
+.three.spec .sctl button { width: 42px; height: 42px; border-radius: 12px; background: rgba(12,24,32,.72); color: #fff; border: 1px solid rgba(255,255,255,.22); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.three.spec .sctl button:hover { background: rgba(12,24,32,.92); }
+.three.spec .sctl button[aria-pressed="true"] { background: #7CF2D6; color: #0b141a; }
+.three.spec .sctl svg { width: 20px; height: 20px; }
+.three.spec .sbar { position: absolute; left: 10px; right: 64px; bottom: 12px; display: flex; flex-wrap: wrap-reverse; gap: 6px; z-index: 4; pointer-events: none; }
+.three.spec .sbar .btn { pointer-events: auto; background: rgba(12,24,32,.8); color: #fff; border-color: rgba(255,255,255,.28); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.three.spec .sbar .btn[aria-pressed="true"] { background: #7CF2D6; color: #0b141a; }
+.three.spec .hint { top: 12px; bottom: auto; left: 12px; max-width: calc(100% - 330px); }
+@media (max-width: 760px) { .three.spec .hint { top: auto; bottom: 64px; max-width: calc(100% - 70px); } }
+.spx .spanel { display: flex; flex-direction: column; padding: 0; overflow: hidden; height: calc(min(78dvh, 760px) + 52px); position: sticky; top: 76px; }
+.spanel .sph { flex: none; padding: 14px 16px 10px; border-bottom: 1px solid var(--line); }
+.spanel .spb { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 12px 16px 16px; overscroll-behavior: contain; }
+.spanel .spb.split { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.spanel .spi { flex: none; height: 44%; overflow: auto; padding: 12px 16px; border-bottom: 1px solid var(--line); overscroll-behavior: contain; }
+.spanel .spl { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 6px 8px 12px; overscroll-behavior: contain; }
+.spanel .skeys { max-height: none; overflow: visible; margin: 0; }
+.spanel .spart { padding-top: 6px; }
+.spanel .spart + .spart { margin-top: 10px; border-top: 1px dashed var(--line); }
+@media (max-width: 760px) { .spx .spanel { position: static; height: 68dvh; } }
+.sremoved { margin-top: 14px; padding: 10px 12px; border-radius: 12px; background: var(--soft); }
+.mnote { margin-top: 10px; padding: 8px 10px; border-radius: 10px; background: #FFF6D6; color: #3a2f00; border: 1px solid #F1DE94; }
+.mnote p { margin: 2px 0 0; white-space: pre-wrap; }
+[data-theme="dark"] .mnote { background: #3a3215; color: #f5e9b8; border-color: #5c4f1f; }
+.mnote-ed { width: 100%; font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); resize: vertical; }
+dialog.mdlg { width: min(640px, calc(100vw - 24px)); max-height: calc(100dvh - 40px); }
+.mnotes { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.mncard p { margin: 6px 0 0; white-space: pre-wrap; }
+/* bigger: the model and its panel fill the screen */
+.spx.sbig { position: fixed; inset: 0; z-index: 70; margin: 0; padding: calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom)); background: var(--bg); grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); align-items: stretch; }
+.spx.sbig .spx-l { display: flex; flex-direction: column; min-height: 0; }
+.spx.sbig .three.tall { height: auto; flex: 1 1 auto; min-height: 0; }
+.spx.sbig .spanel { position: static; height: auto; min-height: 0; }
+body.sbig-on { overflow: hidden; }
+@media (max-width: 760px) { .spx.sbig { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1.5fr) minmax(0, 1fr); gap: 8px; } .spx.sbig #tools { display: none; } }
+body.sbig-on main.fade-in, body.sbig-on .main > main { transform: none !important; animation: none !important; } /* a transformed parent would hold the fixed view inside it */
+.three.spec { container-type: inline-size; }
+@container (max-width: 620px) { .three.spec .hint { top: 56px; max-width: calc(100% - 24px); } }
+.spanel .icon-btn.sm { width: 34px; min-height: 34px; padding: 0; justify-content: center; }

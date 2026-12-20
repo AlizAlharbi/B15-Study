@@ -44,7 +44,7 @@ export function noteCard(d, n, qn = 0, { compact = false } = {}) {
 export function bindPics(el, d) {
   on(el, 'click', '[data-pic]', (e, t) => {
     const n = d.notes.find((x) => x.id === t.dataset.pic); const p = n?.parts[+t.dataset.part]; if (!p) return;
-    openViewer(p.imgs.map((im, i) => ({ src: D.imgURL(im.img), cap: `${n.title} · picture ${i + 1} of ${p.imgs.length} · shared by ${p.by}`, alt: im.alt })), { start: +t.dataset.k, title: n.title });
+    openViewer(p.imgs.map((im, i) => ({ src: () => D.imgURL(im.img), cap: `${n.title} · picture ${i + 1} of ${p.imgs.length} · shared by ${p.by}`, alt: im.alt })), { start: +t.dataset.k, title: n.title });
   });
 }
 

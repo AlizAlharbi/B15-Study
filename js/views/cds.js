@@ -32,7 +32,7 @@ export async function render(el, params) {
       <div class="thumbs section">${cur.pages.map((p, j) => html`<button class="thumb" data-p="${j}" aria-label="Slide ${p.p}"><img data-img="${p.img}" alt="${nameOf(cur)}, slide ${p.p}"><span>${p.p}</span></button>`)}</div>
       <div class="spread section">${k > 0 ? html`<a class="btn" href="#/cds/${encodeURIComponent(decks[k - 1].title)}">${icon('left')} ${nameOf(decks[k - 1])}</a>` : html`<span></span>`}${k < decks.length - 1 ? html`<a class="btn" href="#/cds/${encodeURIComponent(decks[k + 1].title)}">${nameOf(decks[k + 1])} ${icon('right')}</a>` : ''}</div>`);
     D.hydrate(el);
-    on(el, 'click', '[data-p]', (e, t) => openViewer(cur.pages.map((p) => ({ src: D.imgURL(p.img), cap: `${nameOf(cur)} · slide ${p.p}` })), { start: +t.dataset.p, title: nameOf(cur) }));
+    on(el, 'click', '[data-p]', (e, t) => openViewer(cur.pages.map((p) => ({ src: () => D.imgURL(p.img), cap: `${nameOf(cur)} · slide ${p.p}` })), { start: +t.dataset.p, title: nameOf(cur) }));
     return;
   }
 

@@ -94,13 +94,13 @@ export async function render(el) {
   on(el, 'click', '[data-tab]', (e, t) => { tab = t.dataset.tab; store.set('slides:tab', tab); home(); });
   on(el, 'click', '[data-topic]', (e, t) => { topic = t.dataset.topic; store.set('slides:topic', topic); gallery($('#tb', el)); });
   on(el, 'change', '#hidecap', (e, t) => { hide = t.checked; store.set('slides:hide', hide); gallery($('#tb', el)); });
-  on(el, 'click', '[data-gi]', (e, t) => { const tp = topics.find((x) => x.id === topic) || topics[0]; openViewer(tp.items.map((it) => ({ src: D.imgURL(it.img), cap: it.cap })), { start: +t.dataset.gi, title: tp.title }); });
+  on(el, 'click', '[data-gi]', (e, t) => { const tp = topics.find((x) => x.id === topic) || topics[0]; openViewer(tp.items.map((it) => ({ src: () => D.imgURL(it.img), cap: it.cap })), { start: +t.dataset.gi, title: tp.title }); });
   on(el, 'click', '[data-bs]', (e, t) => { bsel = t.dataset.bs; pastView($('#tb', el)); });
-  on(el, 'click', '[data-sz]', (e, t) => { const [id, j] = t.dataset.sz.split(':'); const s = stations.find((x) => x.id === id); openViewer(s.img.map((im) => ({ src: D.imgURL(im), cap: s.src })), { start: +j, title: s.src }); });
+  on(el, 'click', '[data-sz]', (e, t) => { const [id, j] = t.dataset.sz.split(':'); const s = stations.find((x) => x.id === id); openViewer(s.img.map((im) => ({ src: () => D.imgURL(im), cap: s.src })), { start: +j, title: s.src }); });
   on(el, 'click', '[data-mk]', (e, t) => { const [id, j, v] = t.dataset.mk.split(':'); store.update(`ospes:${bid}`, {}, (m) => { m[`${id}:${j}`] = +v; }); t.parentElement.querySelectorAll('button').forEach((x) => x.classList.remove('primary', 'danger')); t.classList.add(+v ? 'primary' : 'danger'); });
   on(el, 'click', '[data-sstart]', startSim);
   on(el, 'click', '[data-d]', (e, t) => { deck = +t.dataset.d; decks($('#tb', el)); window.scrollTo({ top: 0 }); });
   on(el, 'click', '[data-back]', () => { deck = null; decks($('#tb', el)); });
-  on(el, 'click', '[data-p]', (e, t) => { const d = bcsDecks[deck]; openViewer(d.pages.map((p) => ({ src: D.imgURL(p.img), cap: `${d.title} · slide ${p.p}` })), { start: +t.dataset.p, title: d.title }); });
+  on(el, 'click', '[data-p]', (e, t) => { const d = bcsDecks[deck]; openViewer(d.pages.map((p) => ({ src: () => D.imgURL(p.img), cap: `${d.title} · slide ${p.p}` })), { start: +t.dataset.p, title: d.title }); });
   return () => stop?.();
 }
