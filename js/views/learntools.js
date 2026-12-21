@@ -7,7 +7,7 @@
 //   compare    - "Tell them apart": every comparison table in the notes, in one place, with hide-and-reveal
 //   mindmap    - one map per lecture from its notes (sections → slides → one line)
 import * as store from '../store.js';
-import { html, mount, icon, on, shuffle, rich, esc, pct, raw } from '../ui.js';
+import { html, mount, icon, on, shuffle, rich, esc, pct, raw, toTop, reveal } from '../ui.js';
 import { foldSections } from '../fold.js';
 import { block } from './common.js';
 import * as D from '../data.js';
@@ -120,7 +120,7 @@ function nerves(el, N, bid) {
 export function runMini(el, name, qs, explain, back, onDone) {
   let i = 0, right = 0; const miss = [];
   const step = () => {
-    if (i >= qs.length) { onDone?.(right, qs.length); mount(el, html`<div class="card" style="text-align:center"><div class="ring" style="--p:${pct(right, qs.length)};margin:8px auto 14px"><div>${pct(right, qs.length)}%</div></div><h1 style="font-size:1.5rem">${right} / ${qs.length}</h1><div class="row" style="justify-content:center"><button class="btn primary" data-again>${icon('refresh')} Again</button><button class="btn" data-back>Back</button></div></div>${miss.length ? html`<section class="section"><h2>Missed</h2><div class="stack">${miss.map((x) => html`<div class="card small"><b>${x.q}</b><br>Answer: ${x.a}</div>`)}</div></section>` : ''}`); return; }
+    toTop(); if (i >= qs.length) { onDone?.(right, qs.length); mount(el, html`<div class="card" style="text-align:center"><div class="ring" style="--p:${pct(right, qs.length)};margin:8px auto 14px"><div>${pct(right, qs.length)}%</div></div><h1 style="font-size:1.5rem">${right} / ${qs.length}</h1><div class="row" style="justify-content:center"><button class="btn primary" data-again>${icon('refresh')} Again</button><button class="btn" data-back>Back</button></div></div>${miss.length ? html`<section class="section"><h2>Missed</h2><div class="stack">${miss.map((x) => html`<div class="card small"><b>${x.q}</b><br>Answer: ${x.a}</div>`)}</div></section>` : ''}`); return; }
     const x = qs[i];
     mount(el, html`<div class="spread"><b>${name} · ${i + 1}/${qs.length}</b><span class="pill ok">${right} right</span></div><article class="card section"><div class="q">${x.q}</div><div class="opts">${x.ch.map((c, j) => html`<button class="opt" data-c="${c}"><span class="l">${"ABCDEF"[j]}</span><span class="t">${c}</span></button>`)}</div><div id="mx"></div></article>`);
   };
@@ -129,7 +129,7 @@ export function runMini(el, name, qs, explain, back, onDone) {
     if (t.dataset.c != null && !t.disabled) {
       const ok = t.dataset.c === x.a; if (ok) right++; else miss.push(x);
       el.querySelectorAll('[data-c]').forEach((b2) => { b2.disabled = true; if (b2.dataset.c === x.a) b2.classList.add('right'); else if (b2 === t) b2.classList.add('wrong'); });
-      mount(el.querySelector('#mx'), html`<div class="note ${ok ? 'ok' : 'bad'}" style="margin-top:12px"><b>${ok ? 'Right.' : `Answer: ${x.a}.`}</b> ${explain(x)}</div><div class="row end" style="margin-top:10px"><button class="btn primary" data-nx>Next ${icon('right')}</button></div>`);
+      mount(el.querySelector('#mx'), html`<div class="note ${ok ? 'ok' : 'bad'}" style="margin-top:12px"><b>${ok ? 'Right.' : `Answer: ${x.a}.`}</b> ${explain(x)}</div><div class="row end" style="margin-top:10px"><button class="btn primary" data-nx>Next ${icon('right')}</button></div>`); reveal(el.querySelector('#mx'));
     } else if (t.hasAttribute('data-nx')) { i++; step(); }
     else if (t.hasAttribute('data-again')) { i = 0; right = 0; miss.length = 0; shuffle(qs); step(); }
     else if (t.hasAttribute('data-back')) { el.onclick = null; back(); }

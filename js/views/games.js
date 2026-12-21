@@ -4,7 +4,7 @@
 //   cloze  - Fill in the blanks: a key sentence of a slide with one of its bold key words hidden.
 //   odd    - Odd one out: four key lines of a lecture and one from a different lecture of the same subject.
 import * as store from '../store.js';
-import { html, mount, icon, on, shuffle, rich, esc, pct, raw } from '../ui.js';
+import { html, mount, icon, on, shuffle, rich, esc, pct, raw, toTop, reveal } from '../ui.js';
 import { block } from './common.js';
 import * as D from '../data.js';
 
@@ -90,7 +90,7 @@ export async function render(el, rest, ctx) {
     const title = (c) => lecs.find((l) => l.code === c)?.title || c;
     const step = () => {
       clearInterval(timer);
-      if (i >= items.length) return end();
+      toTop(); if (i >= items.length) return end();
       const it = items[i]; const head = html`<div class="spread"><b>${i + 1} / ${items.length}</b><span class="row" style="gap:6px">${streak >= 3 ? html`<span class="pill warn gstreak">${streak} in a row</span>` : ''}<span class="pill ok">${right} right</span></span></div><div class="gprog"><i style="width:${pct(i, items.length)}%"></i></div>`;
       if (kind === 'rapid') {
         let left = 10;
@@ -102,7 +102,7 @@ export async function render(el, rest, ctx) {
         mount(el, html`${head}<article class="card section game"><span class="pill block">${it.c} · slide ${it.s} · ${it.title}</span><p class="q" style="margin-top:10px">${raw(blanked)}</p>
           <label class="field"><span class="sr">Your answer</span><input id="cz" autocomplete="off" placeholder="Type it, or just think it"></label>
           <div class="spread"><button class="btn sm" data-hint>${icon('eye')} Hint</button><button class="btn primary" data-reveal>Reveal</button></div><p class="muted small" id="czh" hidden>${/\s/.test(it.word.trim()) ? `${it.word.trim().split(/\s+/).length} words` : `${it.word.length} letters`}, starts with “${it.word[0]}”</p></article>`);
-        el.querySelector('#cz').focus();
+        if (matchMedia('(hover: hover)').matches) el.querySelector('#cz').focus(); // on touch the keyboard would cover the line
       } else {
         mount(el, html`${head}<article class="card section game"><p style="margin:0">Which line is <b>not</b> from <b>${it.c} · ${title(it.c)}</b>?</p><div class="opts" style="margin-top:12px">${it.lines.map((x, k) => html`<button class="opt" data-odd="${k}"><span class="l">${k + 1}</span><span class="t">${x.t}</span></button>`)}</div></article>`);
       }
@@ -133,7 +133,7 @@ export async function render(el, rest, ctx) {
         const it = items[i]; const k = +t.dataset.odd; const ok = !it.lines[k].own; if (ok) right++; else missed.push(it);
         el.querySelectorAll('[data-odd]').forEach((b2, j) => { b2.disabled = true; b2.classList.add(it.lines[j].own ? 'muted' : 'right'); if (j === k && !ok) b2.classList.add('wrong'); });
         el.querySelectorAll('[data-odd]').forEach((b2, j) => b2.querySelector('.t').insertAdjacentHTML('beforeend', `<small class="oddsrc">${esc(it.lines[j].own ? it.c : it.other)} · slide ${it.lines[j].s}</small>`));
-        el.querySelector('.game').insertAdjacentHTML('beforeend', `<div class="note ${ok ? 'ok' : 'bad'}" style="margin-top:12px">The odd one is from <b>${esc(it.other)} · ${esc(title(it.other))}</b>.</div><div class="row end" style="margin-top:12px"><button class="btn primary" data-next>Next</button></div>`);
+        el.querySelector('.game').insertAdjacentHTML('beforeend', `<div class="note ${ok ? 'ok' : 'bad'}" style="margin-top:12px">The odd one is from <b>${esc(it.other)} · ${esc(title(it.other))}</b>.</div><div class="row end" style="margin-top:12px"><button class="btn primary" data-next>Next</button></div>`); reveal(el.querySelector('.game > .row.end:last-child'));
       } else if (t.hasAttribute('data-again')) play();
       else if (t.hasAttribute('data-back')) { el.onclick = null; keyh = null; setup(); }
     };

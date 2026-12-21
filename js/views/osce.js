@@ -3,12 +3,13 @@
 // standard, a "Why?" for every step and corrections to the student-made checklist, each cited to a CDS slide.
 import * as D from '../data.js';
 import * as store from '../store.js';
-import { html, mount, icon, on, fmtTime, shuffle, pct, toast, $ } from '../ui.js';
+import { html, mount, icon, on, fmtTime, shuffle, pct, toast, $, $$ } from '../ui.js';
 import { foldSections } from '../fold.js';
 import { block } from './common.js';
 import { deckFor, isClinical } from './cds.js';
 import { openViewer } from './viewer.js';
 
+const sid = (s) => `${s.t}|${s.sub[0] || ''}`.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 60);
 const PHASES = ['Prepare', 'Look', 'Feel', 'Move', 'Special tests', 'Neurovascular', 'Finish'];
 function phaseOf(h) {
   const s = h.toLowerCase();
@@ -135,12 +136,13 @@ export async function render(el, params = []) {
     stop(); circ = null;
     const hist = store.get(`osce:${bid}`, {});
     mount(el, html`<h1>OSCE trainer</h1><p class="muted">Eight examinations from the batch’s OSCE checklists (student-made, built on the CDS sessions — the CDS slides are in <a href="#/cds">Clinical skills slides</a>). The real station is <b>5 minutes</b> (block book §3.2).</p>
-      ${GUIDE ? html`<article class="card section osce-std"><div><h2 style="margin:0">${icon('layers')} The standard: what all 8 share</h2><p class="muted small" style="margin:6px 0 0">One frame for every examination (prepare, look, feel, move, power, special tests, neurovascular, finish), the patterns several examinations share, and a side-by-side table. Every point is linked to its CDS slide.</p></div><button class="btn primary" data-std>${icon('book')} Open the standard</button></article>` : ''}
-      <article class="card section osce-std"><div><h2 style="margin:0">${icon('target')} Special tests only</h2><p class="muted small" style="margin:6px 0 0">Every special test of the eight examinations in one place (${allTests().length}): how to do it, what a positive test means, its clip and its CDS slide. Filter by examination, search, or quiz yourself.</p></div><button class="btn primary" data-tests>${icon('target')} Open special tests</button></article>
-      <article class="card section osce-circ"><div><h2 style="margin:0">${icon('clock')} Mock OSCE circuit</h2><p class="muted small" style="margin:6px 0 0">Three examinations picked at random, 5 minutes each, one after the other, like the exam's manned stations (block book: at least 3 manned stations, 5 minutes each). You see your total at the end.</p></div><button class="btn primary" data-circ>${icon('play')} Start the circuit</button></article>
-      <div class="grid wide section">${exams.map((x, k) => { const h = hist[x.name]; return html`<article class="card"><h3>${icon('steth')} ${x.name} examination</h3><p class="muted small">${steps(x).length} steps · Look → Feel → Move → special tests${clipsOf(x).length ? ` · ${clipsOf(x).length} clips` : ''}</p>${h ? html`<p class="small">Best station score: <b>${h.best}%</b></p>` : ''}
+      <div class="grid wide section">${exams.map((x, k) => { const h = hist[x.name]; return html`<article class="card"><h3>${icon('steth')} ${x.name} examination</h3><p class="muted small">${steps(x).length} steps · Look → Feel → Move → special tests${clipsOf(x).length ? ` · ${clipsOf(x).length} clips` : ''}</p>${h ? html`<p class="small">${h.best ? html`Best station score: <b>${h.best}%</b>` : ''}</p>${missOf(x).length ? html`<p><button class="btn sm" data-m="missed:${k}">${icon('refresh')} ${missOf(x).length} missed step${missOf(x).length === 1 ? '' : 's'}</button></p>` : ''}` : ''}
         ${GUIDE && gx(x).about ? html`<p class="small" style="margin:6px 0 10px">${gx(x).position || ''}</p>` : ''}
-        <div class="row">${GUIDE && gx(x).about ? html`<button class="btn sm" data-m="guide:${k}">${icon('book')} Guide</button>` : ''}<button class="btn sm primary" data-m="learn:${k}">${icon('play')} Learn</button><button class="btn sm" data-m="recall:${k}">${icon('eye')} Recall</button><button class="btn sm" data-m="station:${k}">${icon('clock')} 5-min station</button><button class="btn sm" data-m="order:${k}">${icon('shuffle')} Order it</button>${clipsOf(x).length ? html`<button class="btn sm" data-m="gallery:${k}">${icon('play')} Clips</button>` : ''}${cdsOf(x) ? html`<a class="btn sm" href="#/cds/${encodeURIComponent(cdsOf(x).title)}">${icon('present')} CDS slides</a>` : ''}</div></article>`; })}</div>`);
+        <div class="row">${GUIDE && gx(x).about ? html`<button class="btn sm" data-m="guide:${k}">${icon('book')} Guide</button>` : ''}<button class="btn sm primary" data-m="learn:${k}">${icon('play')} Learn</button><button class="btn sm" data-m="recall:${k}">${icon('eye')} Recall</button><button class="btn sm" data-m="station:${k}">${icon('clock')} 5-min station</button><button class="btn sm" data-m="order:${k}">${icon('shuffle')} Order it</button>${clipsOf(x).length ? html`<button class="btn sm" data-m="gallery:${k}">${icon('play')} Clips</button>` : ''}${cdsOf(x) ? html`<a class="btn sm" href="#/cds/${encodeURIComponent(cdsOf(x).title)}">${icon('present')} CDS slides</a>` : ''}</div></article>`; })}</div>
+      <h2 class="section">All eight together</h2>
+      ${GUIDE ? html`<article class="card osce-std"><div><h2 style="margin:0">${icon('layers')} The standard: what all 8 share</h2><p class="muted small" style="margin:6px 0 0">One frame for every examination (prepare, look, feel, move, power, special tests, neurovascular, finish), the patterns several examinations share, and a side-by-side table. Every point is linked to its CDS slide.</p></div><button class="btn primary" data-std>${icon('book')} Open the standard</button></article>` : ''}
+      <article class="card osce-std"><div><h2 style="margin:0">${icon('target')} Special tests only</h2><p class="muted small" style="margin:6px 0 0">Every special test of the eight examinations in one place (${allTests().length}): how to do it, what a positive test means, its clip and its CDS slide. Filter by examination, search, or quiz yourself.</p></div><button class="btn primary" data-tests>${icon('target')} Open special tests</button></article>
+      <article class="card osce-circ"><div><h2 style="margin:0">${icon('clock')} Mock OSCE circuit</h2><p class="muted small" style="margin:6px 0 0">Three examinations picked at random, 5 minutes each, one after the other, like the exam's manned stations (block book: at least 3 manned stations, 5 minutes each). You see your total at the end.</p></div><button class="btn primary" data-circ>${icon('play')} Start the circuit</button></article>`);
   }
   const head = (x, mode) => html`<p><button class="btn ghost sm" data-home>${icon('left')} All examinations</button></p><div class="spread"><h1 style="margin:0">${x.name} examination</h1><span class="pill block">${circ && /station|Result/.test(mode) ? `Circuit · station ${circ.i + 1} of ${circ.ks.length}` : mode}</span></div>`;
   const phaseBar = (p) => html`<div class="phase osce-phase" style="margin:14px 0">${PHASES.map((n, i) => html`<div class="${i === p ? 'on' : ''}">${n}</div>`)}</div>`;
@@ -245,11 +247,11 @@ export async function render(el, params = []) {
     const x = exams[k]; const st = steps(x); let n = 1; let playing = false;
     function draw() {
       mount(el, html`${head(x, 'Learn')}${phaseBar(st[Math.min(n, st.length) - 1].ph)}
-        <div class="row"><button class="btn primary" data-play>${playing ? icon('pause') : icon('play')} ${playing ? 'Pause' : 'Auto-play'}</button><button class="btn" data-step ${n >= st.length ? 'disabled' : ''}>Next step ${icon('right')}</button><button class="btn" data-all2>Show all</button><span class="muted small">${n}/${st.length}</span></div>
         <div class="stack" style="margin-top:14px">${st.slice(0, n).map((s, i) => stepHTML(s, i, i === n - 1 ? '' : 'done', i === n - 1, x.name, i === n - 1 ? 'open' : true))}</div>
-        ${n >= st.length ? summaryHTML(x) : ''}`);
+        ${n >= st.length ? summaryHTML(x) : ''}
+        <div class="qbar osce-bar"><button class="btn" data-play>${playing ? icon('pause') : icon('play')} ${playing ? 'Pause' : 'Auto-play'}</button><button class="btn" data-all2 ${n >= st.length ? 'disabled' : ''}>Show all</button><span class="muted small">${n}/${st.length}</span>${n >= st.length ? html`<button class="btn primary" data-m="recall:${k}">Now recall it ${icon('right')}</button>` : html`<button class="btn primary" data-step>Next ${icon('right')}</button>`}</div>`);
       D.hydrate(el);
-      el.querySelector('.osce-step:last-child')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (n > 1) $$('.osce-step', el).at(-1)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
     // auto-play: 3.5 s a step, longer when the step has clips so they play through once
     const wait = () => Math.max(3500, (st[n - 1]?.clips || []).reduce((a, c) => a + (c.dur || 4) * 1000, 0) + 1500);
@@ -263,26 +265,29 @@ export async function render(el, params = []) {
     };
   }
   // Recall: blurred steps; say it, then reveal and mark
-  function recall(k) {
-    const x = exams[k]; const st = steps(x); let i = 0; const res = [];
+  const missOf = (x) => { const m = store.get(`osce:${bid}`, {})[x.name]?.miss; return Array.isArray(m) ? steps(x).map((s, i) => i).filter((i) => m.includes(sid(steps(x)[i]))) : []; };
+  // the steps missed last time, kept by their text so a new checklist cannot point at the wrong step
+  const saveMiss = (x, judged) => store.update(`osce:${bid}`, {}, (m) => { const h = m[x.name] || { best: 0 }; const all = steps(x); const old = new Set(h.miss || []); for (const [i, ok] of judged) { const id = sid(all[i]); if (ok) old.delete(id); else old.add(id); } h.miss = [...old]; m[x.name] = h; });
+  function recall(k, only = null) {
+    const x = exams[k]; const all = steps(x); const ix = only || all.map((s, i) => i); const st = ix.map((i) => all[i]); let i = 0; const res = [];
     function draw() {
       if (i >= st.length) {
-        const got = res.filter(Boolean).length;
-        mount(el, html`${head(x, 'Recall')}<div class="card" style="text-align:center"><div class="ring" style="--p:${pct(got, st.length)};margin:10px auto"><div>${pct(got, st.length)}%</div></div><p>You recalled <b>${got}</b> of ${st.length} steps.</p><button class="btn primary" data-m="recall:${k}">Again</button></div>
-          <h2 class="section">Steps you missed</h2><div class="stack">${st.map((s, j) => (res[j] ? '' : stepHTML(s, j, 'miss', false, x.name)))}</div>`);
-        return;
+        const got = res.filter(Boolean).length; saveMiss(x, st.map((s, j) => [ix[j], res[j]])); const left = missOf(x).length;
+        mount(el, html`${head(x, 'Recall')}<div class="card" style="text-align:center"><div class="ring" style="--p:${pct(got, st.length)};margin:10px auto"><div>${pct(got, st.length)}%</div></div><p>You recalled <b>${got}</b> of ${st.length} steps.</p><div class="row" style="justify-content:center">${left ? html`<button class="btn primary" data-m="missed:${k}">${icon('refresh')} Only the ${left} missed</button>` : ''}<button class="btn ${left ? '' : 'primary'}" data-m="recall:${k}">All steps again</button><button class="btn" data-m="station:${k}">${icon('clock')} 5-min station</button></div></div>
+          ${got < st.length ? html`<h2 class="section">Steps you missed</h2><div class="stack">${st.map((s, j) => (res[j] ? '' : stepHTML(s, ix[j], 'miss', false, x.name)))}</div>` : html`<p class="section muted">Nothing missed. Try the 5-minute station next.</p>`}`);
+        window.scrollTo({ top: 0 }); return;
       }
-      mount(el, html`${head(x, 'Recall')}${phaseBar(st[i].ph)}<p class="muted">Say the next step out loud (or think it), then reveal it and be honest.</p>
-        <div class="stack">${st.slice(Math.max(0, i - 2), i).map((s, j) => stepHTML(s, i - Math.min(i, 2) + j, res[i - Math.min(i, 2) + j] ? 'done' : 'miss', false, x.name, false))}${stepHTML(st[i], i, 'hidden-text', false, x.name)}</div>
-        <div class="row" style="margin-top:14px"><button class="btn primary" data-rev>${icon('eye')} Reveal</button></div>`);
+      mount(el, html`${head(x, only ? 'Missed steps' : 'Recall')}${phaseBar(st[i].ph)}<p class="muted small" style="margin:0 0 10px">Say the next step out loud, then reveal it and be honest.</p>
+        <div class="stack">${only ? '' : st.slice(Math.max(0, i - 1), i).map((s) => stepHTML(s, i - 1, res[i - 1] ? 'done' : 'miss', false, x.name, false))}${stepHTML(st[i], ix[i], 'hidden-text', false, x.name)}</div>
+        <div class="qbar osce-bar"><span class="muted small">${i + 1}/${st.length}</span><button class="btn primary" data-rev>${icon('eye')} Reveal</button></div>`);
     }
     draw();
     el.onclick = (e) => {
       if (e.target.closest('[data-rev]')) {
         const hid = el.querySelector('.hidden-text'); if (hid) { hid.outerHTML = stepHTML(st[i], i, '', false, x.name, 'open').s; D.hydrate(el); }
-        e.target.closest('.row').innerHTML = `<button class="btn primary" data-r="1">I said it</button><button class="btn" data-r="0">I missed it</button>`;
+        e.target.closest('.osce-bar').innerHTML = html`<span class="muted small">${i + 1}/${st.length}</span><button class="btn" data-r="0">${icon('x')} I missed it</button><button class="btn primary" data-r="1">${icon('check')} I said it</button>`.s;
       }
-      const r = e.target.closest('[data-r]'); if (r) { res[i] = r.dataset.r === '1'; i++; draw(); }
+      const r = e.target.closest('[data-r]'); if (r) { res[i] = r.dataset.r === '1'; i++; draw(); if (i < st.length) window.scrollTo({ top: 0 }); }
     };
   }
   // Station: 5-minute timer, tick each step as you do it (like the examiner's sheet)
@@ -290,26 +295,27 @@ export async function render(el, params = []) {
     const x = exams[k]; const st = steps(x); const done = new Set(); let left = 300; let started = false;
     function draw() {
       mount(el, html`${head(x, '5-minute station')}
-        <div class="card spread section" style="margin-top:12px"><div class="ring" style="--p:${pct(300 - left, 300)}"><div id="sclock">${fmtTime(left)}</div></div>
-          <div style="flex:1;min-width:220px"><p style="margin:0 0 8px">Perform on a friend (or say each step), then tap it here. The examiner ticks the same kind of list.</p><div class="row"><button class="btn primary" data-go2>${started ? icon('pause') : icon('play')} ${started ? 'Pause' : left < 300 ? 'Resume' : 'Start 5:00'}</button><button class="btn" data-end>Finish & score</button></div></div></div>
-        <div class="stack">${st.map((s, i) => html`<button class="osce-step ${done.has(i) ? 'done' : ''}" data-tick="${i}" style="text-align:start;font:inherit;color:inherit;cursor:pointer;width:100%" aria-pressed="${done.has(i)}"><span class="n">${done.has(i) ? '✓' : i + 1}</span><span class="txt">${s.grp ? html`<span class="osce-grp">${s.grp}</span>` : ''}<b>${s.t}</b></span><span class="muted small">${PHASES[s.ph]}</span></button>`)}</div>`);
+        <p class="muted" style="margin:10px 0">Do each step on a friend (or say it), then tap it here. The examiner ticks the same kind of list.</p>
+        <div class="simbar"><button class="btn primary sm" data-go2>${started ? icon('pause') : icon('play')} ${started ? 'Pause' : left < 300 ? 'Resume' : 'Start'}</button><div class="simclock" id="sbox"><span class="timer" id="sclock" role="timer">${fmtTime(left)}</span><span class="trk"><i style="width:${left / 3}%"></i></span></div><b class="small" id="scount">${done.size}/${st.length}</b><button class="btn sm" data-end>Finish</button></div>
+        <div class="stack osce-ticks">${st.map((s, i) => html`${i === 0 || st[i - 1].ph !== s.ph ? html`<p class="eyebrow osce-ph">${PHASES[s.ph]}</p>` : ''}<button class="osce-step ${done.has(i) ? 'done' : ''}" data-tick="${i}" style="text-align:start;font:inherit;color:inherit;cursor:pointer;width:100%" aria-pressed="${done.has(i)}"><span class="n">${done.has(i) ? '✓' : i + 1}</span><span class="txt">${s.grp ? html`<span class="osce-grp">${s.grp}</span>` : ''}<b>${s.t}</b></span></button>`)}</div>`);
     }
     function end() {
       clearInterval(timer); const p = pct(done.size, st.length);
       store.update(`osce:${bid}`, {}, (m) => { const h = m[x.name] || { best: 0 }; h.best = Math.max(h.best, p); h.last = p; m[x.name] = h; });
+      saveMiss(x, st.map((s, i) => [i, done.has(i)]));
       store.addResult(bid, { id: store.uid(), at: Date.now(), title: `OSCE · ${x.name}`, mode: 'osce', n: st.length, right: done.size, secs: 300 - left, byLec: [] });
       if (circ) circ.res[circ.i] = { name: x.name, p, n: done.size, of: st.length };
       const last = circ && circ.i >= circ.ks.length - 1; const tot = last ? Math.round(circ.res.reduce((a, r) => a + r.p, 0) / circ.res.length) : 0;
-      mount(el, html`${head(x, 'Result')}${last ? html`<section class="card section osce-sum"><h2 style="margin:0 0 10px">Circuit done · ${tot}% overall</h2><div class="stack">${circ.res.map((r) => html`<div class="spread"><span>${r.name} examination</span><b>${r.n}/${r.of} · ${r.p}%</b></div>`)}</div></section>` : ''}<div class="card" style="text-align:center"><div class="ring" style="--p:${p};margin:10px auto"><div>${p}%</div></div><p>${done.size} of ${st.length} steps in ${fmtTime(300 - left)}.</p><div class="row" style="justify-content:center">${circ && !last ? html`<button class="btn primary" data-cnext>${icon('right')} Next station: ${exams[circ.ks[circ.i + 1]].name}</button>` : html`<button class="btn primary" data-m="station:${k}">Try again</button>`}<button class="btn" data-m="learn:${k}">Learn it</button>${last ? html`<button class="btn" data-circ>${icon('refresh')} New circuit</button>` : ''}</div></div>
-        <h2 class="section">Missed steps</h2><p class="muted small">Open "Why this step" to see what each one is for.</p><div class="stack">${st.map((s, i) => (done.has(i) ? '' : stepHTML(s, i, 'miss', false, x.name)))}</div>`);
+      mount(el, html`${head(x, 'Result')}${last ? html`<section class="card section osce-sum"><h2 style="margin:0 0 10px">Circuit done · ${tot}% overall</h2><div class="stack">${circ.res.map((r) => html`<div class="spread"><span>${r.name} examination</span><b>${r.n}/${r.of} · ${r.p}%</b></div>`)}</div></section>` : ''}<div class="card" style="text-align:center"><div class="ring" style="--p:${p};margin:10px auto"><div>${p}%</div></div><p>${done.size} of ${st.length} steps in ${fmtTime(300 - left)}.</p><div class="row" style="justify-content:center">${circ && !last ? html`<button class="btn primary" data-cnext>${icon('right')} Next station: ${exams[circ.ks[circ.i + 1]].name}</button>` : html`<button class="btn primary" data-m="station:${k}">Try again</button>${done.size < st.length ? html`<button class="btn" data-m="missed:${k}">${icon('eye')} Recall the ${st.length - done.size} missed</button>` : ''}`}<button class="btn" data-m="learn:${k}">Learn it</button>${last ? html`<button class="btn" data-circ>${icon('refresh')} New circuit</button>` : ''}</div></div>
+        ${done.size < st.length ? html`<h2 class="section">Missed steps</h2><p class="muted small">Open "Why this step" to see what each one is for.</p><div class="stack">${st.map((s, i) => (done.has(i) ? '' : stepHTML(s, i, 'miss', false, x.name)))}</div>` : ''}`); window.scrollTo({ top: 0 });
     }
     draw();
     el.onclick = (e) => {
-      const t = e.target.closest('[data-tick]'); if (t) { const i = +t.dataset.tick; done.has(i) ? done.delete(i) : done.add(i); t.classList.toggle('done'); t.querySelector('.n').textContent = done.has(i) ? '✓' : i + 1; }
+      const t = e.target.closest('[data-tick]'); if (t) { const i = +t.dataset.tick; done.has(i) ? done.delete(i) : done.add(i); t.classList.toggle('done'); t.setAttribute('aria-pressed', done.has(i)); t.querySelector('.n').textContent = done.has(i) ? '✓' : i + 1; const c = $('#scount', el); if (c) c.textContent = `${done.size}/${st.length}`; }
       if (e.target.closest('[data-go2]')) {
         started = !started; clearInterval(timer);
-        if (started) timer = setInterval(() => { left--; const c = $('#sclock', el); if (c) { c.textContent = fmtTime(left); c.closest('.ring').style.setProperty('--p', pct(300 - left, 300)); } if (left <= 0) { toast('Time! The examiner says “thank you”.'); end(); } }, 1000);
-        const btn = e.target.closest('[data-go2]'); btn.innerHTML = started ? 'Pause' : 'Resume';
+        if (started) timer = setInterval(() => { left--; const c = $('#sclock', el); if (c) { c.textContent = fmtTime(left); const b2 = $('#sbox', el); b2.classList.toggle('low', left <= 30); b2.querySelector('i').style.width = left / 3 + '%'; } if (left <= 0) { toast('Time! The examiner says “thank you”.'); end(); } }, 1000);
+        const btn = e.target.closest('[data-go2]'); btn.innerHTML = html`${started ? icon('pause') : icon('play')} ${started ? 'Pause' : 'Resume'}`.s;
       }
       if (e.target.closest('[data-end]')) end();
     };
@@ -320,7 +326,7 @@ export async function render(el, params = []) {
     let list = shuffle(st.map((s, i) => ({ ...s, i }))); let checked = false;
     function draw() {
       mount(el, html`${head(x, 'Order it')}<p class="muted">Put the Look → Feel → Move steps in exam order. Use the arrows (or drag on a computer), then check.</p>
-        <ol class="stack" style="list-style:none;padding:0">${list.map((s, j) => html`<li class="osce-step ${checked ? (s.i === j ? 'done' : 'miss') : ''}" draggable="true" data-j="${j}"><span class="n">${j + 1}</span><span class="txt"><b>${s.t}</b>${checked && s.i !== j ? html`<br><span class="small muted">should be #${s.i + 1}</span>` : ''}</span><span class="row" style="gap:4px"><button class="btn sm icon-btn" data-up="${j}" aria-label="Move up">↑</button><button class="btn sm icon-btn" data-dn="${j}" aria-label="Move down">↓</button></span></li>`)}</ol>
+        <ol class="stack osce-ord" style="list-style:none;padding:0">${list.map((s, j) => html`<li class="osce-step ${checked ? (s.i === j ? 'done' : 'miss') : ''}" draggable="true" data-j="${j}"><span class="n">${j + 1}</span><span class="txt"><b>${s.t}</b>${checked && s.i !== j ? html`<br><span class="small muted">should be #${s.i + 1}</span>` : ''}</span><span class="row" style="gap:4px"><button class="btn sm icon-btn" data-up="${j}" aria-label="Move up">↑</button><button class="btn sm icon-btn" data-dn="${j}" aria-label="Move down">↓</button></span></li>`)}</ol>
         <div class="row end"><button class="btn" data-m="order:${k}">${icon('shuffle')} Reshuffle</button><button class="btn primary" data-chk>${icon('check')} Check order</button></div>`);
     }
     draw(); let drag = null;
@@ -351,7 +357,7 @@ export async function render(el, params = []) {
     }
     if (e.target.closest('[data-circ]')) { stop(); el.onclick = null; circ = { ks: shuffle(exams.map((x, i) => i)).slice(0, 3), i: 0, res: [] }; station(circ.ks[0]); window.scrollTo({ top: 0 }); return; }
     if (e.target.closest('[data-cnext]') && circ) { stop(); el.onclick = null; circ.i++; station(circ.ks[circ.i]); window.scrollTo({ top: 0 }); return; }
-    const m = e.target.closest('[data-m]'); if (m) { stop(); circ = null; el.oninput = null; el.onclick = el.ondragstart = el.ondrop = el.ondragover = null; const [mode, k] = m.dataset.m.split(':'); ({ learn, recall, station, order, gallery, guide })[mode](+k); window.scrollTo({ top: 0 }); }
+    const m = e.target.closest('[data-m]'); if (m) { stop(); circ = null; el.oninput = null; el.onclick = el.ondragstart = el.ondrop = el.ondragover = null; const [mode, k] = m.dataset.m.split(':'); ({ learn, recall, station, order, gallery, guide, missed: (n) => { const l = missOf(exams[n]); recall(n, l.length ? l : null); } })[mode](+k); window.scrollTo({ top: 0 }); }
     if (e.target.closest('[data-home]')) { el.oninput = null; el.onclick = el.ondragstart = el.ondrop = el.ondragover = null; home(); }
   }, true);
   return stop;

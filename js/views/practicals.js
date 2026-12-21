@@ -7,7 +7,7 @@
 //   imgsearch - picture search across the gallery, lab models, stations and slide pictures (pics.json)
 import * as store from '../store.js';
 import * as D from '../data.js';
-import { html, mount, icon, on, shuffle, pct, toast, $ } from '../ui.js';
+import { html, mount, icon, on, shuffle, pct, toast, $, toTop } from '../ui.js';
 import { block, questions, aiQuestions } from './common.js';
 import { runQuiz } from './quiz.js';
 import { runMini, src, matchGame } from './learntools.js';
@@ -74,12 +74,12 @@ function picards(el, P) {
         ${shown ? html`<p class="ans-cap"><b>${p.cap}</b><br><span class="small muted">${p.grp}</span></p><div class="row end"><button class="btn danger" data-mark="0">Missed it</button><button class="btn primary" data-mark="1">I knew it</button></div>` : html`<div class="row end" style="margin-top:12px"><button class="btn primary" data-show>${icon('eye')} Show the label</button></div>`}</article>`);
     D.hydrate(el);
   };
-  const start = (arr) => { list = shuffle([...arr]); i = 0; got = 0; miss.length = 0; shown = false; card(); };
+  const start = (arr) => { list = shuffle([...arr]); i = 0; got = 0; miss.length = 0; shown = false; toTop(); card(); };
   setup();
   on(el, 'change', '#pg', (e) => { sel = e.target.value; store.set('ui:picg', sel); setup(); });
   on(el, 'click', '[data-start]', () => start(deck.filter((p) => sel === 'all' || p.grp === sel)));
   on(el, 'click', '[data-show]', () => { shown = true; card(); });
-  on(el, 'click', '[data-mark]', (e, t) => { if (t.dataset.mark === '1') got++; else miss.push(list[i]); i++; shown = false; card(); });
+  on(el, 'click', '[data-mark]', (e, t) => { const ok = t.dataset.mark === '1'; if (ok) got++; else miss.push(list[i]); store.setIn('ospes', D.currentBlockId(), `g/${list[i].img}:0`, ok ? 1 : 0); i++; shown = false; toTop(); card(); });
   on(el, 'click', '[data-redo]', () => start(miss.slice()));
   on(el, 'click', '[data-home]', setup);
   on(el, 'click', '[data-zoom]', () => { const p = list[i]; openViewer([{ src: () => D.imgURL(p.img), cap: shown ? p.cap : 'Name it, then close and tap “Show the label”' }], { title: 'Picture card' }); });
