@@ -2050,3 +2050,52 @@ body.sbig-on main.fade-in, body.sbig-on .main > main { transform: none !importan
 .osce-qcard .eyebrow { margin: 0; font-size: .78rem; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; color: var(--block-ink, var(--muted)); }
 .osce-qans:not(:empty) { margin-top: 14px; }
 .osce-tlist { margin-top: 18px; }
+
+/* Teach me v3 (21 Dec): slides without a small picture, warm-up, confidence, teach it back, recap grading, review */
+.teach-fig .teach-sharp.solo { position: static; display: block; height: auto; opacity: 0; }
+.teach-fig.is-sharp .teach-sharp.solo { opacity: 1; }
+.teach-ph { display: grid; place-items: center; align-content: center; gap: 6px; padding: 12px; text-align: center; }
+.teach-ph small { font-size: .78rem; color: #888; max-width: 40ch; }
+.teach-ph.err { color: #a33; cursor: pointer; }
+.teach-sub { margin: 10px 0 6px; font-size: 1.12rem; }
+.teach-k { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-inline-end: 10px; border-radius: 6px; border: 1px solid var(--line); font-size: .72rem; font-weight: 700; color: var(--muted); vertical-align: 1px; }
+@media (hover: none) { .teach-k { display: none; } }
+.teach-conf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 2px; }
+.teach-conf .chip { min-height: 32px; padding: 0 12px; font-size: .84rem; }
+.teach-flag { display: flex; gap: 10px; margin: 12px 0 0; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, #d4a017 14%, var(--paper)); line-height: 1.55; }
+.teach-flag svg { flex: none; width: 18px; height: 18px; color: #b8860b; margin-top: 3px; }
+.teach-back { margin-top: 16px; border: 1px solid var(--line); border-radius: 14px; padding: 4px 14px; background: var(--paper); }
+.teach-back summary { cursor: pointer; padding: 10px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; list-style: none; }
+.teach-back summary::-webkit-details-marker { display: none; }
+.teach-back summary svg { width: 18px; height: 18px; color: var(--cat, var(--block)); }
+.teach-back summary .small { flex-basis: 100%; }
+.teach-back[open] { padding-bottom: 14px; }
+.teach-back textarea { min-height: 96px; margin: 4px 0 10px; }
+.teach-cmp ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }
+.teach-cmp label, .teach-dl label { display: flex; gap: 10px; align-items: flex-start; line-height: 1.5; cursor: pointer; }
+.teach-cmp input, .teach-dl input { width: 20px; min-height: 20px; height: 20px; flex: none; margin-top: 2px; accent-color: var(--cat, var(--block)); }
+.teach-ai { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--cat, var(--block)) 8%, var(--paper)); border-left: 4px solid var(--cat, var(--block)); line-height: 1.6; white-space: pre-wrap; }
+.teach-rc { display: grid; gap: 6px; }
+.teach-rc .pill.sm { justify-self: start; font-size: .7rem; padding: 1px 8px; }
+.teach-rg { display: flex; gap: 8px; }
+.teach-rg .chip { min-height: 32px; padding: 0 12px; font-size: .84rem; display: inline-flex; align-items: center; gap: 6px; }
+.teach-rg .chip svg { width: 14px; height: 14px; }
+.teach-rg .chip.miss[aria-pressed="true"] { background: #c0392b; border-color: #c0392b; }
+.teach-rc.had .teach-flip { border-color: #2f7d4f; } .teach-rc.missed .teach-flip { border-color: #c0392b; }
+.teach-relearn { margin-top: 12px; padding: 12px 14px; border-radius: 12px; border: 1px dashed var(--cat, var(--block)); line-height: 1.55; }
+.teach-relearn p { margin: 4px 0 8px; }
+.teach-relearn .teach-img { max-height: 320px; margin: 6px 0; }
+.teach-timer { font-variant-numeric: tabular-nums; font-weight: 600; }
+.teach-dl { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; max-height: 60vh; overflow: auto; }
+.teach-dl li { padding: 8px 10px; border-radius: 10px; background: var(--soft); }
+.teach-yours { margin: 8px 0; } .teach-yours p { white-space: pre-wrap; padding: 10px 12px; background: var(--soft); border-radius: 10px; }
+.teach-next { display: flex; gap: 12px; margin: 14px auto 6px; max-width: 760px; padding: 14px 16px; border-radius: 12px; background: color-mix(in srgb, var(--cat, var(--block)) 9%, var(--paper)); line-height: 1.55; }
+.teach-next svg { flex: none; width: 20px; height: 20px; color: var(--cat, var(--block)); margin-top: 2px; }
+.teach-shaky { display: flex; flex-wrap: wrap; gap: 8px; } .teach-shaky .chip { height: auto; padding: 6px 12px; text-align: start; }
+.teach-outline button.shaky::after { content: ' •'; color: #c0392b; font-weight: 700; }
+.teach-due { display: flex; align-items: center; gap: 14px; padding: 16px 18px; max-width: 1100px; }
+.teach-due > div:first-child svg { width: 26px; height: 26px; color: var(--muted); }
+.teach-due.is-due > div:first-child svg { color: var(--cat, var(--block)); }
+.teach-due > div:nth-child(2) { flex: 1; } .teach-due p { margin: 2px 0 0; }
+@media (max-width: 560px) { .teach-due { flex-wrap: wrap; } .teach-due .btn { width: 100%; justify-content: center; } }
+.teach-why-how ul { line-height: 1.6; display: grid; gap: 6px; }
