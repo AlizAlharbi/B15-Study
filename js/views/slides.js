@@ -5,7 +5,7 @@ import * as store from '../store.js';
 import { html, rich, mount, icon, on, shuffle, $, toast } from '../ui.js';
 import { block } from './common.js';
 import { openViewer } from './viewer.js';
-import { runStations } from './ospesim.js';
+import { runStations, resumeCard, wireResume, missedOf } from './ospesim.js';
 
 const TABS = [['gallery', 'Photo gallery'], ['past', 'Past stations'], ['sim', 'Simulator'], ['decks', 'Full decks']];
 
@@ -18,11 +18,16 @@ export async function render(el) {
   let tab = store.get('slides:tab', 'gallery'); let topic = store.get('slides:topic', topics[0].id);
   let hide = store.get('slides:hide', false); let bsel = 'all'; let deck = null; let stop = null;
   const marks = () => store.get(`ospes:${bid}`, {});
+  const pastRun = stations.map((s) => ({ img: s.img, note: s.stem, src: s.src, tag: 'Past station · ' + s.src, qs: s.qs, mk: ['ospes', s.id] }));
+  const galRun = topics.flatMap((t) => t.items.map((it) => ({ top: t.id, img: [it.img], src: t.title, tag: t.title, qs: [{ q: 'Identify what is shown (structure, tissue, lesion or finding).', a: it.cap, cap: 1 }], mk: ['ospes', 'g/' + it.img] })));
+  const missed = () => missedOf([...pastRun, ...galRun], marks());
+  function run(list, o) { const box = document.createElement('div'); el.replaceChildren(box); window.scrollTo({ top: 0 }); stop = runStations(box, list, { bid, page: 'slides', title: 'OSPE slides', onDone: () => { tab = 'sim'; home(); window.scrollTo({ top: 0 }); }, ...o }); }
 
   function home() {
-    stop?.(); stop = null;
+    stop?.(); stop = null; const ms = missed();
     mount(el, html`<p class="eyebrow">Practicals · computer OSPE</p><h1>OSPE slides</h1>
       <p class="muted" style="max-width:62ch">The pictures the computer stations are built from: histology, bone and joint pathology, healing, nerve and the physiology lab. This block has no dissection exam, so the computer slides carry the whole OSPE 15%, at <b>2 minutes per station</b> (block book).</p>
+      ${resumeCard('slides')}${ms.length ? html`<section class="card simkept miss"><div><b>${ms.reduce((a, s) => a + s.qs.length, 0)} answers you missed</b><p class="muted small" style="margin:4px 0 0">From past stations and photos. Answer them again until none is left.</p></div><button class="btn" data-missed>${icon('refresh')} Try them again</button></section>` : ''}
       <div class="seg" role="group" aria-label="View" style="margin:18px 0 8px">${TABS.map(([k, t]) => html`<button data-tab="${k}" aria-pressed="${tab === k}">${t}</button>`)}</div>
       <div id="tb"></div>`);
     const tb = $('#tb', el);
@@ -79,15 +84,13 @@ export async function render(el) {
   function startSim() {
     const src = $('#ssrc', el).value; const n = +$('#sn', el).value; const secs = +$('#st', el).value;
     const tsel = [...el.querySelectorAll('input[name=stp]:checked')].map((x) => x.value);
-    const fromPast = stations.map((s) => ({ img: s.img, note: s.stem, src: s.src, tag: 'Past station · ' + s.src, qs: s.qs }));
-    const fromGal = topics.filter((t) => tsel.includes(t.id)).flatMap((t) => t.items.map((it) => ({ img: [it.img], src: t.title, tag: t.title, qs: [{ q: 'Identify what is shown (structure, tissue, lesion or finding).', a: it.cap }] })));
+    const fromPast = pastRun; const fromGal = galRun.filter((s) => tsel.includes(s.top));
     let pool = src === 'past' ? fromPast : src === 'gal' ? fromGal : null;
     let list;
     if (pool) list = shuffle(pool).slice(0, n);
     else { const half = Math.ceil(n / 2); list = shuffle([...shuffle(fromPast).slice(0, half), ...shuffle(fromGal).slice(0, n - half)]); }
     if (!list.length) return toast('Pick at least one topic');
-    const box = document.createElement('div'); el.replaceChildren(box); window.scrollTo({ top: 0 });
-    stop = runStations(box, list, { secs, bid, title: 'OSPE slides', onDone: () => { tab = 'sim'; home(); } });
+    run(list, { secs });
   }
 
   home();
@@ -99,6 +102,8 @@ export async function render(el) {
   on(el, 'click', '[data-sz]', (e, t) => { const [id, j] = t.dataset.sz.split(':'); const s = stations.find((x) => x.id === id); openViewer(s.img.map((im) => ({ src: () => D.imgURL(im), cap: s.src })), { start: +j, title: s.src }); });
   on(el, 'click', '[data-mk]', (e, t) => { const [id, j, v] = t.dataset.mk.split(':'); store.update(`ospes:${bid}`, {}, (m) => { m[`${id}:${j}`] = +v; }); t.parentElement.querySelectorAll('button').forEach((x) => x.classList.remove('primary', 'danger')); t.classList.add(+v ? 'primary' : 'danger'); });
   on(el, 'click', '[data-sstart]', startSim);
+  wireResume(el, 'slides', (r) => run(r.stations, { secs: r.secs, title: r.title, from: r }), home);
+  on(el, 'click', '[data-missed]', () => { const l = missed(); if (l.length) run(shuffle(l).slice(0, 30), { secs: 0, title: 'OSPE slides, missed answers' }); });
   on(el, 'click', '[data-d]', (e, t) => { deck = +t.dataset.d; decks($('#tb', el)); window.scrollTo({ top: 0 }); });
   on(el, 'click', '[data-back]', () => { deck = null; decks($('#tb', el)); });
   on(el, 'click', '[data-p]', (e, t) => { const d = bcsDecks[deck]; openViewer(d.pages.map((p) => ({ src: () => D.imgURL(p.img), cap: `${d.title} · slide ${p.p}` })), { start: +t.dataset.p, title: d.title }); });

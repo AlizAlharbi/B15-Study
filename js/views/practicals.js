@@ -137,31 +137,36 @@ function bones(el, B, M, bid) {
 
 // ------------------------------------------------------------------ OSPE mock day
 async function ospeday(el, bid) {
-  const [{ runStations }, slides, labs] = await Promise.all([import('./ospesim.js'), D.need('ospe_slides'), D.need('ospe_labs')]);
-  const comp = slides.stations.map((s) => ({ img: s.img, note: s.stem, src: s.src, tag: 'Computer station · ' + s.src, qs: s.qs }));
-  const gal = slides.gallery.flatMap((t) => t.items.map((it) => ({ img: [it.img], src: t.title, tag: t.title, qs: [{ q: 'Identify what is shown (structure, tissue, lesion or finding).', a: it.cap }] })));
-  const lab = labs.flatMap((l) => l.stations.map((s) => ({ img: s.img || [], note: s.note, src: s.src, tag: `Lab ${l.lab} · ${l.title}`, qs: s.qs })));
+  const [{ runStations, resumeCard, wireResume }, slides, labs] = await Promise.all([import('./ospesim.js'), D.need('ospe_slides'), D.need('ospe_labs')]);
+  const comp = slides.stations.map((s) => ({ img: s.img, note: s.stem, src: s.src, tag: 'Computer station · ' + s.src, qs: s.qs, mk: ['ospes', s.id] }));
+  const gal = slides.gallery.flatMap((t) => t.items.map((it) => ({ img: [it.img], src: t.title, tag: t.title, qs: [{ q: 'Identify what is shown (structure, tissue, lesion or finding).', a: it.cap, cap: 1 }], mk: ['ospes', 'g/' + it.img] })));
+  const lab = labs.flatMap((l) => l.stations.map((s, k) => ({ img: s.img || [], note: s.note, src: s.src, tag: `Lab ${l.lab} · ${l.title}`, qs: s.qs, mk: ['ospe', `${l.lab}:${k}`] })));
   const hist = store.get(`ospeday:${bid}`, []);
   let stop = null;
   const home = () => {
     stop?.(); stop = null;
     mount(el, html`<div class="phead"><h1>OSPE mock day</h1><p class="muted">The whole OSPE in one sitting: stations back to back, 2 minutes each, moving on by itself like the real exam. Then you mark yourself against the key. The block book says this block's OSPE is computer slides only.</p></div>
+      ${resumeCard('ospeday')}
       <section class="card section stack"><div class="row">
         <label class="field" style="flex:1 1 120px;max-width:200px">Stations<select id="dn"><option>10</option><option selected>20</option><option>30</option></select></label>
         <label class="field" style="flex:1 1 240px;max-width:320px">Mix<select id="dm"><option value="exam" selected>Computer slides (like the exam)</option><option value="all">Computer slides + lab models</option></select></label></div>
         <p class="small muted" style="margin:0">Computer slides = ${comp.length} past computer stations and ${gal.length} gallery photos. Lab models = ${lab.length} past anatomy stations.</p>
         <div class="row end"><button class="btn primary" data-dstart>${icon('play')} Start the mock</button></div></section>
-      ${hist.length ? html`<section class="section"><h2>My mock days</h2><div class="stack">${hist.slice(-6).reverse().map((h) => html`<div class="card small spread"><span>${new Date(h.at).toLocaleDateString()} · ${h.n} stations</span><span class="muted">${h.mins} min</span></div>`)}</div></section>` : ''}`);
+      ${hist.length ? html`<section class="section"><h2>My mock days</h2><div class="stack">${hist.slice(-6).reverse().map((h) => html`<div class="card small spread"><span>${new Date(h.at).toLocaleDateString()} · ${h.n} stations</span><span class="muted">${h.right != null ? html`<b>${h.right}/${h.total}</b> right · ` : ''}${h.mins} min</span></div>`)}</div></section>` : ''}`);
   };
+  function run(list, from = null) {
+    const t0 = Date.now() - (from?.used || 0) * 1000; const box = document.createElement('div'); el.replaceChildren(box); window.scrollTo({ top: 0 });
+    stop = runStations(box, list, { secs: 120, bid, title: 'OSPE mock day', page: 'ospeday', from, onDone: (r) => { if (r) store.set(`ospeday:${bid}`, [...store.get(`ospeday:${bid}`, []), { at: Date.now(), n: list.length, mins: Math.round((Date.now() - t0) / 60000), ...r }].slice(-20)); home(); window.scrollTo({ top: 0 }); } });
+  }
   home();
   on(el, 'click', '[data-dstart]', () => {
     const n = +$('#dn', el).value; const mix = $('#dm', el).value;
     const half = Math.ceil(n / 2);
     let list = shuffle([...shuffle(comp).slice(0, half), ...shuffle(gal).slice(0, n - half)]);
     if (mix === 'all') { const k = Math.floor(n / 3); list = shuffle([...list.slice(0, n - k), ...shuffle(lab).slice(0, k)]); }
-    const t0 = Date.now(); const box = document.createElement('div'); el.replaceChildren(box); window.scrollTo({ top: 0 });
-    stop = runStations(box, list, { secs: 120, bid, title: 'OSPE mock day', onDone: () => { store.set(`ospeday:${bid}`, [...store.get(`ospeday:${bid}`, []), { at: Date.now(), n: list.length, mins: Math.round((Date.now() - t0) / 60000) }].slice(-20)); home(); } });
+    run(list);
   });
+  wireResume(el, 'ospeday', (r) => run(r.stations, r), home);
   return () => stop?.();
 }
 

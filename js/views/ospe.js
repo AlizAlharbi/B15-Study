@@ -4,12 +4,15 @@ import * as store from '../store.js';
 import { html, rich, mount, icon, on, shuffle, pct, $, toast } from '../ui.js';
 import { block } from './common.js';
 import { openViewer } from './viewer.js';
-import { runStations } from './ospesim.js';
+import { runStations, resumeCard, wireResume, missedOf } from './ospesim.js';
 
 export async function render(el) {
   const [b, labs, past, slides] = await Promise.all([block(), D.data('ospe_labs'), D.data('past'), D.need('ospe_slides')]);
   const bid = b.block.id; let tab = store.get('ospe:tab', 'batch'); let stop = null;
   const stations = labs.flatMap((l) => l.stations.map((s, k) => ({ ...s, lab: l.lab, labTitle: l.title, key: `${l.lab}:${k}` })));
+  const toRun = (s) => ({ img: s.img, note: s.note, src: s.src, tag: `Lab ${s.lab} · ${s.name}`, qs: s.qs, mk: ['ospe', s.key] });
+  const missed = () => missedOf(stations.map(toRun), marks());
+  function run(list, o) { const box = document.createElement('div'); el.replaceChildren(box); window.scrollTo({ top: 0 }); stop = runStations(box, list, { bid, page: 'ospe', onDone: () => { home(); window.scrollTo({ top: 0 }); }, ...o }); }
   const marks = () => store.get(`ospe:${bid}`, {});
   // Batch tests: every station a past batch sat, in its station order, as one timed paper (2 min a station).
   const BATCHES = [['14 & 10', /14 & 10/], ['13 & 9', /13 & 9/], ['12 & 8', /12\/8|12 & 8/], ['11 & 7', /11 & 7/], ['10 & 6', /6 \(F\) & 10 \(M\)|10 & 6/], ['9 & 5', /9 & 5/], ['8 & 4', /8\/4|4 & 8|4\/8/], ['2 (F) & 6 (M)', /2 \(F\) & 6 \(M\)|2F \/ 6M/]];
@@ -19,18 +22,19 @@ export async function render(el) {
 
   function home() {
     stop?.(); stop = null;
-    const m = marks();
-    mount(el, html`<h1>OSPE anatomy</h1><p class="muted">Real stations from past batches (14 & 10, 13 & 9, 12 & 8, 11 & 7, 10 & 6, 9 & 5, 8 & 4, 2F & 6M): sit a whole batch as a test, or study them filed under the lab they belong to, with answers and short explanations. In the exam you get <b>2 minutes per station</b> (block book §3.3).</p>
+    const m = marks(); const ms = missed(); const mq = ms.reduce((a, s) => a + s.qs.length, 0);
+    mount(el, html`<h1>OSPE anatomy</h1><p class="muted">Real stations from ${batchSets.length} past papers: sit a whole batch as a test, or study them by lab with answers and short explanations. In the exam you get <b>2 minutes per station</b> (block book §3.3).</p>
+      ${resumeCard('ospe')}${ms.length ? html`<section class="card simkept miss"><div><b>${mq} question${mq === 1 ? '' : 's'} you missed</b><p class="muted small" style="margin:4px 0 0">From ${ms.length} station${ms.length === 1 ? '' : 's'}. Answer them again until none is left.</p></div><button class="btn" data-missed>${icon('refresh')} Try them again</button></section>` : ''}
       <div class="seg" role="group" aria-label="View" style="margin:12px 0"><button data-tab="batch" aria-pressed="${tab === 'batch'}">Batch tests</button><button data-tab="labs" aria-pressed="${tab === 'labs'}">By lab</button><button data-tab="exam" aria-pressed="${tab === 'exam'}">Simulator</button><button data-tab="past" aria-pressed="${tab === 'past'}">Original past papers</button></div>
       <div id="tb"></div>`);
     const tb = $('#tb', el);
-    if (tab === 'batch') mount(tb, html`<p class="muted" style="max-width:72ch">Sit one past batch’s OSPE as a test: all the stations we have from that batch, in their station order, 2 minutes each, moving on by itself. Type your answers, then mark yourself against the key. The papers were recalled by students, so a batch has only the stations that were recalled.</p>
+    if (tab === 'batch') mount(tb, html`<p class="muted" style="max-width:72ch">All the stations we have from one batch, in their order, 2 minutes each, moving on by itself. Type your answers, then check them against the key. Your marks also fill the lab pages.</p>
       <div class="grid wide">${batchSets.map((x) => { const qn = x.list.reduce((a, s) => a + s.qs.length, 0); const r = best(x.name); const labsIn = [...new Set(x.list.map((s) => s.lab))].sort((a, c) => a - c);
         return html`<article class="card obatch"><div class="spread"><h3 style="margin:0">Batch ${x.name}</h3>${r ? html`<span class="pqacc ${r.best >= 80 ? 'g' : r.best >= 60 ? 'a' : 'r'}">Best ${r.best}%</span>` : html`<span class="muted small">Not sat yet</span>`}</div>
           <p class="muted small" style="margin:6px 0 10px">${x.list.length} stations · ${qn} questions · ${x.list.length * 2} min · labs ${labsIn.join(', ')}</p>
           <div class="bar"><i style="width:${r ? r.best : 0}%"></i></div>
           <div class="row" style="margin-top:12px"><button class="btn primary sm" data-bt="${x.name}">${icon('clock')} Start the test</button><button class="btn sm" data-bt="${x.name}" data-untimed>Untimed</button></div></article>`; })}</div>
-      <p class="small muted" style="margin-top:14px">Each result is saved to My progress. ${batchSets.length} batches, ${batchSets.reduce((a, x) => a + x.list.length, 0)} stations in all.</p>`);
+      <p class="small muted" style="margin-top:14px">The papers were recalled by students, so a batch has only the stations that were recalled. Each result is saved to My progress. ${batchSets.length} batches, ${batchSets.reduce((a, x) => a + x.list.length, 0)} stations in all.</p>`);
     if (tab === 'labs') mount(tb, html`<div class="grid wide">${labs.map((l) => { const qn = l.stations.reduce((a, s) => a + s.qs.length, 0); const got = l.stations.flatMap((s, k) => s.qs.map((q, j) => m[`${l.lab}:${k}:${j}`])).filter((x) => x === 1).length; return html`<button class="card link" style="text-align:start;cursor:pointer;font:inherit;color:inherit" data-lab="${l.lab}"><span class="pill block">Lab ${l.lab}</span><h3 style="margin-top:8px">${l.title}</h3><p class="muted small">${l.stations.length} stations · ${qn} questions</p><div class="bar ok"><i style="width:${pct(got, qn)}%"></i></div><p class="small muted" style="margin:4px 0 0">${got}/${qn} marked correct</p></button>`; })}</div>`);
     if (tab === 'exam') mount(tb, html`<section class="card stack"><h2 style="margin:0">OSPE simulator</h2><p class="muted">Stations are drawn at random from the labs you pick. Each station gives you 2 minutes, then moves on — like the real exam. Type your answers, then mark yourself against the key at the end.</p>
       <div class="grid tight">${labs.map((l) => html`<label class="check small"><input type="checkbox" name="xl" value="${l.lab}" checked> Lab ${l.lab} · ${l.title}</label>`)}</div>
@@ -71,14 +75,14 @@ export async function render(el) {
 
   home();
   on(el, 'click', '[data-tab]', (e, t) => { tab = t.dataset.tab; store.set('ospe:tab', tab); home(); });
-  on(el, 'click', '[data-lab]', (e, t) => lab(+t.dataset.lab));
+  on(el, 'click', '[data-lab]', (e, t) => { lab(+t.dataset.lab); window.scrollTo({ top: 0 }); });
   on(el, 'click', '[data-bt]', (e, t) => {
     const x = batchSets.find((y) => y.name === t.dataset.bt); if (!x) return;
-    const list = x.list.map((s) => ({ img: s.img, note: s.note, src: s.src, tag: `Lab ${s.lab} · ${s.name}`, qs: s.qs }));
-    const box = document.createElement('div'); el.replaceChildren(box); window.scrollTo({ top: 0 });
-    stop = runStations(box, list, { secs: t.hasAttribute('data-untimed') ? 0 : 120, bid, title: `OSPE batch ${x.name}`, onDone: () => { tab = 'batch'; home(); } });
+    run(x.list.map(toRun), { secs: t.hasAttribute('data-untimed') ? 0 : 120, title: `OSPE batch ${x.name}` });
   });
-  on(el, 'click', '[data-home]', () => home());
+  wireResume(el, 'ospe', (r) => run(r.stations, { secs: r.secs, title: r.title, from: r }), home);
+  on(el, 'click', '[data-missed]', () => { const l = missed(); if (l.length) run(l, { secs: 0, title: 'OSPE anatomy, missed questions' }); });
+  on(el, 'click', '[data-home]', () => { home(); window.scrollTo({ top: 0 }); });
   on(el, 'click', '[data-mark]', (e, t) => { const [a, k, j, v] = t.dataset.mark.split(':'); store.update(`ospe:${bid}`, {}, (m) => { m[`${a}:${k}:${j}`] = +v; }); t.parentElement.querySelectorAll('button').forEach((x) => x.classList.remove('primary', 'danger')); t.classList.add(+v ? 'primary' : 'danger'); });
   on(el, 'click', '[data-zoom]', (e, t) => { const [a, k, j] = t.dataset.zoom.split(':').map(Number); const s = labs.find((x) => x.lab === a).stations[k]; openViewer(s.img.map((im) => ({ src: () => D.imgURL(im), cap: `${s.name} · ${s.src}` })), { start: j, title: `Lab ${a} · ${s.name}` }); });
   on(el, 'click', '[data-pp]', (e, t) => { const pages = past.ospebank.pages; openViewer(pages.map((p) => ({ src: () => D.imgURL(p.img), alt2: p.ans ? () => D.imgURL(p.ans) : null, cap: `OSPE past papers · page ${p.p}` })), { start: +t.dataset.pp, title: 'OSPE past papers' }); });
@@ -87,11 +91,10 @@ export async function render(el) {
     const pool = stations.filter((s) => sel.includes(s.lab));
     if (!pool.length) return toast('Pick at least one lab');
     const n = +$('#xn', el).value; const secs = +$('#xt', el).value;
-    const anat = pool.map((s) => ({ img: s.img, note: s.note, src: s.src, tag: `Lab ${s.lab}`, qs: s.qs }));
+    const anat = pool.map((s) => ({ ...toRun(s), tag: `Lab ${s.lab}` }));
     let list = shuffle(anat).slice(0, n);
-    if ($('#xmix', el).checked) { const k = Math.floor(n / 3); const comp = shuffle(slides.stations).slice(0, k).map((s) => ({ img: s.img, note: s.stem, src: s.src, tag: 'Computer station · ' + s.src, qs: s.qs })); list = shuffle([...list.slice(0, n - comp.length), ...comp]); }
-    const box = document.createElement('div'); el.replaceChildren(box); window.scrollTo({ top: 0 });
-    stop = runStations(box, list, { secs, bid, title: 'OSPE anatomy', onDone: () => { tab = 'labs'; store.set('ospe:tab', tab); home(); } });
+    if ($('#xmix', el).checked) { const k = Math.floor(n / 3); const comp = shuffle(slides.stations).slice(0, k).map((s) => ({ img: s.img, note: s.stem, src: s.src, tag: 'Computer station · ' + s.src, qs: s.qs, mk: ['ospes', s.id] })); list = shuffle([...list.slice(0, n - comp.length), ...comp]); }
+    run(list, { secs, title: 'OSPE anatomy' });
   });
   return () => stop?.();
 }

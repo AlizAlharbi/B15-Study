@@ -149,7 +149,7 @@ h2 > svg, h3 > svg { margin-right: 4px; }
 .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
 .chip { flex: none; min-height: 38px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); font: inherit; font-size: .9rem; font-weight: 550; cursor: pointer; }
-.chip[aria-pressed="true"] { background: var(--block); border-color: var(--block); color: var(--on); }
+.chip[aria-pressed="true"], .chip[aria-current="page"] { background: var(--block); border-color: var(--block); color: var(--on); }
 input, select, textarea { font: inherit; font-size: max(16px, 1rem); color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-height: 44px; width: 100%; }
 textarea { min-height: 120px; resize: vertical; line-height: 1.5; }
 input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; min-height: 0; accent-color: var(--block); }
@@ -359,7 +359,7 @@ h3 { letter-spacing: -.01em; }
 .chip { transition: background var(--dur), border-color var(--dur), color var(--dur), transform .15s var(--ease); }
 .chip:hover { border-color: var(--cat); }
 .chip:active { transform: scale(.96); }
-.chip[aria-pressed="true"] { background: var(--cat); border-color: var(--cat); color: var(--on); }
+.chip[aria-pressed="true"], .chip[aria-current="page"] { background: var(--cat); border-color: var(--cat); color: var(--on); }
 .chips { gap: 10px; padding: 2px 2px 6px; }
 .seg { padding: 5px; border-radius: 14px; }
 .seg button { padding: 9px 16px; transition: background var(--dur), color var(--dur); }
@@ -562,7 +562,7 @@ dialog.fdlg { width: min(94vw, 520px); }
 .qimg img { display: block; width: 100%; max-height: 340px; object-fit: contain; background: #111; }
 
 /* ---- station simulator (OSPE anatomy, OSPE slides, CRE) */
-.simbar { position: sticky; top: 78px; z-index: 6; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; justify-content: space-between; padding: 12px 16px; margin-bottom: 18px; background: color-mix(in srgb, var(--paper) 92%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 14px; }
+.simbar { position: sticky; top: calc(var(--toph, 66px) + 8px); z-index: 6; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; justify-content: space-between; padding: 12px 16px; margin-bottom: 18px; background: color-mix(in srgb, var(--paper) 92%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 14px; }
 .simclock { position: relative; flex: 1 1 160px; max-width: 320px; display: flex; flex-direction: column; gap: 6px; align-items: center; }
 .simclock .timer { font-size: 1.5rem; line-height: 1; }
 .simclock .trk { align-self: stretch; height: 6px; border-radius: 99px; background: var(--soft); overflow: hidden; }
@@ -577,6 +577,28 @@ dialog.fdlg { width: min(94vw, 520px); }
 .simimgs.small { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
 .simimgs.small img { width: 100%; height: 110px; object-fit: contain; background: #111; border-radius: 8px; }
 .sim .field small { display: block; margin-top: 4px; color: var(--muted); white-space: pre-wrap; }
+.simnav { gap: 6px; flex-wrap: nowrap; }
+.simbar [data-leave] { margin: -4px 0 -4px -8px; }
+.simch { border: 0; padding: 0; margin: 18px 0 0; display: grid; gap: 8px; }
+.simch legend { font-weight: 650; padding: 0; margin-bottom: 8px; }
+.simch .opt { grid-template-columns: 32px minmax(0, 1fr); min-height: 48px; padding: 8px 12px; }
+.simch .opt[aria-pressed="true"] { border-color: var(--cat); background: color-mix(in srgb, var(--cat) 9%, var(--paper)); }
+.simch .opt[aria-pressed="true"] .l { background: var(--cat); color: var(--on); }
+.simkept { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; border-color: var(--cat); }
+.simkept.miss { border-color: var(--line); }
+.simq { padding: 12px 0; border-top: 1px solid var(--line); }
+.simq:first-of-type { margin-top: 10px; }
+.mk-ok[aria-pressed="true"] { background: var(--ok); border-color: var(--ok); color: var(--on); }
+.mk-no[aria-pressed="true"] { background: var(--bad); border-color: var(--bad); color: var(--on); }
+.simscore { position: sticky; bottom: calc(var(--tabh, 76px) + env(safe-area-inset-bottom)); z-index: 5; box-shadow: 0 6px 24px rgb(0 0 0 / .12); }
+@media (min-width: 901px) { .simscore { bottom: 16px; } }
+@media (max-width: 600px) {
+  .simbar { flex-wrap: nowrap; gap: 8px; padding: 8px 10px; margin-inline: -4px; font-size: .9rem; }
+  .simbar b .muted { display: none; }
+  .simclock { flex: 1 1 60px; min-width: 0; }
+  .simclock .timer { font-size: 1.2rem; }
+  .simscore { padding: 12px 14px; }
+}
 @media (prefers-reduced-motion: reduce) { .simclock.low .timer { animation: none; } }
 
 /* ---- photo gallery */
@@ -1984,7 +2006,7 @@ a.labpill:hover { background: color-mix(in srgb, var(--block) 24%, var(--paper))
 .m3d .deckt .labtags { margin-bottom: 4px; }
 .pill.ospe, .ospe-dot { background: #FFE9A8; color: #6B4E00; font-weight: 700; }
 .ospe-dot { display: inline-block; font-style: normal; font-size: .62rem; letter-spacing: .03em; padding: 1px 5px; border-radius: 5px; margin-inline-start: 4px; vertical-align: 1px; }
-.spx { grid-template-columns: minmax(0, 2.2fr) minmax(280px, 1fr); }
+@media (min-width: 761px) { .spx { grid-template-columns: minmax(0, 2.2fr) minmax(280px, 1fr); } }
 .spx-l { min-width: 0; }
 .sfind { position: relative; margin-bottom: 8px; z-index: 7; }
 .sfind .search { display: flex; width: 100%; max-width: none; }
@@ -2013,7 +2035,12 @@ a.labpill:hover { background: color-mix(in srgb, var(--block) 24%, var(--paper))
 .spanel .skeys { max-height: none; overflow: visible; margin: 0; }
 .spanel .spart { padding-top: 6px; }
 .spanel .spart + .spart { margin-top: 10px; border-top: 1px dashed var(--line); }
-@media (max-width: 760px) { .spx .spanel { position: static; height: 68dvh; } }
+@media (max-width: 760px) {
+  .spx .spanel { position: static; height: 46dvh; min-height: 300px; }
+  .spx .three.tall { height: 46dvh; min-height: 300px; }
+  .spx .three .vbtns { gap: 4px; right: 8px; top: 8px; } .spx .three .vbtns .btn { padding: 0 9px; }
+  .three.spec .sctl button { width: 38px; height: 38px; }
+}
 .sremoved { margin-top: 14px; padding: 10px 12px; border-radius: 12px; background: var(--soft); }
 .mnote { margin-top: 10px; padding: 8px 10px; border-radius: 10px; background: #FFF6D6; color: #3a2f00; border: 1px solid #F1DE94; }
 .mnote p { margin: 2px 0 0; white-space: pre-wrap; }
@@ -2250,4 +2277,12 @@ a.chip { text-decoration: none; display: inline-flex; align-items: center; gap: 
   .grid.stats:has(> :nth-child(3):last-child) .stat b { font-size: 1.6rem; }
   .view > h1 + p.muted:not(.open):not(.small) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-bottom: 14px; }
   .foldrow [data-m3dph] .btn { white-space: nowrap; padding-inline: 10px; font-size: .8rem; }
+}
+
+/* ---- 21 Dec: lab models and the atlas on phones */
+@media (max-width: 640px) {
+  .foldrow.spread > :first-child { min-width: 0; flex: 1 1 auto; } .foldrow.spread > :not(:first-child) { flex: none; }
+  .foldh .pill { white-space: normal; }
+  .seg button { padding-inline: 12px; }
+  .specintro:not(.open) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 }

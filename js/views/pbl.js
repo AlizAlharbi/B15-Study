@@ -2,7 +2,7 @@
 // its past questions and your own notes. The text comes from the batch's PBL summary files.
 import * as D from '../data.js';
 import * as store from '../store.js';
-import { html, mount, icon, on, $, fmtDay, localISO, pct } from '../ui.js';
+import { html, mount, icon, on, $, fmtDay, localISO, pct, rich } from '../ui.js';
 import { block, questions } from './common.js';
 import { noteEditor } from './mynotes.js';
 import { openViewer } from './viewer.js';
