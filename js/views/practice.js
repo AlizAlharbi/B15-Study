@@ -6,6 +6,7 @@ import { codesMatch } from './lectures.js';
 import { continueOrder } from '../cont.js';
 import { contStrip } from './continue.js';
 import { lfMount, lfApply, lfMatch, lfOn, lfText } from '../lecfilter.js';
+import { foldSections, currentWeek } from '../fold.js';
 
 export async function render(el, params) {
   const [b, qs, tps] = await Promise.all([block(), questions(), topics()]); const allQs = qs;
@@ -34,7 +35,7 @@ export async function render(el, params) {
   const weekOf = new Map(b.lectures.map((l) => [l.code, l.week]));
   const wk = (c) => weekOf.get(c) ?? (c.startsWith('Case') ? 'PBL' : 'Other');
   const weeks = [...new Set(tps.map((t) => wk(t.code)))];
-  const weekNow = (() => { const today = new Date().toISOString().slice(0, 10); const L = b.lectures.filter((l) => l.date && l.date <= today).sort((x, y) => (x.date < y.date ? 1 : -1)); return L[0]?.week || null; })();
+  const weekNow = currentWeek(b);
   let find = '';
   function quickSets() {
     const qst = store.qstat(bid); const qs = allQs.filter((q) => lfMatch(b, q.lec) && paperOk(q));
@@ -68,7 +69,7 @@ export async function render(el, params) {
         <div class="spread"><h2 style="margin:0">Or build your own · 1 · Lectures</h2><div class="row"><input class="pqfind" type="search" placeholder="Find a lecture" value="${find}" aria-label="Find a lecture"><button class="btn sm" data-none>Clear</button></div></div>
         <div id="lfbar"></div>
         ${weeks.map((w) => { const ts = tps.filter((t) => wk(t.code) === w); const all = ts.every((t) => cfg.sel.includes(t.code));
-          return html`<div class="pqweek" data-wk="${w}" data-lfsec><div class="spread"><h3>${typeof w === 'number' || /^\d+$/.test(w) ? `Week ${w}` : w === 'PBL' ? 'PBL cases' : 'Other papers'}${w === weekNow ? html` <span class="pill info">this week</span>` : ''}</h3><button class="btn sm" data-wsel="${w}" aria-pressed="${all}">${all ? 'Unselect week' : 'Select week'}</button></div>
+          return html`<div class="pqweek" data-wk="${w}" data-lfsec data-fold="${w}"><div class="spread"><h3>${typeof w === 'number' || /^\d+$/.test(w) ? `Week ${w}` : w === 'PBL' ? 'PBL cases' : 'Other papers'}${w === weekNow ? html` <span class="pill info">this week</span>` : ''}</h3><button class="btn sm" data-wsel="${w}" aria-pressed="${all}">${all ? 'Unselect week' : 'Select week'}</button></div>
             <div class="pqgrid" role="group" aria-label="Week ${w}">${ts.map(card)}</div></div>`; })}
         <h2 style="margin:8px 0 0">2 · Which questions</h2>
         <div class="chips">${[['all', 'All'], ['new', 'Not done yet'], ['missed', 'Missed last time'], ['star', 'Starred'], ['hot', 'Repeated ×2+'], ['own', 'Our midterm B15/11'], ['noted', 'With my notes']].map(([k, t]) => html`<button class="chip" data-f="${k}" aria-pressed="${cfg.filter === k}">${t}</button>`)}</div>
@@ -79,9 +80,10 @@ export async function render(el, params) {
       </section>
       <div class="pqbar"><span><b>${p.length}</b> questions match${cfg.sel.length ? html` <span class="muted small">· ${cfg.sel.length} lecture${cfg.sel.length > 1 ? 's' : ''}</span>` : html` <span class="muted small">· ${lfOn() ? 'all shown lectures' : 'all lectures'}</span>`}${lfOn() ? html` <span class="muted small">· ${lfText(b)}</span>` : ''}</span><button class="btn primary" data-start ${p.length ? '' : 'disabled'}>${icon('play')} Start<span class="pqlong"> tutor mode</span></button></div>`);
     lfMount(el.querySelector('#lfbar'), b, tps.map((t) => t.code), () => setup(), { noun: 'lecture' });
+    foldSections(el, { key: 'practice', open: weekNow });
     filt();
   }
-  function filt() { for (const c of el.querySelectorAll('.pqcard')) c.hidden = !!find && !c.dataset.k.includes(find); for (const w of el.querySelectorAll('.pqweek')) w.hidden = ![...w.querySelectorAll('.pqcard')].some((c) => !c.hidden); lfApply(el, b); }
+  function filt() { for (const c of el.querySelectorAll('.pqcard')) c.hidden = !!find && !c.dataset.k.includes(find); for (const w of el.querySelectorAll('.pqweek')) w.hidden = ![...w.querySelectorAll('.pqcard')].some((c) => !c.hidden); el.classList.toggle('fold-all', !!find); lfApply(el, b); }
   function start(list, carry = false) {
     if (!carry) store.set('practice:cfg', { ...cfg, sel: pre ? saved.sel : cfg.sel });
     let p = list || pool(); let at = 0;

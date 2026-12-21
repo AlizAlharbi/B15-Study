@@ -48,7 +48,6 @@ export async function render(el, params, ctx) {
         ${SEGS.map(([k, label, opts]) => html`<div style="margin:12px 0"><div class="small" style="font-weight:650;margin-bottom:6px" id="lb-${k}">${label}</div><div class="seg" role="group" aria-labelledby="lb-${k}">${opts.map(([v, t]) => html`<button data-set="${k}" data-v="${v}" aria-pressed="${String(s[k] === v)}">${t}</button>`)}</div></div>`)}
         <label class="check" style="margin:14px 0 4px"><input type="checkbox" id="praytog" ${s.prayer !== false ? 'checked' : ''}> Show prayer times at the top (Jeddah, Umm al-Qura calendar)</label>
         <label class="field" style="margin:14px 0 4px;max-width:360px">Exam countdown on Home<select id="timertog">${[['full', 'Days, hours, minutes and seconds'], ['days', 'Days only'], ['off', 'Hide it']].map(([v, t]) => html`<option value="${v}" ${(s.timer || 'full') === v ? 'selected' : ''}>${t}</option>`)}</select></label>
-        <label class="field" style="margin:14px 0 4px;max-width:360px">"Ask B15 AI" button<select id="aifabtog"><option value="0" ${!store.get('ui:aiMini', false) ? 'selected' : ''}>Show the full button</option><option value="1" ${store.get('ui:aiMini', false) ? 'selected' : ''}>Small tab at the edge</option></select></label>
         <label class="check" style="margin:8px 0 4px"><input type="checkbox" id="notitog" ${s.notify ? 'checked' : ''}> Notify me of new announcements (while the site or the installed app is open)</label>
         <label class="check" style="margin:8px 0 4px"><input type="checkbox" id="bstog" ${s.batchShare !== false ? 'checked' : ''}> Add my first answers to the batch's “% right” (anonymous)</label>
         <p class="small muted">Everything on the site works with a keyboard, VoiceOver and Switch Control, and in landscape or portrait on iPad.</p>
@@ -136,7 +135,6 @@ export async function render(el, params, ctx) {
   });
   on(el, 'change', '#bstog', (e, t) => store.saveSettings({ batchShare: t.checked }));
   on(el, 'change', '#timertog', (e, t) => { store.saveSettings({ timer: t.value }); });
-  on(el, 'change', '#aifabtog', (e, t) => { store.set('ui:aiMini', t.value === '1'); const w = document.querySelector('#aifabw'); const m = document.querySelector('#aifabmini'); if (w && m) { const show = !w.hidden || !m.hidden; w.hidden = !show || t.value === '1'; m.hidden = !show || t.value !== '1'; } });
   on(el, 'change', '#praytog', (e, t) => { store.saveSettings({ prayer: t.checked }); window.dispatchEvent(new Event('b15:settings')); });
   on(el, 'change', '#nm', (e, t) => { store.saveSettings({ name: t.value.trim().slice(0, 40) }); toast('Saved'); });
   on(el, 'click', '#exp', () => { download(store.exportAll(), `b15-study-backup-${localISO()}.json`, 'application/json'); toast('Backup downloaded'); });

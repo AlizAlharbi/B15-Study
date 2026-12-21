@@ -119,19 +119,19 @@ async function board(el, b) {
       <div class="row end"><span class="small muted" id="bfm"></span><button class="btn primary">${icon('send')} Post to the batch</button></div></form>
     <div class="row section" style="margin-bottom:10px"><select id="bll" style="max-width:340px" aria-label="Lecture"><option value="">All lectures</option>${lecs.map((l) => html`<option value="${l.code}">${l.code} ${l.title}</option>`)}</select><input type="search" id="bls" placeholder="Search the board…" style="max-width:300px"><span class="pill ok" title="Updates by itself">● Live</span></div>
     <div id="bl"><p class="muted">Loading the board…</p></div>`);
-  const refresh = async () => { const l = await N.boardList().catch(() => null); if (l == null && list) return; const sg = (l || []).map((n) => n.id).join(); if (sg === sig && list) return; sig = sg; list = l; draw(); };
-  await refresh(); const poll = setInterval(() => { if (!document.hidden) refresh(); }, 8000);
+  const refresh = async (full) => { const l = await N.boardList(full).catch(() => null); if (l == null && list) return; const sg = (l || []).map((n) => n.id).join(); if (sg === sig && list) return; sig = sg; list = l; draw(); };
+  await refresh(); const poll = setInterval(() => { if (!document.hidden) refresh(); }, 15000);
   on(el, 'click', '[data-btag]', (e, t) => { const v = t.dataset.btag; if (tags.has(v)) tags.delete(v); else tags.add(v); t.setAttribute('aria-pressed', String(tags.has(v))); });
   $('#bf', el).addEventListener('submit', async (e) => {
     e.preventDefault(); const lc = $('#bfl', el).value; const x = $('#bfx', el).value.trim(); if (!lc || !x) return toast('Choose the lecture and write the note.');
     const bt = e.submitter || $('#bf button.primary', el); bt.disabled = true; $('#bfm', el).textContent = 'Posting…';
-    try { const n = $('#bfn', el).value.trim(); if (n) store.saveSettings({ name: n }); await N.boardAdd({ n, lec: lc, x, tags: [...tags] }); $('#bfx', el).value = ''; tags = new Set(); el.querySelectorAll('[data-btag]').forEach((c) => c.setAttribute('aria-pressed', 'false')); $('#bfm', el).textContent = 'Posted.'; sig = ''; await refresh(); }
+    try { const n = $('#bfn', el).value.trim(); if (n) store.saveSettings({ name: n }); await N.boardAdd({ n, lec: lc, x, tags: [...tags] }); $('#bfx', el).value = ''; tags = new Set(); el.querySelectorAll('[data-btag]').forEach((c) => c.setAttribute('aria-pressed', 'false')); $('#bfm', el).textContent = 'Posted.'; sig = ''; await refresh(true); }
     catch (ex) { $('#bfm', el).textContent = ex.code === 'denied' ? 'The board is not switched on yet.' : 'Could not post. Check the connection.'; }
     bt.disabled = false;
   });
   $('#bll', el).addEventListener('change', (e) => { lec = e.target.value; draw(); });
   $('#bls', el).addEventListener('input', (e) => { q = e.target.value.toLowerCase(); draw(); });
-  on(el, 'click', '[data-rm]', async (e, t) => { if (!(await confirmBox('Remove your note from the board?', 'Nobody will see it any more.', { ok: 'Remove', danger: true }))) return; try { await N.boardRemove(t.dataset.rm); sig = ''; await refresh(); } catch { toast('Could not remove it.'); } });
+  on(el, 'click', '[data-rm]', async (e, t) => { if (!(await confirmBox('Remove your note from the board?', 'Nobody will see it any more.', { ok: 'Remove', danger: true }))) return; try { await N.boardRemove(t.dataset.rm); sig = ''; await refresh(true); } catch { toast('Could not remove it.'); } });
   on(el, 'click', '[data-keep]', (e, t) => { const n = list.find((x) => x.id === t.dataset.keep); if (!n) return; store.update(key(b.block.id), [], (a) => [...(Array.isArray(a) ? a : []), { id: store.uid(), lec: n.lec, text: n.x, tags: n.tags || [], date: localISO(), updated: Date.now() }]); toast('Added to your notes'); });
   return () => clearInterval(poll);
 }

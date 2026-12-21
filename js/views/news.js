@@ -3,7 +3,7 @@
 // the build keeps (news.json), announcements from site.json.
 import * as D from '../data.js';
 import * as store from '../store.js';
-import { html, mount, icon, on, localISO, fmtDay } from '../ui.js';
+import { html, rich, mount, icon, on, localISO, fmtDay } from '../ui.js';
 import { block, questions, emptyState, qFoot, reportMistake } from './common.js';
 import { preview } from './files.js';
 import { runQuiz } from './quiz.js';
@@ -71,7 +71,7 @@ export async function render(el) {
     if (g.type === 'q') return html`<div class="stack" style="gap:10px">${g.rows.map((r) => { const q = r.q; const it = r.it;
       if (!q) return html`<div class="nq"><span>${it.stem || 'This question'}</span><small class="muted">No longer in the bank.</small></div>`;
       const ans = q.short ? q.key : `${q.key[0]}. ${(q.ch.find((c) => c[0] === q.key[0]) || [, ''])[1]}`;
-      return html`<div class="nq"><span>${q.stem}</span>${g.what === 'key' ? html`<p class="nq-a"><b>The answer is now ${ans}</b> <span class="muted small">(it was ${it.from})</span></p>${q.why ? html`<p class="small muted" style="margin:4px 0 0">${q.why}</p>` : ''}` : g.what === 'why' ? html`<p class="nq-a"><b>${ans}</b></p>${q.why ? html`<p class="small muted" style="margin:4px 0 0">${q.why}</p>` : ''}` : ''}${g.what === 'key' || g.what === 'why' ? qFoot(q) : ''}</div>`; })}
+      return html`<div class="nq"><span>${q.stem}</span>${g.what === 'key' ? html`<p class="nq-a"><b>The answer is now ${ans}</b> <span class="muted small">(it was ${it.from})</span></p>${q.why ? html`<p class="small muted" style="margin:4px 0 0">${rich(q.why)}</p>` : ''}` : g.what === 'why' ? html`<p class="nq-a"><b>${ans}</b></p>${q.why ? html`<p class="small muted" style="margin:4px 0 0">${rich(q.why)}</p>` : ''}` : ''}${g.what === 'key' || g.what === 'why' ? qFoot(q) : ''}</div>`; })}
       ${g.rows.some((r) => r.q) ? html`<div><button class="btn sm primary" data-try="${g.day}|${g.what}|${g.lec}">${icon('quiz')} ${g.what === 'added' ? 'Answer them now' : 'Try them again'}</button></div>` : ''}</div>`;
     if (g.type === 'notes') return html`<a class="btn sm" href="#/lecture/${encodeURIComponent(String(g.lec).split(' + ')[0])}">${icon('book')} Open the lecture page</a>`;
     const it = g.rows[0].it; return html`<p style="margin:0">${it.text}</p>${it.link ? html`<p style="margin:8px 0 0"><a class="btn sm" href="${it.link}">Open</a></p>` : ''}`;

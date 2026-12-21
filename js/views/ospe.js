@@ -1,7 +1,7 @@
 // OSPE anatomy: past stations by lab (study or timed exam mode) + the original past-paper pages.
 import * as D from '../data.js';
 import * as store from '../store.js';
-import { html, mount, icon, on, shuffle, pct, $, toast } from '../ui.js';
+import { html, rich, mount, icon, on, shuffle, pct, $, toast } from '../ui.js';
 import { block } from './common.js';
 import { openViewer } from './viewer.js';
 import { runStations } from './ospesim.js';
@@ -64,7 +64,7 @@ export async function render(el) {
       ${s.qs.map((q, j) => { const mk = m[`${l.lab}:${k}:${j}`]; return html`<div style="padding:12px 0;border-top:1px solid var(--line)">
         <p style="margin:0 0 6px"><b>${q.id.includes('.') ? 'Q' + q.id : q.id + ':'}</b> ${q.q}</p>
         ${q.ch ? html`<div class="small">${q.ch.map(([a, t]) => html`<div><b>${a}.</b> ${t}</div>`)}</div>` : ''}
-        <details data-ans><summary class="btn sm" style="display:inline-flex">${icon('eye')} Show answer</summary><div class="note ok" style="margin-top:8px"><b>${q.a}</b>${q.why ? html`<div class="small" style="margin-top:4px">${q.why}</div>` : ''}</div>
+        <details data-ans><summary class="btn sm" style="display:inline-flex">${icon('eye')} Show answer</summary><div class="note ok" style="margin-top:8px"><b>${q.a}</b>${q.why ? html`<div class="small" style="margin-top:4px">${rich(q.why)}</div>` : ''}</div>
           <div class="row" style="margin-top:8px"><button class="btn sm ${mk === 1 ? 'primary' : ''}" data-mark="${l.lab}:${k}:${j}:1">${icon('check')} I got it</button><button class="btn sm ${mk === 0 ? 'danger' : ''}" data-mark="${l.lab}:${k}:${j}:0">${icon('x')} I missed it</button></div></details></div>`; })}
     </article>`;
   }

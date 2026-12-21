@@ -1,7 +1,7 @@
 // The quiz engine used by the question bank (tutor mode) and the exam simulator (timed).
 import * as store from '../store.js';
 import * as cont from '../cont.js';
-import { html, mount, icon, on, toast, confirmBox, fmtTime, pct, shareOrCopy, download, debounce, $, esc, raw } from '../ui.js';
+import { html, rich, mount, icon, on, toast, confirmBox, fmtTime, pct, shareOrCopy, download, debounce, $, esc, raw } from '../ui.js';
 import { flagPills, tierOf, qFoot, reportMistake } from './common.js';
 import { hydrate, imgURL } from '../data.js';
 import { openViewer } from './viewer.js';
@@ -302,7 +302,7 @@ export function runQuiz(el, opts) {
       mount($('#rv', el), list.length ? html`${list.map((q) => html`<article class="card"><div class="meta"><span class="pill block">${q.lec}</span>${flagPills(q)}</div><p class="q" style="font-size:1rem">${q.stem}</p>
         ${q.ch.map(([l, t]) => html`<div style="padding:6px 10px;border-radius:9px;margin:3px 0;${l === letter(q) ? 'background:var(--ok-bg);font-weight:650' : st.ans[q.id] === l ? 'background:var(--bad-bg)' : ''}"><b>${l}.</b> ${t} ${l === letter(q) ? '✓' : st.ans[q.id] === l ? '✗ your answer' : ''}</div>`)}
         ${q.short ? html`<p><b>Answer:</b> ${q.key}</p>` : st.ans[q.id] == null ? html`<p class="pill warn">Not answered</p>` : ''}
-        <p class="small" style="margin-top:8px">${keyNote(q) ? html`<span class="pill bad">${keyNote(q)}</span> ` : ''}<b>Why:</b> ${q.why}</p>${st.tq[q.id] ? html`<p class="muted small" style="margin:0">${fmtTime(st.tq[q.id])} on this question${st.conf[q.id] ? ` · you said “${CONF.find((c) => c[0] === st.conf[q.id])[1]}”` : ''}${st.chg[q.id] ? ` · first answer ${st.first[q.id]}` : ''}</p>` : ''}${store.qnotes(bid)[q.id] ? html`<div class="mynote small"><b>My note:</b> ${store.qnotes(bid)[q.id]}</div>` : ''}<p class="muted small">${q.papers.join(' · ')}</p>${qFoot(q)}</article>`)}` : html`<p class="muted">Nothing here.</p>`);
+        <p class="small" style="margin-top:8px">${keyNote(q) ? html`<span class="pill bad">${keyNote(q)}</span> ` : ''}<b>Why:</b> ${rich(q.why)}</p>${st.tq[q.id] ? html`<p class="muted small" style="margin:0">${fmtTime(st.tq[q.id])} on this question${st.conf[q.id] ? ` · you said “${CONF.find((c) => c[0] === st.conf[q.id])[1]}”` : ''}${st.chg[q.id] ? ` · first answer ${st.first[q.id]}` : ''}</p>` : ''}${store.qnotes(bid)[q.id] ? html`<div class="mynote small"><b>My note:</b> ${store.qnotes(bid)[q.id]}</div>` : ''}<p class="muted small">${q.papers.join(' · ')}</p>${qFoot(q)}</article>`)}` : html`<p class="muted">Nothing here.</p>`);
     };
     rv('wrong');
     on(el, 'click', '[data-rf]', (e, t) => { el.querySelectorAll('[data-rf]').forEach((b) => b.setAttribute('aria-pressed', b === t)); rv(t.dataset.rf); });

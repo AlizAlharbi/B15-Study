@@ -263,10 +263,11 @@ window.addEventListener('b15:duel', (e) => {
 
 // ---------------- B15 AI from any page: a side panel with the same chat; on a lecture page it reads that lecture.
 let aiCtx = null; let aiStop = null;
-function aiFab(view, rest, free) {
-  const fab = $('#aifabw'); const dr = $('#aidrawer'); if (!fab) return;
-  const show = !free && D.aiShown() && view !== 'ai'; const mini = !!store.get('ui:aiMini', false);
-  fab.hidden = !show || mini; $('#aifabmini').hidden = !show || !mini; if (!show && dr && !dr.hidden) closeAI();
+function aiBtns(view, rest, free) {
+  const dr = $('#aidrawer'); if (!dr) return;
+  const can = !free && D.aiShown(); const show = can && view !== 'ai';
+  $('#aitop').hidden = !show; $('#aitab').hidden = !can; $('#aitab').toggleAttribute('data-on', view === 'ai');
+  $('.tabbar').classList.toggle('six', can); if (!show && !dr.hidden) closeAI();
   aiCtx = ['lecture', 'teach', 'highyield', 'mindmap'].includes(view) && rest[0] && /^\d/.test(rest[0]) ? rest[0] : null;
 }
 async function openAI() {
@@ -278,11 +279,7 @@ async function openAI() {
   aiStop = typeof r === 'function' ? r : null; body.querySelector('#aiq')?.focus();
 }
 function closeAI() { const dr = $('#aidrawer'); if (dr) dr.hidden = true; document.body.classList.remove('aiopen'); if (aiStop) { aiStop(); aiStop = null; } const b = $('#aidbody'); if (b) b.replaceChildren(); }
-// the AI button shrinks to its icon once the page is scrolled, so it covers less of what is under it
-// (it shows its label only at the top of Home; elsewhere the label comes back on hover)
-{ let fc = null; const upd = () => { const home = /^#?\/?(home)?$/.test(location.hash); const c = !home || scrollY > 160; if (c !== fc) { fc = c; document.body.classList.toggle('fabc', c); } }; addEventListener('scroll', upd, { passive: true }); addEventListener('hashchange', upd); upd(); }
-const setMini = (m) => { store.set('ui:aiMini', m); const show = !$('#aifabw').hidden || !$('#aifabmini').hidden; $('#aifabw').hidden = !show || m; $('#aifabmini').hidden = !show || !m; };
-document.addEventListener('click', (e) => { if (e.target.closest('#aifabx')) { setMini(true); toast('Hidden. Tap the small AI tab at the right edge to bring it back.'); } else if (e.target.closest('#aifabmini')) setMini(false); else if (e.target.closest('#aifab')) openAI(); else if (e.target.closest('#aidclose')) closeAI(); });
+document.addEventListener('click', (e) => { if (e.target.closest('#aitop, #aitab')) { if (location.hash.startsWith('#/ai')) scrollTo({ top: 0 }); else if (document.body.classList.contains('aiopen')) closeAI(); else openAI(); } else if (e.target.closest('#aidclose')) closeAI(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('aiopen')) closeAI(); });
 
 // ---------------- "Continue" in the top bar: back to the question you were on (views/continue.js)
@@ -307,15 +304,13 @@ function shell() {
     </aside>
     <div class="main-wrap" style="min-width:0">
       <div class="main">
-        <header class="top"><button class="btn ghost icon-btn side-btn" id="sidebtn" aria-controls="side" aria-pressed="false" title="Hide or show the side menu">${icon('sidebar')}<span class="sr">Hide side menu</span></button><button class="btn ghost icon-btn menu-btn" id="menubtn" aria-label="Open menu" aria-controls="side" aria-expanded="false">${icon('menu')}</button><div class="title"><small id="pcat"></small><span id="ptitle"></span></div><div class="pray" id="pray" dir="rtl" lang="ar" hidden></div><a class="btn sm contbtn" href="#/continue" id="contbtn" title="Continue: go back to the question you were on">${icon('play')}<span>Continue</span></a><a class="btn ghost icon-btn" href="#/search" id="searchbtn" aria-label="Search" title="Search everything (press /)">${icon('search')}</a><span class="pill block" id="bpill">${D.blockMeta().short}</span></header>
+        <header class="top"><button class="btn ghost icon-btn side-btn" id="sidebtn" aria-controls="side" aria-pressed="false" title="Hide or show the side menu">${icon('sidebar')}<span class="sr">Hide side menu</span></button><button class="btn ghost icon-btn menu-btn" id="menubtn" aria-label="Open menu" aria-controls="side" aria-expanded="false">${icon('menu')}</button><div class="title"><small id="pcat"></small><span id="ptitle"></span></div><div class="pray" id="pray" dir="rtl" lang="ar" hidden></div><button type="button" class="btn sm aitop" id="aitop" aria-controls="aidrawer" title="Ask B15 AI about what you are reading" hidden>${icon('spark')}<span>Ask AI</span></button><a class="btn sm contbtn" href="#/continue" id="contbtn" title="Continue: go back to the question you were on">${icon('play')}<span>Continue</span></a><a class="btn ghost icon-btn" href="#/search" id="searchbtn" aria-label="Search" title="Search everything (press /)">${icon('search')}</a><span class="pill block" id="bpill">${D.blockMeta().short}</span></header>
         <main id="main" tabindex="-1"></main>
         <footer class="site"><span>Made with <span class="heart" aria-label="love">♥</span> by A A · B15/11</span><span><a href="#/privacy">Privacy</a> · <a href="#/about">About</a> · <a href="#/settings">Settings</a></span></footer>
       </div>
     </div>
-    <div class="aifabw" id="aifabw" hidden><button type="button" class="aifab" id="aifab" aria-label="Ask B15 AI" aria-controls="aidrawer">${icon('spark')}<span>Ask B15 AI</span></button><button type="button" class="aifabx" id="aifabx" aria-label="Hide the Ask B15 AI button" title="Hide (a small AI tab stays at the edge)">${icon('x')}</button></div>
-    <button type="button" class="aifabmini" id="aifabmini" hidden aria-label="Show the Ask B15 AI button" title="Ask B15 AI">${icon('spark')}<span>AI</span></button>
     <aside class="aidrawer" id="aidrawer" aria-label="B15 AI" hidden><div class="aidhead"><b>${icon('spark')} B15 AI</b><span class="small muted" id="aidctx"></span><button type="button" class="btn ghost icon-btn" id="aidclose" aria-label="Close">${icon('x')}</button></div><div class="aidbody" id="aidbody"></div></aside>
-    <nav class="tabbar" aria-label="Quick sections">${NAV.filter((n) => n.tab).map((n) => html`<a href="#/${n.r}" data-r="${n.r}" data-cat="${n.cat}">${icon(n.i)}<span>${n.tab}</span></a>`)}<button type="button" id="morebtn" aria-controls="side">${icon('menu')}<span>More</span></button></nav>
+    <nav class="tabbar" aria-label="Quick sections">${NAV.filter((n) => n.tab).map((n) => html`<a href="#/${n.r}" data-r="${n.r}" data-cat="${n.cat}">${icon(n.i)}<span>${n.tab}</span></a>`)}<button type="button" id="aitab" aria-controls="aidrawer" data-cat="start" hidden>${icon('spark')}<span>Ask AI</span></button><button type="button" id="morebtn" aria-controls="side">${icon('menu')}<span>More</span></button></nav>
   </div>`);
   const side = $('#side'); const mb = $('#menubtn');
   const close = () => { side.classList.remove('open'); mb.setAttribute('aria-expanded', 'false'); document.querySelector('.scrim')?.remove(); };
@@ -401,7 +396,7 @@ async function route() {
     if (a.dataset.r === view || (view === 'lecture' && a.dataset.r === 'lectures')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   }
   paintNav();
-  aiFab(view, rest, free);
+  aiBtns(view, rest, free);
   contBtn(view, free);
   const main = $('#main'); if (!main) return;
   const navItem = NAV.find((n) => n.r === view);

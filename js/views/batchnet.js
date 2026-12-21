@@ -70,7 +70,7 @@ async function calendar(el, b) {
 async function suggest(el, b) {
   const lecs = b.lectures;
   const d = db(); let approved = [];
-  try { approved = d ? await d.query('', 'sug', ['st', 'ok'], { limit: 300 }) : []; } catch { approved = []; }
+  try { approved = d ? await d.query('', 'sug', ['st', 'ok'], { limit: 300 }) : []; approved = approved.filter((x) => x.key !== 'R!'); } catch { approved = []; }
   const L = ['A', 'B', 'C', 'D', 'E'];
   const draw = () => mount(el, html`<div class="phead"><h1>Suggest a question</h1><p class="muted">Write a question the way our doctors would ask it, from a lecture slide. The site's owner checks every one; approved questions are listed below for the whole batch.</p></div>
     <form class="card stack section" id="sf">

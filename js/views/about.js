@@ -19,7 +19,7 @@ export async function render(el) {
         <p>In this order: <b>1)</b> the lecture slides, <b>2)</b> the references the lecture and block book name (${b?.block.code || ''}: Gray’s, Moore, Robbins, Ganong, Katzung and others), <b>3)</b> other fully authoritative sources only.</p>
         <p class="small muted">When the bank’s printed key disagrees with the slides, the site says so (⚠ Bank key corrected) and explains why. Choices the bank never printed are marked ◆. Disputed items are marked ⚑. Grades and exam rules follow the block book.</p></section>
       <section class="card"><h2 style="margin-top:0">Found a mistake?</h2>
-        <p>Every question has a <b>Report a mistake</b> button under it. It writes a message with the question number, your correction and your proof, ready to send to the site owner. Fixes go live for everyone.</p></section>
+        <p>Every question has a <b>Report a mistake</b> button under it. It sends the question number, your correction and your proof straight to the site owner, without your name. Fixes go live for everyone.</p></section>
       <section class="card"><h2 style="margin-top:0">Built for everyone</h2>
         <p>Easy-read font, large text, high contrast, reduced motion, dark mode, full keyboard and screen-reader support. Set them in <a href="#/settings">Settings</a>.</p></section>
     </div>

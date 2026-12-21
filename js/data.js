@@ -35,8 +35,11 @@ export const blockMeta = (bid = currentBlockId()) => index.site.blocks.find((b) 
 export async function data(name, bid = currentBlockId()) {
   const id = manifest(bid)?.data[name];
   if (!id) return null;
-  return fetchJSON(id);
+  const d = await fetchJSON(id);
+  if (name === 'notes' && d && !tidied.has(d)) { tidied.add(d); for (const l of Object.values(d)) for (const s of l.slides || []) s.b = (s.b || []).map((x) => x.replace(/^[•–]\s+/, '')); }
+  return d;
 }
+const tidied = new WeakSet(); // study notes whose points had a second bullet mark typed in front, cleaned once
 /** Like data(), for a file the page cannot work without: a clear message instead of a crash. */
 export async function need(name, bid = currentBlockId()) {
   const d = await data(name, bid);

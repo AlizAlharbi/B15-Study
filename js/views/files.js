@@ -4,11 +4,12 @@ import * as D from '../data.js';
 import * as store from '../store.js';
 import { blobURL, fetchPlain } from '../crypto.js';
 import { makeZip } from '../zip.js';
-import { html, mount, icon, on, $, $$, fmtSize, toast, debounce, dialog } from '../ui.js';
+import { html, raw, mount, icon, on, $, $$, fmtSize, toast, debounce, dialog } from '../ui.js';
 import { emptyState, block, TYPE_COLOR } from './common.js';
 import * as S from '../slides.js';
 import { saveName, openURL, shareable, iosApp, isPdf } from '../filelink.js';
-import { lfMount, lfMatch } from '../lecfilter.js';
+import { lfMount, lfMatch, lfOn } from '../lecfilter.js';
+import { foldSections, currentWeek } from '../fold.js';
 
 const pretty = (n) => n.replace(/\.[^.]+$/, '').replace(/_/g, ' ');
 /** Files published or changed since this device last looked at the Files page. */
@@ -29,6 +30,7 @@ export async function render(el, params = []) {
   const themeOf = (f) => (THEME.exec(f.note || '') || [])[1] || '';
   // the lecture(s) a file belongs to, for the subject / exam filter ("4.01,4.02"; theme files count as EBM/PPD/CDT)
   const lfCode = (f) => themeOf(f) || f.lec || '';
+  const now = currentWeek(blk);
   const weekOf = (f) => { const w = f.week || Math.min(...(f.lec || '').split(',').map((c) => wk.get(c)).filter(Boolean)); return Number.isFinite(w) ? w : null; };
   mount(el, html`
     <header class="phead"><h1>Files</h1><p class="muted">${D.isFree() ? `${all.length} lecture and slide files. Tap one to preview it.` : `${all.length} study files: summaries, test banks, lab guides and the original papers. Tap one to preview it.`}</p></header>
@@ -77,10 +79,14 @@ export async function render(el, params = []) {
       const byW = new Map(); let any = false;
       for (const f of g) { const w = weekOf(f); if (Number.isFinite(w)) any = true; const k = THEME.test(f.note || f.name) ? 98 : Number.isFinite(w) ? w : 99; (byW.get(k) || byW.set(k, []).get(k)).push(f); }
       if (!any) return html`<div class="fgrid">${g.map(card)}</div>`;
-      return html`${[...byW].sort((x, y) => x[0] - y[0]).map(([w, fl]) => html`<div class="fweek"><h3>${w === 99 ? 'Other' : w === 98 ? 'EBM, CDT, PPD' : 'Week ' + w} <span class="muted small">${fl.length}</span>${selecting ? html` <button class="btn ghost sm" data-sw="${fl.map((f) => f.id).join(',')}">${fl.every((f) => sel.has(f.id)) ? 'Unselect week' : 'Select week'}</button>` : ''}</h3><div class="fgrid">${fl.sort((x, y) => (w === 98 ? (weekOf(x) || 0) - (weekOf(y) || 0) : 0) || (x.lec || x.note || x.name).localeCompare(y.lec || y.note || y.name, 'en', { numeric: true })).map(card)}</div></div>`)}`;
+      return html`${[...byW].sort((x, y) => x[0] - y[0]).map(([w, fl]) => html`<div class="fweek" ${byW.size > 2 ? raw(`data-fold="${w}"`) : ''}><h3>${w === 99 ? 'Other' : w === 98 ? 'EBM, CDT, PPD' : 'Week ' + w} <span class="muted small">${fl.length}</span>${selecting ? html` <button class="btn ghost sm" data-sw="${fl.map((f) => f.id).join(',')}">${fl.every((f) => sel.has(f.id)) ? 'Unselect week' : 'Select week'}</button>` : ''}</h3><div class="fgrid">${fl.sort((x, y) => (w === 98 ? (weekOf(x) || 0) - (weekOf(y) || 0) : 0) || (x.lec || x.note || x.name).localeCompare(y.lec || y.note || y.name, 'en', { numeric: true })).map(card)}</div></div>`)}`;
     };
-    mount(list, fs.length ? html`${[...groups].map(([, g]) => html`<section class="section"><div class="spread"><h2>${g[0].cat.replace(/_/g, ' ')} <span class="count-pill">${g.length}</span></h2>${selecting ? html`<button class="btn sm" data-sa="${g[0].order}">${g.every((f) => sel.has(f.id)) ? 'Unselect all' : 'Select all'}</button>` : ''}</div>
+    // "All" with nothing typed is the shelf: a few of each category (this week's first), the rest behind "Show all"
+    const shelf = !cat && !words.length && !selecting && !(blk && lfOn()); const N = innerWidth > 900 ? 6 : 4;
+    const few = (g) => { const a = g.filter((f) => fresh.has(f.id)); const w = g.filter((f) => now && weekOf(f) === now && !a.includes(f)); return [...a, ...w, ...g.filter((f) => !a.includes(f) && !w.includes(f))].slice(0, N); };
+    mount(list, fs.length ? html`${[...groups].map(([o, g]) => shelf && g.length > N + 1 ? html`<section class="section"><div class="spread"><h2>${g[0].cat.replace(/_/g, ' ')} <span class="count-pill">${g.length}</span></h2><button class="btn sm" data-more="${o}">Show all ${g.length}</button></div><div class="fgrid">${few(g).map(card)}</div></section>` : html`<section class="section"><div class="spread"><h2>${g[0].cat.replace(/_/g, ' ')} <span class="count-pill">${g.length}</span></h2>${selecting ? html`<button class="btn sm" data-sa="${g[0].order}">${g.every((f) => sel.has(f.id)) ? 'Unselect all' : 'Select all'}</button>` : ''}</div>
       ${body(g)}</section>`)}` : html`<p class="muted" style="margin-top:24px">No files match.</p>`);
+    list.classList.toggle('fold-all', !!words.length || !!wsel || selecting || !!(blk && lfOn())); if (cat) foldSections(list, { key: 'files' + cat, open: now });
     $$('img[data-t]', list).forEach((i) => io.observe(i));
     inSlides(words, fs.length);
     $('#zipbar', el).hidden = !selecting || !sel.size;
@@ -91,7 +97,9 @@ export async function render(el, params = []) {
   $('#fq', el).addEventListener('input', debounce((e) => { q = e.target.value; draw(); }, 150));
   on(el, 'click', '[data-sl]', (e, t) => { const h = slideHits[+t.dataset.sl]; if (h) preview(h.deck.f, null, { page: h.page, text: h.text, ocr: h.ocr }); });
   on(el, 'click', '[data-w]', (e, t) => { wsel = +t.dataset.w; draw(); });
-  on(el, 'click', '[data-c]', (e, t) => { cat = t.dataset.c; wsel = 0; $$('#cats .chip', el).forEach((c) => c.setAttribute('aria-pressed', String(c === t))); draw(); });
+  const pickCat = (c) => { cat = c; wsel = 0; $$('#cats .chip', el).forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.c === c))); draw(); };
+  on(el, 'click', '[data-c]', (e, t) => pickCat(t.dataset.c));
+  on(el, 'click', '[data-more]', (e, t) => { pickCat(t.dataset.more); $('#cats', el).scrollIntoView({ block: 'start' }); });
   on(el, 'click', '[data-f]', (e, t) => {
     if (!selecting) return preview(all.find((x) => x.id === t.dataset.f), t.querySelector('img')?.src);
     const id = t.dataset.f; if (sel.has(id)) sel.delete(id); else sel.add(id); const y = window.scrollY; draw(); window.scrollTo({ top: y });

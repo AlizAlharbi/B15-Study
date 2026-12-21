@@ -109,7 +109,7 @@ export function database(conf, token = () => null) {
     },
     /** Documents of one collection (under parent, a document path or '') where field == value. */
     async query(parent, coll, where, { limit = 200, order } = {}) {
-      const sq = { from: [{ collectionId: coll }], limit, ...(where ? { where: { fieldFilter: { field: { fieldPath: where[0] }, op: 'EQUAL', value: enc(where[1]) } } } : {}),
+      const sq = { from: [{ collectionId: coll }], limit, ...(where ? { where: { fieldFilter: { field: { fieldPath: where[0] }, op: where[2] || 'EQUAL', value: enc(where[1]) } } } : {}),
         ...(order ? { orderBy: [{ field: { fieldPath: order[0] }, direction: order[1] || 'DESCENDING' }] } : {}) };
       const r = await call('POST', `${parent ? '/' + parent : ''}:runQuery`, JSON.stringify({ structuredQuery: sq }));
       return (r || []).filter((x) => x.document).map((x) => ({ id: x.document.name.split('/').pop(), ...fromDoc(x.document), _ut: x.document.updateTime }));

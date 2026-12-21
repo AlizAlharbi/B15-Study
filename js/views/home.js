@@ -77,7 +77,7 @@ export async function render(el) {
       <div class="cd-label">${fwPast ? 'Final written exam' : 'Final written exam in'}</div>
       ${fwPast ? html`<div class="cd-done">${fwOver ? 'Done. Well done for getting through it.' : 'Today is the day. You’ve got this.'}</div>` : html`<div class="cd-boxes"><div><b id="cdD">–</b><span>days</span></div>${tm === 'days' ? '' : html`<div><b id="cdH">–</b><span>hours</span></div><div><b id="cdM">–</b><span>min</span></div><div><b id="cdS">–</b><span>sec</span></div>`}</div>`}
       <div class="cd-sub">${fmtDay(fw.date, { weekday: 'long', day: 'numeric', month: 'long' })} · time to be announced · <a href="#/settings" class="cd-hide">change or hide</a></div></div>` : ''}
-    <div class="bar" style="background:rgba(255,255,255,.22);max-width:520px" aria-label="Block progress ${prog}%"><i style="width:${prog}%;background:#fff"></i></div>
+    <div class="bar" style="background:rgba(255,255,255,.22);max-width:520px" role="img" aria-label="Block progress ${prog}%"><i style="width:${prog}%;background:#fff"></i></div>
     <p class="small" style="margin-top:6px">${prog}% of the block (${fmtDay(b.block.start, { day: 'numeric', month: 'short' })} – ${fmtDay(b.block.end, { day: 'numeric', month: 'short', year: 'numeric' })})</p>
     <div class="row" style="margin-top:14px">
       <a class="btn primary" href="#/exam">${icon('clock')} Start a timed exam</a>
