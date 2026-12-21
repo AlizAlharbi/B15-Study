@@ -23,6 +23,7 @@ import { block, aiQuestions, questions } from './common.js';
 import * as cont from '../cont.js';
 import { contStrip } from './continue.js';
 import { lfMount, lfApply } from '../lecfilter.js';
+import { foldSections, currentWeek } from '../fold.js';
 
 const KEY = (bid) => `teach:${bid}`;
 const RKEY = (bid) => `trev:${bid}`;
@@ -102,7 +103,7 @@ function unitHTML(u, { conf = false, primer = false } = {}) {
     return html`${confRow}<h2 class="teach-q">${q.stem}</h2>
       <div class="teach-ch">${u.order.map((L, i) => { const c = q.ch.find((x) => x[0] === L); const cls = done ? (L === q.key ? 'ok' : L === u.pick ? 'bad' : '') : ''; return html`<button class="teach-opt ${cls}" data-pick="${L}" ${done ? 'disabled' : ''}><span class="teach-k">${i + 1}</span>${c[1]}</button>`; })}</div>
       ${done ? (primer ? html`<div class="teach-why ${ok ? 'ok' : ''}"><b>${ok ? 'Good guess.' : 'Now you know what to look for.'}</b> Slide ${u.s.s} teaches this. Watch for it.</div>`
-        : html`<div class="teach-why ${ok ? 'ok' : 'bad'}"><b>${ok ? 'Right.' : 'Not quite.'}</b> ${q.why}${!ok && q.wrong?.[u.pick] ? html`<br><span class="small">Your choice: ${q.wrong[u.pick]}</span>` : ''}</div>${surprise}`) : ''}`;
+        : html`<div class="teach-why ${ok ? 'ok' : 'bad'}"><b>${ok ? 'Right.' : 'Not quite.'}</b> ${rich(q.why)}${!ok && q.wrong?.[u.pick] ? html`<br><span class="small">Your choice: ${rich(q.wrong[u.pick])}</span>` : ''}</div>${surprise}`) : ''}`;
   }
   if (u.kind === 'gap') {
     const g = u.g;
@@ -455,7 +456,7 @@ function chooser(el, b, lecs, notes, prog) {
   mount(el, html`<div class="phead"><h1>Teach me</h1><p class="muted">A lecture taught to you from its real slides, in short sections: guess first, learn one point at a time, explain it back, get checked straight away, recall it, fix what you missed, then review it on the days it is about to fade.</p></div>
     ${contStrip(bid, { here: '' })}
     ${inDeck ? html`<section class="card teach-due section ${due ? 'is-due' : ''}"><div>${icon('cal')}</div><div><b>${due ? `${due} slide${due === 1 ? '' : 's'} to review today` : 'Review: nothing due today'}</b><p class="small muted">${due ? 'A few minutes now keeps what you learnt from fading. Mixed across your lectures.' : `${inDeck} slides in your review deck.${nx ? ` Next review ${fmtDay(nx)}.` : ''}`}</p></div>${due ? html`<a class="btn primary" href="#/teach/review">Review now ${icon('right')}</a>` : ''}</section>` : ''}
-    <ol class="teach-how section"><li><b>Guess</b><span>A question before each section</span></li><li><b>Learn</b><span>The real slide, one point at a time</span></li><li><b>Check</b><span>A question on each slide straight away</span></li><li><b>Recall</b><span>Say the key points before you see them</span></li><li><b>Review</b><span>Missed slides again, then after 1, 3, 7… days</span></li></ol>
+    <ol class="teach-how section" tabindex="0" aria-label="How Teach me works"><li><b>Guess</b><span>A question before each section</span></li><li><b>Learn</b><span>The real slide, one point at a time</span></li><li><b>Check</b><span>A question on each slide straight away</span></li><li><b>Recall</b><span>Say the key points before you see them</span></li><li><b>Review</b><span>Missed slides again, then after 1, 3, 7… days</span></li></ol>
     <details class="hacks section teach-why-how"><summary>Why Teach me works this way</summary><ul>
       <li><b>Testing yourself and spreading study over days</b> are the two techniques rated most useful in the large review of study methods by Dunlosky and colleagues (Psychological Science in the Public Interest, 2013). Rereading and highlighting were rated low.</li>
       <li><b>Guessing before you learn</b>, even wrongly, makes the answer easier to remember once it is taught (the pretesting effect: Richland, Kornell and Kao, 2009; Kornell, Hays and Bjork, 2009).</li>
@@ -464,7 +465,7 @@ function chooser(el, b, lecs, notes, prog) {
       <li><b>“How sure are you?”</b> Mistakes you were sure about are the easiest to correct for good once you notice them (the hypercorrection effect: Butterfield and Metcalfe, 2001), so Teach me points them out.</li></ul></details>
     <div id="lfbar"></div><p class="muted section" data-lfempty hidden>No lecture matches this filter.</p>
     ${cont.length ? html`<section class="section" data-lfsec><h2>Carry on</h2><div class="tgrid">${cont.map(tile)}</div></section>` : ''}
-    ${weeks.map((w) => html`<section class="section" data-lfsec><h2>Week ${w}</h2><div class="tgrid">${lecs.filter((l) => l.week === w).map(tile)}</div></section>`)}
-    ${other.length ? html`<section class="section" data-lfsec><h2>Other lectures</h2><div class="tgrid">${other.map(tile)}</div></section>` : ''}`);
-  lfMount(el.querySelector('#lfbar'), b, lecs.map((l) => l.code), () => lfApply(el, b)); lfApply(el, b);
+    ${weeks.map((w) => html`<section class="section" data-lfsec data-fold="${w}"><h2>Week ${w}</h2><div class="tgrid">${lecs.filter((l) => l.week === w).map(tile)}</div></section>`)}
+    ${other.length ? html`<section class="section" data-lfsec data-fold="x"><h2>Other lectures</h2><div class="tgrid">${other.map(tile)}</div></section>` : ''}`);
+  lfMount(el.querySelector('#lfbar'), b, lecs.map((l) => l.code), () => lfApply(el, b)); foldSections(el, { key: 'teach', open: currentWeek(b) }); lfApply(el, b);
 }

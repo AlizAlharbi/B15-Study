@@ -148,6 +148,8 @@ export function lfApply(root, b, s = lfGet()) {
   let n = 0;
   for (const x of root.querySelectorAll('[data-lf]')) { const ok = lfMatch(b, x.dataset.lf, s); x.classList.toggle('lf-off', !ok); if (ok) n++; }
   for (const sec of root.querySelectorAll('[data-lfsec]')) sec.classList.toggle('lf-off', ![...sec.querySelectorAll('[data-lf]')].some((x) => !x.classList.contains('lf-off')));
+  root.classList.toggle('fold-lf', s.d.length > 0); // a subject is picked: open every folded week (fold.js)
+  for (const c of root.querySelectorAll('[data-lfsec] .foldn')) c.textContent = c.closest('[data-lfsec]').querySelectorAll('[data-lf]:not(.lf-off)').length;
   for (const e of root.querySelectorAll('[data-lfempty]')) e.hidden = n > 0 || !lfOn(s);
   return n;
 }

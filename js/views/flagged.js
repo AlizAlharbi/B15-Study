@@ -1,7 +1,7 @@
 // Flagged questions: only the questions the student flagged (the Flag button or the F key in the question bank,
 // the exams and the re-tests). They stay until the flag is taken off, here or in a quiz. Saved in store.js (flagged).
 import * as store from '../store.js';
-import { html, mount, icon, on, fmtDay, confirmBox, toast } from '../ui.js';
+import { html, rich, mount, icon, on, fmtDay, confirmBox, toast } from '../ui.js';
 import { block, allQuestions as questions, qFoot, reportMistake, emptyState, tierOf } from './common.js';
 import { runQuiz } from './quiz.js';
 
@@ -31,7 +31,7 @@ export async function render(el) {
           <div class="stack" style="gap:10px;margin-top:10px">${g.items.map((x) => { const q = x.q;
             return html`<details class="card mis"><summary><span class="mis-s">${q.stem}</span><span class="row small" style="margin-top:8px"><span class="pill warn">${icon('flag')} flagged${x.at ? ` ${fmtDay(x.at, { day: 'numeric', month: 'short' })}` : ''}</span>${q.ai ? html`<span class="pill aiq">✦ AI practice</span>` : html`<span class="pill ${tierOf(q.n)[1]}">asked ${q.n}× in exams</span>`}</span></summary>
               <div style="margin-top:12px">${q.ch.map((c) => html`<div class="${c[0] === q.key[0] && !q.short ? 'pill ok' : ''}" style="margin:4px 0;${c[0] === q.key[0] && !q.short ? 'display:block;border-radius:10px;padding:8px 10px' : 'padding:2px 10px'}"><b>${c[0]}.</b> ${c[1]}</div>`)}${q.short ? html`<p><b>Answer:</b> ${q.key}</p>` : ''}
-                <p class="small"><b>Why:</b> ${q.why || '—'}</p><p class="muted small">${q.papers.join(' · ')}</p>
+                <p class="small"><b>Why:</b> ${rich(q.why || '—')}</p><p class="muted small">${q.papers.join(' · ')}</p>
                 ${qFoot(q)}<p style="margin:10px 0 0"><button class="btn ghost sm" data-unflag="${q.id}">${icon('x')} Take the flag off</button></p></div></details>`; })}</div></section>`)}`
       : html`<div class="section">${emptyState('No flagged questions', 'Press Flag on a question in the question bank or an exam, and it shows up here.')}<p style="text-align:center"><a class="btn primary" href="#/practice">${icon('quiz')} Open the question bank</a></p></div>`}`);
   }

@@ -42,8 +42,8 @@ export async function feed(force = false) {
 let watching = 0;
 export function watchFeed() {
   if (watching) return;
-  const check = async () => {
-    const f = await feed(true).catch(() => null); if (!f?.ann) return;
+  const check = async (force) => {
+    const f = await feed(force).catch(() => null); if (!f?.ann) return;
     const seen = store.get('ui:annSeenIds', null); const ids = f.ann.map((a) => a.id);
     store.set('ui:annSeenIds', ids); if (!seen) return; // first look: nothing counts as new
     const fresh = f.ann.filter((a) => !seen.includes(a.id) && (!a.until || a.until >= localISO()));
@@ -54,7 +54,9 @@ export function watchFeed() {
       for (const a of fresh.slice(0, 3)) { const t = a.title || 'B15 Study'; const o = { body: a.text, tag: 'ann-' + a.id, icon: 'icons/icon-192.png' }; try { if (reg) await reg.showNotification(t, o); else new Notification(t, o); } catch { /* not allowed here */ } }
     }
   };
-  check(); watching = setInterval(check, 600000);
+  // the first look uses the copy kept from the last 10 minutes; a hidden page asks only when it may notify
+  const idle = () => document.hidden && !(store.settings().notify && 'Notification' in window && Notification.permission === 'granted');
+  check(false); watching = setInterval(() => { if (!idle()) check(true); }, 600000);
 }
 /** The "From the batch" card on Home: new announcements, open polls, calendar changes this week. */
 export async function homeCard() {
@@ -102,18 +104,41 @@ export function watchDuels() {
       try { const reg = await navigator.serviceWorker?.getRegistration?.(); const o = { body: 'Tap to play now', tag: 'duel', icon: 'icons/icon-192.png' }; if (reg) await reg.showNotification(`${v.n} challenged you`, o); else new Notification(`${v.n} challenged you`, o); } catch { /* not allowed */ }
     }
   };
-  setTimeout(check, 4000); duelWatch = setInterval(check, 20000);
+  // Each look is one database read, and the free plan has a daily limit for the whole batch: look every 20 s on the
+  // Challenge page, every 90 s elsewhere, not at all once nobody has touched the page for 5 minutes, and at once
+  // when the student comes back to it.
+  let touched = Date.now(); let lastLook = 0;
+  const look = () => { lastLook = Date.now(); check(); };
+  const awake = () => { const back = Date.now() - touched > 300000; touched = Date.now(); if (back && Date.now() - lastLook > 20000) look(); };
+  for (const ev of ['pointerdown', 'keydown', 'scroll']) addEventListener(ev, awake, { passive: true, capture: true });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { touched = Date.now(); if (Date.now() - lastLook > 20000) look(); } });
+  setTimeout(look, 4000);
+  duelWatch = setInterval(() => { if (Date.now() - touched > 300000) return; const gap = location.hash.startsWith('#/challenge') ? 19000 : 89000; if (Date.now() - lastLook >= gap) look(); }, 20000);
 }
 
 // ----- the shared Doctor's notes board: dn/<id> = { m, c: the note encrypted with the content key, t, k }.
 // k = sha256(p) where p is a secret only the writer's device knows; the writer removes a note by blanking it with p.
 const dnKey = async () => { const k = store.loadKey(); return k ? X.unb64(k) : null; };
-export async function boardList() {
+// The whole board is read once, then only what is newer (a full read again every 10 minutes, which also drops notes
+// their writer removed), so leaving the page open costs one read a time instead of one per note.
+let dnAll = null; let dnFull = 0;
+export async function boardList(full = false) {
   const d = db(); const key = await dnKey(); if (!d || !key) return null;
-  const rows = await d.list('dn').catch(() => null); if (!rows) return null;
-  const out = [];
-  for (const r of rows) { if (!r.c) continue; try { out.push({ id: r.id, t: r.t, ...(await X.unwrapJSON(key, r.c, 'dn')) }); } catch { /* not for this key */ } }
-  return out.sort((a, b) => b.t - a.t);
+  const whole = full || !dnAll || Date.now() - dnFull > 600000;
+  const newest = whole ? 0 : Math.max(0, ...[...dnAll.values()].map((n) => n.t || 0));
+  const rows = await (whole ? d.list('dn') : d.query('', 'dn', ['t', newest, 'GREATER_THAN'])).catch(() => null);
+  if (!rows) return dnAll && !whole ? [...dnAll.values()].sort((a, b) => b.t - a.t) : null;
+  if (whole) { dnAll = new Map(); dnFull = Date.now(); }
+  for (const r of rows) { if (!r.c) { dnAll.delete(r.id); continue; } try { dnAll.set(r.id, { id: r.id, t: r.t, ...(await X.unwrapJSON(key, r.c, 'dn')) }); } catch { /* not for this key */ } }
+  return [...dnAll.values()].sort((a, b) => b.t - a.t);
+}
+
+// ----- "Report a mistake": sent to the owner page ("Mistake reports"). It travels as a suggested question marked
+// with the key 'R!' (choice A = the word report, B = the question's number), so it needs no database rule of its own.
+export const REPORT = 'R!';
+export async function sendReport({ id, lec, stem, what, proof }) {
+  const h = await member(); const d = db(); if (!h || !d) throw Object.assign(new Error('offline'), { code: 'offline' });
+  await d.patch(`sug/${store.uid()}`, { m: h, n: '', lec: String(lec || '').slice(0, 30), stem: String(stem || '').slice(0, 1200), ch: { A: 'report', B: String(id).slice(0, 60) }, key: REPORT, why: String(what).slice(0, 1500), src: String(proof || '').slice(0, 200), st: 'new', t: Date.now() }, { pre: { exists: false } });
 }
 export async function boardAdd(note) {
   const h = await member(); const d = db(); const key = await dnKey(); if (!h || !d || !key) throw Object.assign(new Error('offline'), { code: 'offline' });

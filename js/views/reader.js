@@ -183,7 +183,8 @@ export async function render(el, rest) {
   on(el, 'click', '[data-night]', (e, t) => { ui.night = !ui.night; saveUI(); t.setAttribute('aria-pressed', ui.night); el.querySelector('.reader').classList.toggle('night', ui.night); });
   on(el, 'click', '[data-z]', (e, t) => { ui.zoom = Math.max(0.5, Math.min(3, ui.zoom * (+t.dataset.z > 0 ? 1.2 : 1 / 1.2))); saveUI(); relayout(); });
   let lt = null; const relayout = () => { clearTimeout(lt); lt = setTimeout(async () => { const top = currentPage(); await layout(); goPageQuiet(top); }, 120); };
-  const currentPage = () => { const y = pagesEl.getBoundingClientRect().top; for (const p of pages) { const r = p.d.getBoundingClientRect(); if (r.bottom > Math.max(80, y)) return +p.d.dataset.p; } return 1; };
+  // the page under the reader bar: goPage puts a page just below it, so the page counted must start there too
+  const currentPage = () => { const y = Math.max(el.querySelector('.rbar').getBoundingClientRect().bottom + 60, pagesEl.getBoundingClientRect().top); for (const p of pages) { const r = p.d.getBoundingClientRect(); if (r.bottom > y) return +p.d.dataset.p; } return pages.length || 1; };
   const goPageQuiet = (n) => $('#rp-' + n, el)?.scrollIntoView({ block: 'start' });
 
   // ---- the page number is also a box: type a page to go there. Where you were is kept for next time.

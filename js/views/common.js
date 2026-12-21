@@ -5,6 +5,8 @@ import { html, icon, dialog, shareOrCopy, toast, rich, mount } from '../ui.js';
 export const TYPE_COLOR = { Lecture: '#0E7C86', PBL: '#7C3AED', BCS: '#D9622B', CS: '#C2410C', CDS: '#B45309', Tutorial: '#475569', Physiology: '#2563EB', EBM: '#0369A1', PPD: '#BE185D', CDT: '#15803D', Intro: '#64748B', Exam: '#E11D48', Other: '#64748B', SDL: '#64748B', Mine: '#9333EA' };
 export const typeColor = (t) => TYPE_COLOR[t] || '#64748B';
 
+/** The small picture of a lecture slide, if there is one: sl_ (used by the bank) or ai_ (used by the AI questions). */
+export function slideImg(code, s) { const m = D.manifest()?.img || {}; const c = String(code).replace(/\./g, '-').replace(/\s/g, ''); return [`sl_${c}_${s}.webp`, `ai_${c}_${s}.webp`].find((n) => m[n]) || null; }
 export async function block() { return D.data('block'); }
 export async function questions() { return (await D.data('questions')) || []; }
 /** AI practice questions (aiq.json): written from the lecture slides in the doctors' style. Not past-paper questions. */
@@ -111,22 +113,28 @@ if (typeof document !== 'undefined' && !window.b15More) {
     box.hidden = false;
   });
 }
-/** "Report a mistake": writes a ready-to-send message for the site owner with the question, its number and the correction. Nothing is sent by the site. */
+/** "Report a mistake": sent straight to the owner page (net.js sendReport); with no connection it is copied instead,
+ *  ready to paste to the owner. No name or badge number goes with it. */
 export function reportMistake(q) {
   const key = q.short ? q.key : `${q.key[0]}. ${(q.ch.find((c) => c[0] === q.key[0]) || [, ''])[1]}`;
+  const KINDS = ['The answer is wrong', 'The explanation is wrong', 'A choice or the question is mistyped', 'It is in the wrong lecture', 'The picture is wrong', 'Something else'];
   const d = dialog(html`<div class="spread"><h2 style="margin:0">Report a mistake</h2><button class="btn ghost icon-btn" data-x aria-label="Close">${icon('x')}</button></div>
     <p class="small muted" style="margin:0">Question <b>${q.id}</b> · ${q.lec} · ${q.lecture}</p>
     <p class="small" style="margin:0;padding:10px 12px;border-radius:10px;background:var(--soft)">${q.stem}<br><b>Answer on the site:</b> ${key}</p>
     <form class="stack" id="rf">
-      <label class="field">What is wrong, and what is right?<textarea name="what" maxlength="1200" required placeholder="e.g. The answer should be B, not D."></textarea></label>
+      <label class="field">What kind of mistake?<select name="kind">${KINDS.map((k) => html`<option>${k}</option>`)}</select></label>
+      <label class="field">What should it be?<textarea name="what" maxlength="1200" required placeholder="e.g. The answer should be B, not D."></textarea></label>
       <label class="field">Proof (slide number, or book and page)<input name="proof" maxlength="200" placeholder="e.g. Hand lecture, slide 14"></label>
-      <p class="small muted" style="margin:0">This writes a message you send to the site owner yourself, in the batch group or privately. The site sends nothing.</p>
-      <div class="row end"><button type="button" class="btn" data-x>Cancel</button><button class="btn primary">${icon('share')} Copy or share the report</button></div></form>`, { className: 'fdlg' });
+      <p class="small muted" style="margin:0">It goes straight to the site owner, without your name.</p>
+      <div class="row end"><button type="button" class="btn" data-x>Cancel</button><button class="btn" type="submit" value="copy">${icon('share')} Copy it instead</button><button class="btn primary" type="submit" value="send">${icon('send')} Send</button></div></form>`, { className: 'fdlg' });
   d.querySelectorAll('[data-x]').forEach((b) => b.addEventListener('click', () => d.close()));
   d.querySelector('#rf').addEventListener('submit', async (e) => {
-    e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
-    if (!f.what.trim()) return toast('Write what is wrong first');
-    await shareOrCopy({ title: 'B15 Study · mistake report', copied: 'Report copied. Paste it to the site owner or in the batch group.', text: `B15 Study · mistake report\nQuestion ${q.id} · ${q.lec} · ${q.lecture}\n“${q.stem}”\nAnswer on the site: ${key}\n\nWhat is wrong: ${f.what.trim()}${f.proof.trim() ? `\nProof: ${f.proof.trim()}` : ''}` });
-    d.close();
+    e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); const what = f.what.trim(); const proof = f.proof.trim();
+    if (!what) return toast('Write what it should be first');
+    const copy = (copied) => shareOrCopy({ title: 'B15 Study · mistake report', copied, text: `B15 Study · mistake report\nQuestion ${q.id} · ${q.lec} · ${q.lecture}\n“${q.stem}”\nAnswer on the site: ${key}\n\n${f.kind}: ${what}${proof ? `\nProof: ${proof}` : ''}` });
+    if (e.submitter?.value === 'copy') { await copy('Report copied. Paste it to the site owner or in the batch group.'); return d.close(); }
+    const bt = e.submitter || d.querySelector('[value="send"]'); bt.disabled = true;
+    try { await (await import('../net.js')).sendReport({ id: q.id, lec: q.lec, stem: q.stem, what: `${f.kind}: ${what}`, proof }); toast('Sent to the site owner. Thank you!'); d.close(); }
+    catch { bt.disabled = false; await copy('Could not send it just now, so it is copied. Paste it to the site owner or in the batch group.'); d.close(); }
   });
 }

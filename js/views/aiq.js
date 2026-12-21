@@ -8,6 +8,7 @@ import { runQuiz } from './quiz.js';
 import { continueOrder } from '../cont.js';
 import { contStrip } from './continue.js';
 import { lfMount, lfApply, lfMatch, lfOn, lfText } from '../lecfilter.js';
+import { foldSections, currentWeek } from '../fold.js';
 
 export const AI_DISCLAIMER = 'These questions were written by AI from the lecture slides, to copy the way our doctors ask. They are not past exam questions and they will not be the same as the exam. Each answer was checked against the slide it came from, and that slide is shown with the answer. If something looks wrong, trust the slide and press “Report a mistake”.';
 
@@ -25,7 +26,7 @@ export async function render(el, params) {
   const weekOf = new Map(b.lectures.map((l) => [l.code, l.week]));
   const wkOf = (c) => (OTHER.test(c) ? 'other' : weekOf.get(String(c).split('+')[0].trim()) ?? 'other');
   const weeks = [...new Set(tps.map((t) => wkOf(t.code)))].sort((x, y) => (x === 'other') - (y === 'other') || x - y);
-  const weekNow = (() => { const today = new Date().toISOString().slice(0, 10); const L = b.lectures.filter((l) => l.date && l.date <= today).sort((x, y) => (x.date < y.date ? 1 : -1)); return L[0]?.week || null; })();
+  const weekNow = currentWeek(b);
   let find = '';
   const card = (t, qst) => { const done = qs.filter((q) => q.lec === t.code && qst[q.id]?.a); const sel = cfg.sel.includes(t.code); const a2 = done.length >= 3 ? done.filter((q) => !qst[q.id].wrongLast).length / done.length : null;
     return html`<button class="pqcard" data-t="${t.code}" data-lf="${t.code}" aria-pressed="${sel}" data-k="${(t.code + ' ' + t.title).toLowerCase()}"><span class="row" style="gap:6px"><span class="pill block">${t.code}</span>${a2 != null ? html`<span class="pqacc ${a2 >= 0.8 ? 'g' : a2 >= 0.6 ? 'a' : 'r'}">${Math.round(a2 * 100)}%</span>` : ''}</span>
@@ -55,7 +56,7 @@ export async function render(el, params) {
         <div class="spread"><h2 style="margin:0">Or build your own · 1 · Lectures</h2><div class="row"><input class="pqfind" type="search" placeholder="Find a lecture" value="${find}" aria-label="Find a lecture"><button class="btn sm" data-none>Clear</button></div></div>
         <div id="lfbar"></div>
         ${weeks.map((w) => { const ts = tps.filter((t) => wkOf(t.code) === w); const all = ts.every((t) => cfg.sel.includes(t.code));
-          return html`<div class="pqweek" data-lfsec><div class="spread"><h3>${w === 'other' ? 'EBM, CDT, PPD' : `Week ${w}`}${w === weekNow ? html` <span class="pill info">this week</span>` : ''}</h3><button class="btn sm" data-wsel="${w}" aria-pressed="${all}">${all ? 'Unselect week' : 'Select week'}</button></div><div class="pqgrid">${ts.map((t) => card(t, qst))}</div></div>`; })}
+          return html`<div class="pqweek" data-lfsec data-fold="${w}"><div class="spread"><h3>${w === 'other' ? 'EBM, CDT, PPD' : `Week ${w}`}${w === weekNow ? html` <span class="pill info">this week</span>` : ''}</h3><button class="btn sm" data-wsel="${w}" aria-pressed="${all}">${all ? 'Unselect week' : 'Select week'}</button></div><div class="pqgrid">${ts.map((t) => card(t, qst))}</div></div>`; })}
         <h2 style="margin:8px 0 0">2 · Which questions</h2>
         <div class="chips">${[['all', 'All'], ['new', 'Not done yet'], ['missed', 'Missed last time'], ['star', 'Starred']].map(([k, t]) => html`<button class="chip" data-f="${k}" aria-pressed="${cfg.filter === k}">${t}</button>`)}</div>
         <div class="row"><label class="field" style="max-width:180px">How many<select id="cnt">${[10, 20, 30, 50, 100, 0].map((n) => html`<option value="${n}" ${cfg.count === n ? 'selected' : ''}>${n || 'All'}</option>`)}</select></label>
@@ -63,9 +64,10 @@ export async function render(el, params) {
       </section>
       <div class="pqbar"><span><b>${p.length}</b> questions match <span class="muted small">· ${cfg.sel.length ? `${cfg.sel.length} lecture${cfg.sel.length > 1 ? 's' : ''}` : lfOn() ? 'all shown lectures' : 'all lectures'}${lfOn() ? ` · ${lfText(b)}` : ''}</span></span><button class="btn primary" data-start ${p.length ? '' : 'disabled'}>${icon('play')} Start<span class="pqlong"> tutor mode</span></button></div>`);
     lfMount(el.querySelector('#lfbar'), b, tps.map((t) => t.code), () => setup());
+    foldSections(el, { key: 'aiq', open: weekNow });
     filt();
   }
-  function filt() { for (const c of el.querySelectorAll('.pqcard')) c.hidden = !!find && !c.dataset.k.includes(find); for (const w of el.querySelectorAll('.pqweek')) w.hidden = ![...w.querySelectorAll('.pqcard')].some((c) => !c.hidden); lfApply(el, b); }
+  function filt() { for (const c of el.querySelectorAll('.pqcard')) c.hidden = !!find && !c.dataset.k.includes(find); for (const w of el.querySelectorAll('.pqweek')) w.hidden = ![...w.querySelectorAll('.pqcard')].some((c) => !c.hidden); el.classList.toggle('fold-all', !!find); lfApply(el, b); }
   function startList(list, title) { const box = document.createElement('div'); el.replaceChildren(box); stop?.(); stop = runQuiz(box, { bid, qs: list, mode: 'tutor', title, onExit: () => { stop?.(); stop = null; setup(); }, onRetry: (w) => startList(w, 'Retry missed questions') }); }
   function start(carry = false) {
     if (!carry) store.set('aiq:cfg', { ...cfg, sel: pre ? saved.sel : cfg.sel });

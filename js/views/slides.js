@@ -2,7 +2,7 @@
 // stations with their answers, and a timed simulator built from both.
 import * as D from '../data.js';
 import * as store from '../store.js';
-import { html, mount, icon, on, shuffle, $, toast } from '../ui.js';
+import { html, rich, mount, icon, on, shuffle, $, toast } from '../ui.js';
 import { block } from './common.js';
 import { openViewer } from './viewer.js';
 import { runStations } from './ospesim.js';
@@ -46,7 +46,7 @@ export async function render(el) {
         ${s.stem ? html`<p style="margin:12px 0 0">${s.stem}</p>` : ''}
         ${s.img.length ? html`<div class="simimgs">${s.img.map((im, j) => html`<button class="qimg" data-sz="${s.id}:${j}" aria-label="Enlarge picture ${j + 1}"><img data-img="${im}" alt="Station picture ${j + 1}"></button>`)}</div>` : ''}
         ${s.qs.map((q, j) => { const mk = m[`${s.id}:${j}`]; return html`<div class="qrow"><p style="margin:0 0 8px"><b>${q.q}</b></p>
-          <details><summary class="btn sm" style="display:inline-flex">${icon('eye')} Show answer</summary><div class="note ok" style="margin-top:8px"><b>${q.a}</b>${q.why ? html`<div class="small" style="margin-top:4px">${q.why}</div>` : ''}</div>
+          <details><summary class="btn sm" style="display:inline-flex">${icon('eye')} Show answer</summary><div class="note ok" style="margin-top:8px"><b>${q.a}</b>${q.why ? html`<div class="small" style="margin-top:4px">${rich(q.why)}</div>` : ''}</div>
             <div class="row" style="margin-top:8px"><button class="btn sm ${mk === 1 ? 'primary' : ''}" data-mk="${s.id}:${j}:1">${icon('check')} I got it</button><button class="btn sm ${mk === 0 ? 'danger' : ''}" data-mk="${s.id}:${j}:0">${icon('x')} I missed it</button></div></details></div>`; })}
       </article>`)}</div>`);
     D.hydrate(tb);

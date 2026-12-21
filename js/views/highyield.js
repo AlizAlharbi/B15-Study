@@ -9,7 +9,8 @@ import { html, mount, icon, on, rich, pct } from '../ui.js';
 import { block, questions, tierOf, emptyState } from './common.js';
 import * as D from '../data.js';
 import { codesMatch } from './lectures.js';
-import { lfMount, lfMatch } from '../lecfilter.js';
+import { lfMount, lfMatch, lfOn } from '../lecfilter.js';
+import { foldSections, currentWeek } from '../fold.js';
 
 const SKIP = /objectives|outline|what this lecture covers|learning outcomes|references?$|thank|questions\??$/i;
 const ansOf = (q) => (q.short ? q.key : `${q.key[0]}. ${(q.ch.find((c) => c[0] === q.key[0]) || [, ''])[1]}`);
@@ -48,9 +49,10 @@ export async function render(el, params) {
     const m = (l) => (!f || lname(l).toLowerCase().includes(f)) && lfMatch(b, l.code);
     const L = list.filter(m);
     let body;
-    if (sort === 'week') { const ws = [...new Set(L.map((l) => l.week || 0))].sort((x, y) => (x || 99) - (y || 99)); body = html`${ws.map((w) => html`<h2 class="hywk">${w ? `Week ${w}` : 'Other'}</h2><div class="hylist">${L.filter((l) => (l.week || 0) === w).sort((x, y) => y.occ - x.occ).map(row)}</div>`)}`; }
+    if (sort === 'week') { const ws = [...new Set(L.map((l) => l.week || 0))].sort((x, y) => (x || 99) - (y || 99)); body = html`${ws.map((w) => html`<section class="section" data-fold="${w}"><h2>${w ? `Week ${w}` : 'Other'}</h2><div class="hylist">${L.filter((l) => (l.week || 0) === w).sort((x, y) => y.occ - x.occ).map(row)}</div></section>`)}`; }
     else body = html`<div class="hylist">${L.map((l) => row(l, list.indexOf(l)))}</div>`;
-    mount(el.querySelector('#hyl'), L.length ? body : html`<p class="muted">Nothing matches.</p>`);
+    const box = mount(el.querySelector('#hyl'), L.length ? body : html`<p class="muted">Nothing matches.</p>`);
+    box.classList.toggle('fold-all', !!f || lfOn()); if (sort === 'week') foldSections(box, { key: 'highyield', open: currentWeek(b) });
   };
   mount(el, html`<header class="phead"><h1>High-yield</h1><p class="muted" style="max-width:72ch">The last-night view: what past exams asked again and again, the one line to remember from every slide, memory hacks, look-alikes and key numbers.</p></header>
     <div class="hyhero section"><div><b>${allRep.length}</b><span>repeated questions</span></div><div><b>${allRep.filter((q) => q.n >= 3).length}</b><span>asked 3 times or more</span></div><div><b>${weak.length}</b><span>you missed</span></div>

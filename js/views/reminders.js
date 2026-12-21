@@ -3,6 +3,7 @@
 import * as store from '../store.js';
 import { html, icon, localISO, daysBetween } from '../ui.js';
 import { dueCount } from './flashcards.js';
+import { dueCount as teachDue } from './teach.js';
 import { codesMatch } from './lectures.js';
 
 export async function card(b, qs) {
@@ -12,6 +13,7 @@ export async function card(b, qs) {
   if (!store.getMap('qotd', bid)[today]) items.push(['bolt', 'Answer today’s question of the day', '#/qotd']);
   if (misDue) items.push(['redo', `Re-test ${misDue} mistake${misDue > 1 ? 's' : ''} due today`, '#/mistakes/review']);
   if (due) items.push(['cards', `Review ${due} flashcard${due > 1 ? 's' : ''} due`, '#/flashcards']);
+  const slides = teachDue(bid); if (slides) items.push(['present', `Review ${slides} slide${slides > 1 ? 's' : ''} from Teach me`, '#/teach/review']);
   // smart reminders: studied lectures you have not practised for 10+ days (from the last time you answered one of its questions)
   const qst = store.qstat(bid); const ck = store.get(`check:${bid}`, {});
   const stale = b.lectures.filter((l) => l.date && ck[l.code]?.s).map((l) => {

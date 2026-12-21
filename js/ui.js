@@ -162,3 +162,9 @@ export function shuffle(a, seed) {
 }
 function mulberry(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 export function debounce(fn, ms = 250) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+
+// Phones show two lines of a page's intro (css: "phones get to the tool sooner"); a tap on it opens the rest.
+if (typeof document !== 'undefined') document.addEventListener('click', (e) => {
+  const p = e.target.closest?.('.phead > p, .view > h1:first-child + p.muted');
+  if (p && !e.target.closest('a, button')) p.classList.toggle('open');
+});

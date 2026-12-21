@@ -2,7 +2,7 @@
 // station that moves on by itself (like the real exam), typed answers, then self-marking against the key.
 import * as D from '../data.js';
 import * as store from '../store.js';
-import { html, mount, icon, on, fmtTime, $, toast } from '../ui.js';
+import { html, rich, mount, icon, on, fmtTime, $, toast } from '../ui.js';
 import { openViewer } from './viewer.js';
 
 /** stations: [{ img: [names], note, src, tag, qs: [{ q, a, why, ch? }] }] */
@@ -37,7 +37,7 @@ export function runStations(el, stations, { secs = 120, bid, title = 'OSPE', onD
     mount(box, html`<h1>Mark yourself</h1><p class="muted">Compare with the key. Be strict: in the real exam a wrong structure name or side is wrong.</p>
       <div class="stack">${stations.map((s, si) => html`<article class="card"><div class="spread"><b>Station ${si + 1}${s.tag ? ` · ${s.tag}` : ''}</b><span class="muted small">${s.src || ''}</span></div>
         ${s.img.length ? html`<div class="simimgs small">${s.img.map((im) => html`<img data-img="${im}" alt="">`)}</div>` : ''}
-        ${s.qs.map((q, j) => html`<div style="padding:12px 0;border-top:1px solid var(--line)"><p style="margin:0">${q.q}</p><p style="margin:4px 0" class="small">You wrote: <b>${typed[si + ':' + j] || '—'}</b></p><div class="note ok small"><b>${q.a}</b>${q.why ? html`<br>${q.why}` : ''}</div>
+        ${s.qs.map((q, j) => html`<div style="padding:12px 0;border-top:1px solid var(--line)"><p style="margin:0">${q.q}</p><p style="margin:4px 0" class="small">You wrote: <b>${typed[si + ':' + j] || '—'}</b></p><div class="note ok small"><b>${q.a}</b>${q.why ? html`<br>${rich(q.why)}` : ''}</div>
           <div class="row" style="margin-top:8px"><button class="btn sm" data-sm="${si}:${j}:1">${icon('check')} Right</button><button class="btn sm" data-sm="${si}:${j}:0">${icon('x')} Wrong</button></div></div>`)}</article>`)}</div>
       <div class="card section spread" style="position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));z-index:5"><b id="score">0 / ${total}</b><div class="row"><button class="btn primary" data-save>Save result</button><button class="btn" data-quit>Back</button></div></div>`);
     D.hydrate(box);
