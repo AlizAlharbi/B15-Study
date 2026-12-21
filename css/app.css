@@ -2214,3 +2214,40 @@ body.in-hall .top .aitop { display: none; }
 .nvroots { color: color-mix(in srgb, var(--k) 65%, var(--ink)); } .ex.next .ex-d span { color: inherit; }
 :root[data-theme="dark"] :is(.ftag, .cmpn) { color: color-mix(in srgb, var(--c, var(--k, var(--muted))) 55%, #fff); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) :is(.ftag, .cmpn) { color: color-mix(in srgb, var(--c, var(--k, var(--muted))) 55%, #fff); } }
+
+/* ---- 21 Dec: question screen. A thin progress line, one-row header, the buttons always in reach, the reason in view. */
+.qprog { height: 4px; border-radius: 4px; background: var(--soft); overflow: hidden; margin-bottom: 12px; } .qprog i { display: block; height: 100%; background: var(--cat); border-radius: 4px; transition: width .3s var(--ease); }
+.qhead { margin-bottom: 12px; }
+.opt.wrong[aria-pressed="true"] { border-color: var(--bad); background: var(--bad-bg); } .opt.wrong[aria-pressed="true"] .l { background: var(--bad); }
+.opt.right[aria-pressed="true"] { border-color: var(--ok); background: var(--ok-bg); } .opt.right[aria-pressed="true"] .l { background: var(--ok); }
+.view .why { scroll-margin-bottom: 170px; scroll-margin-top: calc(var(--toph, 64px) + 12px); }
+.qpick { margin-top: 10px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--bad) 30%, transparent); }
+details.qnote > summary { cursor: pointer; font-weight: 600; min-height: 36px; display: flex; align-items: center; gap: 8px; list-style: none; color: var(--muted); } details.qnote > summary::-webkit-details-marker { display: none; } details.qnote[open] > summary { color: var(--ink); }
+.qbar { position: sticky; bottom: 0; z-index: 9; margin-top: 14px; padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 22%); }
+@media (max-width: 900px) { .qbar { bottom: calc(60px + env(safe-area-inset-bottom)); padding-bottom: 10px; } body.in-hall .qbar { bottom: 0; } }
+@media (hover: none) { .qkeys { display: none; } }
+@media (max-width: 640px) {
+  .qhead { flex-wrap: nowrap; gap: 8px; margin-bottom: 10px; } .qhead > .row { flex-wrap: nowrap; gap: 6px; } .qhead .qhl { display: none; } .qhead b { white-space: nowrap; }
+  .view > h1:first-child:has(+ .qprog) { font-size: 1.15rem; margin-bottom: 8px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+  .qbar .qhl { display: none; } .qbar [data-next] { flex: 1; } .qbar [data-reveal], .qbar [data-askai] { padding-inline: 10px; }
+  .opt { padding: 11px 12px; min-height: 54px; }
+}
+/* phones and iPads: messages show under the top bar, never over the answers or the Next button */
+@media (max-width: 900px) { .toasts { bottom: auto; top: calc(var(--toph, 64px) + 8px); } }
+
+@media (max-width: 640px) { .view h1 { font-size: 1.75rem; } .view .hero h1 { font-size: 2.1rem; } .foldrow.spread { flex-wrap: nowrap; } }
+/* a count pill inside a folding title keeps its size */
+.foldh .count-pill, .foldh .pill { font-family: var(--font); letter-spacing: 0; }
+.nday[data-fold] { border-top: 0; }
+/* small tidy-ups found on the walk through every page */
+a.chip { text-decoration: none; display: inline-flex; align-items: center; gap: 4px; } a.chip.on { color: var(--on); }
+.pqstats:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, 1fr); }
+.foldh .tndot { margin-inline-end: 8px; }
+@media (max-width: 640px) {
+  .pqstats > * { padding: 12px; } .pqstats b { font-size: 1.35rem; } .pqstats span { font-size: .78rem; }
+  .grid.stats:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, 1fr); }
+  .grid.stats:has(> :nth-child(3):last-child) > .card { grid-column: auto; border-top: 0; padding: 14px 10px 14px 0; } .grid.stats:has(> :nth-child(3):last-child) > .card + .card { border-left: 1px solid var(--line); padding-left: 12px; }
+  .grid.stats:has(> :nth-child(3):last-child) .stat b { font-size: 1.6rem; }
+  .view > h1 + p.muted:not(.open):not(.small) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-bottom: 14px; }
+  .foldrow [data-m3dph] .btn { white-space: nowrap; padding-inline: 10px; font-size: .8rem; }
+}

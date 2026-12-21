@@ -53,7 +53,7 @@ async function moreHTML(q) {
       ${e.img ? html`<button class="slidepic" data-slidepic="${q.id}" aria-label="Open slide ${e.s} full screen"><img data-img="${e.img}" alt="Slide ${e.s} of ${q.lecture}"><span>${icon('zoom')} Slide ${e.s}</span></button>` : ''}
       ${slide ? html`<div class="slidenote rich"><p style="margin:0 0 6px"><b>Slide ${slide.s} · ${rich(slide.t)}</b></p>
         <ul>${slide.b.map((x) => html`<li>${rich(x.replace(/^[•–]\s*/, ''))}</li>`)}</ul>
-        ${slide.table ? html`<div class="scroll"><table><thead><tr>${slide.table[0].map((c) => html`<th>${rich(c)}</th>`)}</tr></thead><tbody>${slide.table[1].map((r) => html`<tr>${r.map((c) => html`<td>${rich(c)}</td>`)}</tr>`)}</tbody></table></div>` : ''}
+        ${slide.table ? html`<div class="scroll" tabindex="0"><table><thead><tr>${slide.table[0].map((c) => html`<th>${rich(c)}</th>`)}</tr></thead><tbody>${slide.table[1].map((r) => html`<tr>${r.map((c) => html`<td>${rich(c)}</td>`)}</tr>`)}</tbody></table></div>` : ''}
         ${slide.one ? html`<p class="small"><b>In one line:</b> ${rich(slide.one)}</p>` : ''}
         ${slide.hack ? html`<div class="hack small"><b>Memory hack:</b> ${rich(slide.hack)}</div>` : ''}
         ${slide.clin ? html`<div class="clin small" style="margin-top:8px"><b>Clinical link:</b> ${rich(slide.clin)}</div>` : ''}</div>` : ''}`
