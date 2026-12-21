@@ -2099,3 +2099,14 @@ body.sbig-on main.fade-in, body.sbig-on .main > main { transform: none !importan
 .teach-due > div:nth-child(2) { flex: 1; } .teach-due p { margin: 2px 0 0; }
 @media (max-width: 560px) { .teach-due { flex-wrap: wrap; } .teach-due .btn { width: 100%; justify-content: center; } }
 .teach-why-how ul { line-height: 1.6; display: grid; gap: 6px; }
+/* picture viewer (21 Dec): the zoomed picture scrolls natively, so it moves with one finger on iPhone too */
+.viewer .vbox { position: relative; min-height: 0; overflow: hidden; }
+.viewer .vbox .stage { position: absolute; inset: 0; display: block; place-items: normal; justify-items: start; align-content: normal; overflow: auto; touch-action: pan-x pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.viewer .vbox .stage::-webkit-scrollbar { display: none; }
+.viewer .vwrap { width: 100%; height: 100%; }
+.viewer .vwrap img { display: block; width: 100%; height: 100%; max-width: none; max-height: none; object-fit: contain; transform: none; touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; }
+.viewer .vbox .stage.zoomed { cursor: grab; }
+.viewer .vnav { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(0,0,0,.45); color: #fff; border: 0; }
+.viewer .vhelp { color: rgba(255,255,255,.55); }
+@media (hover: hover) { .viewer .vhelp { display: none; } }
+.viewer .vbox .stage.loading::after { content: 'Loading the picture…'; position: absolute; inset: auto 0 50% 0; text-align: center; color: rgba(255,255,255,.75); font-size: .9rem; }
