@@ -165,6 +165,6 @@ export function debounce(fn, ms = 250) { let t; return (...a) => { clearTimeout(
 
 // Phones show two lines of a page's intro (css: "phones get to the tool sooner"); a tap on it opens the rest.
 if (typeof document !== 'undefined') document.addEventListener('click', (e) => {
-  const p = e.target.closest?.('.phead > p, .view > h1 + p.muted:not(.small)');
+  const p = e.target.closest?.('.phead > p, .specintro, .view > h1 + p.muted:not(.small)');
   if (p && !e.target.closest('a, button')) p.classList.toggle('open');
 });

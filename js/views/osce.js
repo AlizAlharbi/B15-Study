@@ -334,7 +334,8 @@ export async function render(el, params = []) {
     el.ondragover = (e) => e.preventDefault();
     el.ondrop = (e) => { e.preventDefault(); const t = e.target.closest('[data-j]'); if (t == null || drag == null) return; const [m] = list.splice(drag, 1); list.splice(+t.dataset.j, 0, m); checked = false; draw(); };
   }
-  if (params[0] === 'tests') tests(); else home();
+  const named = exams.findIndex((x) => x.name.toLowerCase() === String(params[0] || '').toLowerCase());
+  if (params[0] === 'tests') tests(); else if (named >= 0) (GUIDE && gx(exams[named]).about ? guide : learn)(named); else home();
   el.addEventListener('click', (e) => {
     const sb = e.target.closest('[data-src]'); if (sb) { e.stopPropagation(); e.preventDefault(); openSrc(sb.dataset.src); return; }
     if (e.target.closest('[data-tests]')) { circ = null; el.onclick = el.oninput = el.ondragstart = el.ondrop = el.ondragover = null; tests(); window.scrollTo({ top: 0 }); return; }

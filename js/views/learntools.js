@@ -26,7 +26,6 @@ export async function render(el, rest, ctx) {
   if (v === 'dermatomes') return derm(el, await D.need('derm'), await D.data('dermmap').catch(() => null), bid);
   if (v === 'labvalues') return labs(el, await D.need('labvalues'));
   if (v === 'pathways') return pathways(el, await D.need('pathways'), rest?.[0], bid);
-  if (v === 'compare') return compare(el, await D.need('notes'), b, title);
   if (v === 'mindmap') return mindmap(el, await D.need('notes'), b, rest?.[0]);
 }
 
