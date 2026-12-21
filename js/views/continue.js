@@ -9,7 +9,7 @@ import * as cont from '../cont.js';
 import { html, mount, icon } from '../ui.js';
 import { block, questions, allQuestions, emptyState } from './common.js';
 import { runQuiz } from './quiz.js';
-import { buildPlan } from './plan.js';
+import { buildPlan } from '../planner.js';
 import { codesMatch } from './lectures.js';
 
 export async function render(el) {

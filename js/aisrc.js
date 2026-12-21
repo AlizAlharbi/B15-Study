@@ -30,7 +30,7 @@ Home: what is on now and coming up, the countdown to the final written exam, and
 News: every new file and every question that was added or changed.
 Search: one box for lectures, the words inside every slide, past questions, study notes, files and photos.
 B15 AI: this assistant.
-Study plan: a day-by-day plan up to the exam, built from the lecture checklist.
+Study plan: a day-by-day plan up to the exam, built from the lecture checklist. Everything in it can be changed: drag a lecture to another day or use its ⋯ button, days off, how many lectures a day holds, own tasks, left-out lectures, filters by subject, exam and week.
 Schedule: the block's calendar, week by week, with times, rooms and lecturers.
 Lecture checklist: tick each lecture as Studied and Revised.
 Lectures & notes: every lecture with its study notes, slides, margins file, past questions and the student's own doctor's notes.
