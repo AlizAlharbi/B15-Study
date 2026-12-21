@@ -4,7 +4,7 @@ import * as sync from '../sync.js';
 import { html, mount, icon, localISO, fmtDay, daysBetween, parseDay, pct } from '../ui.js';
 import { block, questions, typeColor } from './common.js';
 import { dueCount } from './flashcards.js';
-import { buildPlan } from './plan.js';
+import { buildPlan } from '../planner.js';
 import { contStrip } from './continue.js';
 import { collect as newsList, iconOf as newsIcon } from './news.js';
 import { on } from '../ui.js';
@@ -12,6 +12,14 @@ import { on } from '../ui.js';
 import { NAV_LIST, favs, CATS } from '../app.js';
 // "Where to go": one tile per group of the menu, opening All tools at that group.
 const GO = [['learn', 'book', 'Learn', 'Lectures, notes, high-yield, flashcards'], ['test', 'quiz', 'Test yourself', 'Question bank, AI questions, exams'], ['review', 'redo', 'Fix my mistakes', 'Wrong and flagged questions'], ['anat', 'nerve', 'Anatomy tools', 'Nerves, dermatomes, 3D'], ['ospe', 'bone', 'OSPE', 'Stations, slides, atlas'], ['osce', 'steth', 'OSCE & CRE', 'Trainer, clinical skills, CRE'], ['plan', 'flag', 'Plan', 'Study plan, schedule, exam day'], ['batch', 'users', 'The batch', 'Challenge, live quiz, notes']];
+
+/** Today's line of the study plan: lectures and own tasks, or a day off. */
+function planCard(d) {
+  const nl = d.lecs.length + d.done.length; const nt = d.tasks.length; const done = d.items.filter((x) => x.done).length; const n = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`;
+  const verb = d.items.some((x) => x.k === 's') ? 'study' : 'revise';
+  const head = [nl ? `${verb} ${n(nl, 'lecture')}` : '', nt ? n(nt, 'task') : ''].filter(Boolean).join(' + ') || (d.kind === 'off' ? 'day off' : 'nothing left');
+  return html`<a class="card link plan-today" href="#/plan"><span class="sres-i">${icon('flag')}</span><span class="sres-t"><b>Today’s plan · ${head}${done ? ` · ${done} done` : ''}</b><span class="small muted">${d.items.slice(0, 4).map((x) => (x.l ? `${x.l.code} ${x.l.title}` : x.t.t)).join(' · ') || (d.kind === 'off' ? 'Enjoy the rest.' : 'Nothing left for today: questions or rest.')}${d.items.length > 4 ? ' …' : ''}</span></span><span class="btn sm">Open plan</span></a>`;
+}
 
 export async function render(el) {
   const [b, qs] = await Promise.all([block(), questions()]);
@@ -96,7 +104,7 @@ export async function render(el) {
         <small class="muted">${goal.met ? 'Anything more today is a bonus.' : `${[goal.gq > goal.q ? `${goal.gq - goal.q} questions` : '', goal.gf > goal.f ? `${goal.gf - goal.f} flashcards` : ''].filter(Boolean).join(' and ')} to go.`} <a href="#/settings/goal">Change the goal</a></small></div>
       <span class="row" style="flex:none">${misDue ? html`<a class="btn sm" href="#/mistakes">${icon('redo')} ${misDue} ${misDue === 1 ? 'mistake' : 'mistakes'} to re-test</a>` : ''}<a class="btn sm primary" href="#/practice">${icon('quiz')} Questions</a></span>
     </section>` : misDue ? html`<a class="card link plan-today" href="#/mistakes"><span class="sres-i">${icon('redo')}</span><span class="sres-t"><b>${misDue} ${misDue === 1 ? 'mistake is' : 'mistakes are'} due for a re-test</b><span class="small muted">Questions you got wrong come back until you know them.</span></span><span class="btn sm">Open</span></a>` : ''}
-  ${pt ? html`<a class="card link plan-today" href="#/plan"><span class="sres-i">${icon('flag')}</span><span class="sres-t"><b>Today’s plan · ${pt.kind === 'rev' ? 'revise' : 'study'} ${pt.lecs.length + pt.done.length} ${pt.lecs.length + pt.done.length === 1 ? 'lecture' : 'lectures'}${pt.done.length ? ` · ${pt.done.length} done` : ''}</b><span class="small muted">${[...pt.done, ...pt.lecs].slice(0, 4).map((l) => `${l.code} ${l.title}`).join(' · ') || 'Nothing left for today: questions or rest.'}${pt.lecs.length + pt.done.length > 4 ? ' …' : ''}</span></span><span class="btn sm">Open plan</span></a>` : ''}
+  ${pt ? planCard(pt) : ''}
 
   <div id="homeextra" class="grid wide" style="margin-top:14px"></div>
   <div class="grid wide section upnews">

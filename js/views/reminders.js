@@ -5,6 +5,7 @@ import { html, icon, localISO, daysBetween } from '../ui.js';
 import { dueCount } from './flashcards.js';
 import { dueCount as teachDue } from './teach.js';
 import { codesMatch } from './lectures.js';
+import { buildPlan } from '../planner.js';
 
 export async function card(b, qs) {
   const bid = b.block.id; const today = localISO(); const items = [];
@@ -22,8 +23,10 @@ export async function card(b, qs) {
     return { l, days: last ? daysBetween(localISO(new Date(last)), today) : daysBetween(ck[l.code].sAt || today, today), nq };
   }).filter((x) => x.nq && x.days >= 10).sort((a, c) => c.days - a.days).slice(0, 2);
   for (const x of stale) items.push(['clock', `You haven’t practised ${x.l.code} ${x.l.title} for ${x.days} days`, `#/practice/${encodeURIComponent(x.l.code)}`]);
-  // the next lecture that is given and not yet studied
-  const next = b.lectures.find((l) => l.date && l.date <= today && !ck[l.code]?.s);
+  // from the study plan: the student's own tasks for today, and the next lecture to study
+  const plan = buildPlan(b, qs, bid, today); const day = plan.days?.[0];
+  for (const x of (day?.tasks || []).filter((t) => !t.done).slice(0, 2)) items.push(['flag', x.t.t, x.t.h || '#/plan']);
+  const next = day?.items.find((x) => x.k === 's' && !x.done)?.l || (day ? null : b.lectures.find((l) => l.date && l.date <= today && !ck[l.code]?.s));
   if (next) items.push(['book', `Study ${next.code} ${next.title}`, `#/lecture/${encodeURIComponent(next.code)}`]);
   if (!items.length) return '';
   return html`<section class="card today-card" aria-label="To do today"><div class="spread"><h2 style="margin:0">${icon('check')} To do</h2><a class="small" href="#/plan">Study plan</a></div>
