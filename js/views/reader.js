@@ -5,8 +5,9 @@
 import * as store from '../store.js';
 import * as D from '../data.js';
 import { fetchPlain } from '../crypto.js';
-import { html, mount, icon, on, toast, $ } from '../ui.js';
+import { html, mount, icon, on, toast, download, confirmBox, $ } from '../ui.js';
 import { block } from './common.js';
+import { saveName, shareable, iosApp } from '../filelink.js';
 
 const BASE = new URL('../../vendor/pdfjs/', import.meta.url).href;
 let lib = null;
@@ -46,13 +47,14 @@ export async function render(el, rest) {
     <div class="rbar">
       <a class="btn ghost sm icon-btn" href="#/files" aria-label="Back to Files">${icon('left')}</a>
       <b class="rtitle" title="${title}">${title}</b>
-      <span class="small muted" id="rpg">Loading…</span>
+      <label class="rgo small muted"><span class="sr">Go to page</span><input id="rgo" type="number" inputmode="numeric" min="1" value="1" disabled><span id="rpg">Loading…</span></label>
       <span class="rtools">
         <button class="btn sm icon-btn" data-z="-1" aria-label="Smaller">−</button><button class="btn sm icon-btn" data-z="1" aria-label="Bigger">+</button>
         <button class="btn sm" data-find aria-pressed="false">${icon('search')} Find</button>
         <button class="btn sm" data-hlist>${icon('pen')} <span id="hlc">${hls().length}</span></button>
         <button class="btn sm" data-night aria-pressed="${ui.night}">${icon('sun')} Night</button>
         <button class="btn sm" data-split aria-pressed="${ui.split}">${icon('split')} Split</button>
+        <button class="btn sm" data-dl aria-label="Download this file">${icon('dl')}<span class="rdlt"> Download</span></button>
       </span>
     </div>
     <div class="rfind" hidden><input id="rq" type="search" placeholder="Find in this file…" autocomplete="off"><span class="small muted" id="rfn"></span><div id="rres" class="rres"></div></div>
@@ -61,9 +63,11 @@ export async function render(el, rest) {
   </div>`);
 
   const pagesEl = $('#rpages', el); const pop = $('#hlpop', el);
-  let doc = null; let pages = []; let texts = null; let io = null; const want = +rest?.[1] || 1;
+  let doc = null; let pages = []; let texts = null; let io = null;
+  // without a page in the address, the file opens where it was left on this device
+  const last = store.get('ui:readAt', {}); const want = +rest?.[1] || last[id]?.p || 1;
   try {
-    const [P, bytes] = await Promise.all([pdfjs(), fetchPlain(f.id, { gz: !!f.gz })]);
+    const [P, bytes] = await Promise.all([pdfjs(), fetchPlain(f.id, { gz: !!f.gz, onProgress: (got, total) => { if (total > 3e6) mount(pagesEl, html`<p class="muted" style="padding:20px">Unlocking the file… ${Math.min(99, Math.round((got / total) * 100))}%</p>`); } })]);
     doc = await P.getDocument({ data: bytes, isEvalSupported: false, standardFontDataUrl: BASE + 'standard_fonts/' }).promise;
   } catch (e) {
     mount(pagesEl, html`<div class="note bad" style="margin:20px">Could not open this file here (${e.message}). <a href="#/files">Use Files instead</a>.</div>`); return;
@@ -84,7 +88,7 @@ export async function render(el, rest) {
     }
     io = new IntersectionObserver((ents) => { for (const e of ents) if (e.isIntersecting) draw(+e.target.dataset.p, P); }, { root: null, rootMargin: '600px 0px' });
     for (const p of pages) io.observe(p.d);
-    $('#rpg', el).textContent = `${doc.numPages} pages`;
+    $('#rpg', el).textContent = `/ ${doc.numPages}`; const g = $('#rgo', el); g.max = doc.numPages; g.disabled = false;
   }
   async function draw(n, P) {
     const pg = pages[n - 1]; if (!pg || pg.drawn) return; pg.drawn = true;
@@ -128,9 +132,9 @@ export async function render(el, rest) {
     setHls([...hls(), { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), p: selPage, t: selText, r: selRects, c: t.dataset.hc, at: Date.now() }]);
     document.getSelection()?.removeAllRanges(); pop.hidden = true; selRects = null; repaintAll(); toast('Highlighted');
   });
-  on(el, 'click', '.hlLayer i', (e, t) => {
+  on(el, 'click', '.hlLayer i', async (e, t) => {
     const h = hls().find((x) => x.id === t.dataset.h); if (!h) return;
-    if (confirm(`Remove this highlight?\n\n“${h.t.slice(0, 160)}”`)) { setHls(hls().filter((x) => x.id !== h.id)); repaintAll(); }
+    if (await confirmBox('Remove this highlight?', `“${h.t.slice(0, 160)}”`, { ok: 'Remove', danger: true })) { setHls(hls().filter((x) => x.id !== h.id)); repaintAll(); }
   });
 
   // ---- find in the file
@@ -182,9 +186,24 @@ export async function render(el, rest) {
   const currentPage = () => { const y = pagesEl.getBoundingClientRect().top; for (const p of pages) { const r = p.d.getBoundingClientRect(); if (r.bottom > Math.max(80, y)) return +p.d.dataset.p; } return 1; };
   const goPageQuiet = (n) => $('#rp-' + n, el)?.scrollIntoView({ block: 'start' });
 
+  // ---- the page number is also a box: type a page to go there. Where you were is kept for next time.
+  const goBox = $('#rgo', el); let seenAt = 0; let kt = null;
+  const keep = () => { clearTimeout(kt); kt = null; if (!seenAt) return; const m = store.get('ui:readAt', {}); if (seenAt > 1) m[id] = { p: seenAt, at: Date.now() }; else delete m[id]; const ks = Object.keys(m); if (ks.length > 60) { ks.sort((x, y) => m[x].at - m[y].at); delete m[ks[0]]; } store.set('ui:readAt', m); };
+  const jump = () => { const n = Math.max(1, Math.min(doc.numPages, Math.round(+goBox.value) || 1)); goBox.value = n; goPage(n); };
+  goBox.addEventListener('focus', () => goBox.select()); goBox.addEventListener('change', jump);
+  goBox.addEventListener('keydown', (e) => { if (e.key === 'Enter') { jump(); goBox.blur(); } });
+  on(el, 'click', '[data-dl]', async (e, t) => {
+    if (t.disabled) return; t.disabled = true;
+    try {
+      const file = iosApp() ? await shareable(f) : null;
+      if (file) await navigator.share({ files: [file] }).catch((x) => { if (x?.name !== 'AbortError') throw x; });
+      else download(new Blob([await fetchPlain(f.id, { gz: !!f.gz })], { type: 'application/pdf' }), saveName(f));
+    } catch { toast('Could not download the file. Check your connection and try again.', 4000); }
+    t.disabled = false;
+  });
   await layout(); pane();
-  if (want > 1) setTimeout(() => goPageQuiet(want), 50);
-  const onScroll = () => { const n = currentPage(); const s = $('#rpg', el); if (s) s.textContent = `Page ${n} / ${doc.numPages}`; };
+  if (want > 1) setTimeout(() => { goPageQuiet(want); if (!rest?.[1]) toast(`Back at page ${Math.min(want, doc.numPages)}, where you left off`); }, 50);
+  const onScroll = () => { const n = currentPage(); if (document.activeElement !== goBox) goBox.value = n; seenAt = n; if (!kt) kt = setTimeout(keep, 800); };
   window.addEventListener('scroll', onScroll, { passive: true });
-  return () => { window.removeEventListener('scroll', onScroll); io?.disconnect(); doc?.destroy(); };
+  return () => { window.removeEventListener('scroll', onScroll); keep(); io?.disconnect(); doc?.destroy(); };
 }
