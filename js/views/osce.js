@@ -4,6 +4,7 @@
 import * as D from '../data.js';
 import * as store from '../store.js';
 import { html, mount, icon, on, fmtTime, shuffle, pct, toast, $ } from '../ui.js';
+import { foldSections } from '../fold.js';
 import { block } from './common.js';
 import { deckFor, isClinical } from './cds.js';
 import { openViewer } from './viewer.js';
@@ -171,15 +172,16 @@ export async function render(el, params = []) {
   function tests() {
     stop(); const all = allTests();
     const pool = () => all.filter((o) => (tf === 'all' || o.x.name === tf) && (!tq || [o.s.t, ...o.s.sub, o.s.grp || '', o.s.why?.t || ''].join(' ').toLowerCase().includes(tq)));
-    const listHTML = () => { const L = pool(); return html`${exams.map((x) => [x, L.filter((o) => o.x === x)]).filter(([, a]) => a.length).map(([x, a]) => html`<section class="section"><h2>${x.name} <span class="count-pill">${a.length}</span></h2><div class="stack">${a.map((o, j) => stepHTML(o.s, j, '', false, x.name, true))}</div></section>`)}${L.length ? '' : html`<p class="muted section">No special test matches.</p>`}`; };
+    const listHTML = () => { const L = pool(); return html`${exams.map((x) => [x, L.filter((o) => o.x === x)]).filter(([, a]) => a.length).map(([x, a]) => html`<section class="section" data-fold="${x.name}"><h2>${x.name} <span class="count-pill">${a.length}</span></h2><div class="stack">${a.map((o, j) => stepHTML(o.s, j, '', false, x.name, true))}</div></section>`)}${L.length ? '' : html`<p class="muted section">No special test matches.</p>`}`; };
     const qbtn = () => html`${icon('play')} Quiz me (${pool().length})`;
     mount(el, html`<p><button class="btn ghost sm" data-home>${icon('left')} All examinations</button></p><h1>Special tests</h1>
       <p class="muted" style="max-width:70ch">All ${all.length} special tests of the eight OSCE examinations: how to do each one, what a positive test means, its clip, and the CDS slide it comes from. Corrections to the batch checklist are marked.</p>
       <div class="osce-tbar card"><div class="row" style="gap:6px">${['all', ...exams.map((x) => x.name)].map((n) => html`<button class="btn sm${tf === n ? ' primary' : ''}" data-tf="${n}" aria-pressed="${tf === n}">${n === 'all' ? `All (${all.length})` : `${n} (${all.filter((o) => o.x.name === n).length})`}</button>`)}</div>
         <div class="row" style="margin-top:10px"><input type="search" class="input" data-tq placeholder="Find a test: drawer, Tinel, meniscus, nerve…" value="${tq}" aria-label="Find a special test" style="flex:1;min-width:200px"><button class="btn primary" data-quiz>${qbtn()}</button></div></div>
       <div class="osce-tlist">${listHTML()}</div>`);
+    const foldT = () => { const box = el.querySelector('.osce-tlist'); box.classList.toggle('fold-all', !!tq || tf !== 'all'); foldSections(box, { key: 'osce-tests' }); }; foldT();
     D.hydrate(el);
-    const relist = () => { const box = el.querySelector('.osce-tlist'); mount(box, listHTML()); D.hydrate(box); const q = el.querySelector('[data-quiz]'); if (q) q.innerHTML = qbtn().s; };
+    const relist = () => { const box = el.querySelector('.osce-tlist'); mount(box, listHTML()); foldT(); D.hydrate(box); const q = el.querySelector('[data-quiz]'); if (q) q.innerHTML = qbtn().s; };
     el.oninput = (e) => { if (e.target.matches('[data-tq]')) { tq = e.target.value.trim().toLowerCase(); relist(); } };
     el.onclick = (e) => {
       const f = e.target.closest('[data-tf]'); if (f) { tf = f.dataset.tf; for (const b of el.querySelectorAll('[data-tf]')) { const on2 = b.dataset.tf === tf; b.classList.toggle('primary', on2); b.setAttribute('aria-pressed', on2); } relist(); }

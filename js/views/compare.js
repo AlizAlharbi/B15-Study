@@ -96,10 +96,10 @@ function view(it, cover) {
     return html`<div class="cmpsides" style="--n:${Math.min(N.length, 4)}">${it.sides.map((sd, i) => html`<section class="cmpside" style="--k:${COLS[i % COLS.length]}"><h3>${sd.n}</h3><ul>${sd.x.map((x) => html`<li>${cell(x)}</li>`)}</ul></section>`)}</div>`;
   }
   if (it.kind === 'rows') {
-    return html`<div class="scroll"><table class="cmptable"><thead><tr><th>Feature</th><th>How they differ</th></tr></thead><tbody>${it.rows.map((r) => html`<tr><th scope="row">${rich(r[0])}</th><td>${cell(r[1])}</td></tr>`)}</tbody></table></div>`;
+    return html`<div class="scroll" tabindex="0"><table class="cmptable"><thead><tr><th>Feature</th><th>How they differ</th></tr></thead><tbody>${it.rows.map((r) => html`<tr><th scope="row">${rich(r[0])}</th><td>${cell(r[1])}</td></tr>`)}</tbody></table></div>`;
   }
   const colAxis = it.axis === 'col';
-  return html`<div class="scroll"><table class="cmptable ${colAxis ? 'byc' : 'byr'}"><thead><tr>${it.h.map((c, j) => html`<th ${colAxis && j ? raw(`style="--k:${COLS[(j - 1) % COLS.length]}"`) : ''} class="${colAxis && j ? 'kh' : ''}">${rich(c)}</th>`)}</tr></thead>
+  return html`<div class="scroll" tabindex="0"><table class="cmptable ${colAxis ? 'byc' : 'byr'}"><thead><tr>${it.h.map((c, j) => html`<th ${colAxis && j ? raw(`style="--k:${COLS[(j - 1) % COLS.length]}"`) : ''} class="${colAxis && j ? 'kh' : ''}">${rich(c)}</th>`)}</tr></thead>
     <tbody>${it.rows.map((r, i) => html`<tr>${r.map((c, j) => (j === 0 ? html`<th scope="row" ${!colAxis ? raw(`style="--k:${COLS[i % COLS.length]}"`) : ''} class="${!colAxis ? 'kh' : ''}">${rich(c)}</th>` : html`<td>${cell(c)}</td>`))}</tr>`)}</tbody></table></div>`;
 }
 

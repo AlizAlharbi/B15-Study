@@ -4,6 +4,7 @@
 import * as D from '../data.js';
 import * as store from '../store.js';
 import { html, rich, mount, icon, on, localISO, fmtDay } from '../ui.js';
+import { foldSections } from '../fold.js';
 import { block, questions, emptyState, qFoot, reportMistake } from './common.js';
 import { preview } from './files.js';
 import { runQuiz } from './quiz.js';
@@ -87,7 +88,8 @@ export async function render(el) {
     const fresh = since ? list.filter((g) => g.at > since).length : 0;
     mount(el, html`<header class="phead"><h1>News</h1><p class="muted" style="max-width:68ch">Every new file and every change to a question shows up here by itself, newest first: a new question, a reworded one, a corrected answer.${fresh ? html` <b>${fresh} new since your last look.</b>` : ''}</p></header>
       <div class="chips" role="group" aria-label="Show">${TABS.map(([k, t]) => html`<button class="chip" data-nt="${k}" aria-pressed="${filter === k}">${t} <span class="muted small">${k === 'all' ? list.length : list.filter((g) => g.type === k || (k === 'q' && g.type === 'notes') || (k === 'ann' && g.type === 'note')).length}</span></button>`)}</div>
-      ${shown.length ? days.map((d) => html`<section class="section nday"><h2>${d === localISO() ? 'Today' : fmtDay(d, { weekday: 'long', day: 'numeric', month: 'long' })}</h2><div class="stack" style="gap:12px">${shown.filter((g) => g.day === d).map(itemHTML)}</div></section>`) : emptyState('Nothing here yet', filter === 'q' ? 'When a question is added, reworded or its answer is corrected, it will be listed here.' : 'Nothing of this kind has been published yet.')}`);
+      ${shown.length ? days.map((d) => html`<section class="section nday" data-fold="${d}"><h2>${d === localISO() ? 'Today' : fmtDay(d, { weekday: 'long', day: 'numeric', month: 'long' })}</h2><div class="stack" style="gap:12px">${shown.filter((g) => g.day === d).map(itemHTML)}</div></section>`) : emptyState('Nothing here yet', filter === 'q' ? 'When a question is added, reworded or its answer is corrected, it will be listed here.' : 'Nothing of this kind has been published yet.')}`);
+    foldSections(el, { key: 'news', open: days.slice(0, 2), bar: days.length > 2 });
   }
   draw();
   on(el, 'click', '[data-nt]', (e, t) => { filter = t.dataset.nt; draw(); });

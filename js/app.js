@@ -44,14 +44,14 @@ const NAV = [
   { r: 'labvalues', t: 'Lab values', i: 'flask', more: 1 },
   { sep: 'Anatomy tools', cat: 'anat' },
   { r: 'nerves', t: 'Nerve injuries', i: 'nerve' },
-  { r: 'dermatomes', t: 'Dermatomes & myotomes', i: 'map' },
+  { r: 'dermatomes', t: 'Dermatomes & myotomes', st: 'Dermatomes', i: 'map' },
   { r: '3d', t: '3D models', i: 'cube' },
   { r: 'muscles', t: 'Muscle drill', i: 'muscle', more: 1 },
   { r: 'bones', t: 'Bone builder', i: 'bone', more: 1 },
   { sep: 'Test yourself', cat: 'test' },
   { r: 'practice', t: 'Question bank', i: 'quiz', tab: 'Questions' },
   { r: 'aiq', t: 'AI practice questions', i: 'spark' },
-  { r: 'ppdq', t: 'Student PPD & CDT questions', i: 'users' },
+  { r: 'ppdq', t: 'Student PPD & CDT questions', st: 'PPD & CDT questions', i: 'users' },
   { r: 'exam', t: 'Exam simulator', i: 'clock' },
   { r: 'qotd', t: 'Question of the day', i: 'bolt', more: 1 },
   { r: 'adaptive', t: 'Adaptive test', i: 'target', more: 1 },
@@ -270,12 +270,13 @@ function aiBtns(view, rest, free) {
   $('.tabbar').classList.toggle('six', can); if (!show && !dr.hidden) closeAI();
   aiCtx = ['lecture', 'teach', 'highyield', 'mindmap'].includes(view) && rest[0] && /^\d/.test(rest[0]) ? rest[0] : null;
 }
-async function openAI() {
+document.addEventListener('b15:ask', (e) => { aiCtx = /^\d/.test(e.detail.lec || '') ? e.detail.lec : null; openAI(e.detail.q); });
+async function openAI(ask) {
   const dr = $('#aidrawer'); const body = $('#aidbody'); dr.hidden = false; document.body.classList.add('aiopen');
   $('#aidctx').textContent = aiCtx ? `Reading lecture ${aiCtx}` : 'Reading the whole site';
   if (aiStop) { aiStop(); aiStop = null; }
   mount(body, html`<p class="muted small" style="padding:16px">Opening…</p>`);
-  const r = await (await import('./views/ai.js')).render(body, aiCtx ? [aiCtx] : [], { compact: true });
+  const r = await (await import('./views/ai.js')).render(body, [aiCtx || '', ...(ask ? [encodeURIComponent(ask)] : [])], { compact: true });
   aiStop = typeof r === 'function' ? r : null; body.querySelector('#aiq')?.focus();
 }
 function closeAI() { const dr = $('#aidrawer'); if (dr) dr.hidden = true; document.body.classList.remove('aiopen'); if (aiStop) { aiStop(); aiStop = null; } const b = $('#aidbody'); if (b) b.replaceChildren(); }
@@ -401,7 +402,7 @@ async function route() {
   const main = $('#main'); if (!main) return;
   const navItem = NAV.find((n) => n.r === view);
   const cat = navItem?.cat || 'learn';
-  $('#ptitle').textContent = navItem?.t || ({ lecture: 'Lecture', read: 'Reader' }[view] || '');
+  $('#ptitle').textContent = (matchMedia('(max-width: 560px)').matches && navItem?.st) || navItem?.t || ({ lecture: 'Lecture', read: 'Reader' }[view] || '');
   $('#pcat').textContent = free ? 'B15 Study' : CATS[cat];
   document.documentElement.dataset.cat = cat;
   document.title = (navItem?.t ? navItem.t + ' · ' : '') + 'B15 Study';

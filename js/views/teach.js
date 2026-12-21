@@ -195,7 +195,7 @@ export async function render(el, params) {
   const pieces = (s) => [...(s.b || []).map((x) => ({ k: 'pt', x })), ...(s.table ? [{ k: 'table', x: s.table }] : []), ...(s.one ? [{ k: 'one', x: s.one }] : []), ...(s.hack ? [{ k: 'hack', x: s.hack }] : []), ...(s.clin ? [{ k: 'clin', x: s.clin }] : [])];
   const piece = (p) => {
     if (p.k === 'pt') return html`<li class="tp-pt">${rich(String(p.x).replace(/^\s*[•·-]\s*/, ''))}</li>`;
-    if (p.k === 'table') return html`<li class="tp-tab"><div class="scroll"><table class="cmptable"><thead><tr>${p.x[0].map((c) => html`<th>${rich(c)}</th>`)}</tr></thead><tbody>${p.x[1].map((r) => html`<tr>${r.map((c, j) => (j ? html`<td>${rich(c)}</td>` : html`<th scope="row">${rich(c)}</th>`))}</tr>`)}</tbody></table></div></li>`;
+    if (p.k === 'table') return html`<li class="tp-tab"><div class="scroll" tabindex="0"><table class="cmptable"><thead><tr>${p.x[0].map((c) => html`<th>${rich(c)}</th>`)}</tr></thead><tbody>${p.x[1].map((r) => html`<tr>${r.map((c, j) => (j ? html`<td>${rich(c)}</td>` : html`<th scope="row">${rich(c)}</th>`))}</tr>`)}</tbody></table></div></li>`;
     if (p.k === 'one') return html`<li class="teach-one"><b>Remember:</b> ${rich(p.x)}</li>`;
     if (p.k === 'hack') return html`<li class="teach-hack">${icon('spark')} <span><b>Memory hack:</b> ${rich(p.x)}</span></li>`;
     return html`<li class="teach-clin">${icon('steth')} <span><b>In the clinic:</b> ${rich(p.x)}</span></li>`;

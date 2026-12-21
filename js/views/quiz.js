@@ -3,7 +3,7 @@ import * as store from '../store.js';
 import * as cont from '../cont.js';
 import { html, rich, mount, icon, on, toast, confirmBox, fmtTime, pct, shareOrCopy, download, debounce, $, esc, raw } from '../ui.js';
 import { flagPills, tierOf, qFoot, reportMistake } from './common.js';
-import { hydrate, imgURL } from '../data.js';
+import { hydrate, imgURL, data, aiUsable } from '../data.js';
 import { openViewer } from './viewer.js';
 
 const letter = (q) => (q.short ? null : q.key[0]);
@@ -74,11 +74,13 @@ export function runQuiz(el, opts) {
   function qView() {
     const q = qs[st.i]; const a = st.ans[q.id]; const showKey = mode === 'tutor' && (a != null || st.revealed[q.id]);
     const [tier, tc] = tierOf(q.n); const qsAll = store.qstat(bid); const qsS = qsAll[q.id];
+    const nDone = Object.keys(st.ans).length; const nRight = mode === 'tutor' ? qs.filter((x) => st.ans[x.id] != null && (x.short ? st.ans[x.id] === '1' : st.ans[x.id] === letter(x))).length : 0;
     return html`
-    <div class="spread" style="margin-bottom:12px">
-      <div class="row"><b>Question ${st.i + 1} of ${qs.length}</b>${partOf(st.i) ? html`<span class="pill block">${partOf(st.i).name}</span>` : ''}${mode === 'exam' && opts.seconds ? html`<span class="pill" aria-label="Time left">${icon('clock')} <span class="timer" id="tm">${fmtTime(st.left)}</span></span>${paceHTML()}` : ''}</div>
-      <div class="row"><button class="btn sm ${st.flags.has(q.id) ? 'primary' : ''}" data-flag aria-pressed="${st.flags.has(q.id)}" title="Flag (F)">${icon('flag')} Flag</button>
-        <button class="btn sm" data-star aria-pressed="${!!qsS?.star}" title="Save to my starred list">${icon('star')} ${qsS?.star ? 'Starred' : 'Star'}</button>
+    <div class="qprog" aria-hidden="true"><i style="width:${pct(nDone, qs.length)}%"></i></div>
+    <div class="spread qhead">
+      <div class="row"><b>Question ${st.i + 1} of ${qs.length}</b>${mode === 'tutor' && nDone ? html`<span class="pill ${nRight / nDone >= 0.7 ? 'ok' : nRight / nDone >= 0.5 ? 'warn' : 'bad'}" title="Right answers so far in this set">${nRight}/${nDone} right</span>` : ''}${partOf(st.i) ? html`<span class="pill block">${partOf(st.i).name}</span>` : ''}${mode === 'exam' && opts.seconds ? html`<span class="pill" aria-label="Time left">${icon('clock')} <span class="timer" id="tm">${fmtTime(st.left)}</span></span>${paceHTML()}` : ''}</div>
+      <div class="row"><button class="btn sm ${st.flags.has(q.id) ? 'primary' : ''}" data-flag aria-pressed="${st.flags.has(q.id)}" title="Flag (F)" aria-label="Flag this question">${icon('flag')}<span class="qhl">${st.flags.has(q.id) ? 'Flagged' : 'Flag'}</span></button>
+        <button class="btn sm" data-star aria-pressed="${!!qsS?.star}" title="Save to my starred list" aria-label="Star this question">${icon('star')}<span class="qhl">${qsS?.star ? 'Starred' : 'Star'}</span></button>
         ${mode === 'exam' ? html`<button class="btn sm primary" data-submit>Submit</button>` : html`<button class="btn sm" data-exit>Finish</button>`}</div>
     </div>
     <article class="card" aria-live="polite">
@@ -93,11 +95,10 @@ export function runQuiz(el, opts) {
         if (st.struck[q.id + l]) cls += ' struck';
         return html`<button class="opt ${cls}" data-opt="${l}" aria-pressed="${a === l}" ${mode === 'tutor' && a != null ? 'disabled' : ''}><span class="l">${l}</span><span class="t">${t}</span><span class="small muted" data-strike="${l}" role="button" aria-label="Cross out ${l}" title="Cross out" style="padding:6px">${icon('x')}</span></button>`;
       })}</div>`}
-      ${showKey ? html`<div class="why note ${q.short || a === letter(q) ? 'ok' : 'bad'}">${q.short ? '' : html`<b>${a === letter(q) ? 'Correct.' : `Answer: ${letter(q)}.`}</b> `}${keyNote(q) ? html`<span class="pill bad">${keyNote(q)}</span> ` : ''}${q.why || ''}<div class="muted small" style="margin-top:6px">${q.papers.join(' · ')}</div></div>
-      <div class="qnote"><label class="field small">My note on this question <span class="muted" data-qsaved style="font-weight:400"></span><textarea data-qnote="${q.id}" maxlength="1500" rows="2" placeholder="Why I missed it, a memory trick, what the doctor said… Saved on this device.">${store.qnotes(bid)[q.id] || ''}</textarea></label></div>${qFoot(q)}` : ''}
-      ${mode === 'tutor' && a == null && !q.short ? html`<button class="btn ghost sm" style="margin-top:10px" data-reveal>${icon('eye')} Show answer</button>` : ''}
+      ${showKey ? html`<div class="why note ${q.short || a === letter(q) ? 'ok' : 'bad'}">${q.short ? '' : html`<b>${a === letter(q) ? 'Correct.' : `Answer: ${letter(q)}.`}</b> `}${keyNote(q) ? html`<span class="pill bad">${keyNote(q)}</span> ` : ''}${rich(q.why || '')}${!q.short && a != null && a !== letter(q) ? (q.wrong?.[a] ? html`<div class="qpick"><b>${a}.</b> ${rich(q.wrong[a])}</div>` : html`<div class="qpick" data-picked="${q.id}" hidden></div>`) : ''}<div class="muted small" style="margin-top:6px">${q.papers.join(' · ')}</div></div>
+      <details class="qnote" ${store.qnotes(bid)[q.id] ? 'open' : ''}><summary class="small">${icon('pen')} My note on this question <span class="muted" data-qsaved></span></summary><label class="field small"><span class="sr">My note on this question</span><textarea data-qnote="${q.id}" maxlength="1500" rows="2" placeholder="Why I missed it, a memory trick, what the doctor said… Saved on this device.">${store.qnotes(bid)[q.id] || ''}</textarea></label></details>${qFoot(q)}` : ''}
     </article>
-    <div class="spread" style="margin-top:14px"><button class="btn" data-prev ${st.i === 0 ? 'disabled' : ''}>${icon('left')} Previous</button><span class="muted small">Keys: A–E answer · ← → move · F flag</span><button class="btn primary" data-next>${st.i === qs.length - 1 ? (mode === 'exam' ? 'Review & submit' : 'Finish') : 'Next'} ${icon('right')}</button></div>
+    <div class="spread qbar"><button class="btn" data-prev ${st.i === 0 ? 'disabled' : ''} aria-label="Previous question">${icon('left')}<span class="qhl">Previous</span></button>${mode === 'tutor' && a == null && !q.short && !showKey ? html`<button class="btn ghost" data-reveal>${icon('eye')} Show answer</button>` : mode === 'tutor' && showKey && aiUsable() ? html`<button class="btn ghost" data-askai>${icon('spark')} Ask AI why</button>` : html`<span class="muted small qkeys">Keys: A–E answer · ← → move · F flag</span>`}<button class="btn primary" data-next>${st.i === qs.length - 1 ? (mode === 'exam' ? 'Review & submit' : 'Finish') : 'Next'} ${icon('right')}</button></div>
     <details class="card" style="margin-top:14px" ${qs.length <= 60 ? 'open' : ''}><summary><b>All questions</b> · ${Object.keys(st.ans).length} answered · ${st.flags.size} flagged</summary>
       <div class="qnav" style="margin-top:10px">${qs.map((x, k) => {
         let c = ''; if (st.ans[x.id] != null) c = mode === 'tutor' && !x.short ? (st.ans[x.id] === letter(x) ? 'right' : 'wrong') : 'ans'; else if (mode === 'tutor' && qsAll[x.id]?.a) c = 'before';
@@ -251,8 +252,20 @@ export function runQuiz(el, opts) {
     st.ans[q.id] = l;
     if (mode === 'tutor') { clock(); store.recordAnswer(bid, q.id, l === letter(q)); logOne(q, l === letter(q)); }
     persist(); draw();
+    if (mode === 'tutor') { el.querySelector('.why')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); if (l !== letter(q)) pickedNote(q, l); }
   }
-  function move(d) { clock(); st.i = Math.max(0, Math.min(qs.length - 1, st.i + d)); persist(); draw(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  // A wrong choice: what the lecture itself says about the choice you picked (explain.json), under the reason.
+  async function pickedNote(q, l) {
+    if (q.ai || q.tn || q.pq || q.wrong?.[l]) return;
+    const o = (await data('explain').catch(() => null))?.[q.id]?.others?.[l]; const box = el.querySelector(`[data-picked="${CSS.escape(q.id)}"]`); if (!o?.x || !box) return;
+    mount(box, html`<b>You picked ${l}. ${q.ch.find((c) => c[0] === l)?.[1] || ''}</b> <span class="muted small">· slide ${o.s}</span><br>${rich(o.x)}`); box.hidden = false;
+    el.querySelector('.why')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  function move(d) { clock(); st.i = Math.max(0, Math.min(qs.length - 1, st.i + d)); persist(); draw(); window.scrollTo({ top: 0 }); const q = qs[st.i]; const a = st.ans[q.id]; if (mode === 'tutor' && a != null && !q.short && a !== letter(q)) pickedNote(q, a); }
+  // Touch: swipe left for the next question, right for the one before (not in the exam hall, where text is selected).
+  { let x0 = null; let y0 = 0; let t0 = 0;
+    el.addEventListener('touchstart', (e) => { x0 = e.touches.length === 1 && !st.done && !hallOn() && !st.reviewing && !e.target.closest('.scroll, textarea, input, .slidepic, .qimgs, .qnav') ? e.touches[0].clientX : null; y0 = e.touches[0].clientY; t0 = Date.now(); }, { passive: true });
+    el.addEventListener('touchend', (e) => { if (x0 == null || !e.target.closest('article.card')) return; const t = e.changedTouches[0]; const dx = t.clientX - x0; x0 = null; if (Date.now() - t0 > 700 || Math.abs(dx) < 80 || Math.abs(t.clientY - y0) > 45 || String(getSelection())) return; if (dx < 0 && st.i < qs.length - 1) move(1); else if (dx > 0 && st.i > 0) move(-1); }, { passive: true }); }
 
   async function finish() {
     if (st.done) return; clock(); st.done = true; el.classList.remove('hall'); setHallBody(false); hidePal(); clearInterval(timer); document.removeEventListener('keydown', key); if (mode === 'exam') store.del('exam:active');
@@ -290,7 +303,7 @@ export function runQuiz(el, opts) {
       <h1 style="font-size:1.6rem">${res.right} / ${res.n} correct</h1>
       <p class="muted">${opts.title} · ${fmtTime(res.secs)}${marks ? html` · worth <b>${marks}%</b> of your block grade at ${res.weight}% per question (block book)` : ''}</p>
       <p>${p >= 85 ? 'Excellent — exam-ready on this set.' : p >= 70 ? 'Solid. Review the misses below and you’ll lock these in.' : p >= 50 ? 'Getting there. Go through the explanations, then retry the missed ones.' : 'A tough set. Read each explanation, then retry the missed questions in tutor mode.'}</p>
-      <div class="row" style="justify-content:center"><button class="btn primary" data-share>${icon('share')} Share result</button><button class="btn" data-card>${icon('dl')} Result card (PNG)</button>${wrong.length ? html`<button class="btn" data-retry>${icon('refresh')} Retry ${wrong.length} missed</button>` : ''}<button class="btn" data-exit>Done</button></div>
+      <div class="row" style="justify-content:center">${wrong.length ? html`<button class="btn primary" data-retry>${icon('refresh')} Retry ${wrong.length} missed</button>` : ''}<button class="btn ${wrong.length ? '' : 'primary'}" data-exit>Done</button><button class="btn" data-share>${icon('share')} Share</button><button class="btn" data-card>${icon('dl')} Result card</button></div>
     </div>
     ${res.parts?.length > 1 ? html`<section class="section"><h2>By part of the paper</h2><div class="grid stats">${res.parts.map((p) => html`<div class="card stat"><b>${p.r}/${p.n}</b><span>${p.name}${p.w ? html` · <span style="font-weight:700;color:var(--ink)">${(p.r * p.w).toFixed(1)}%</span> of ${p.of ?? (p.n * p.w)}% of the block grade` : ''}</span></div>`)}</div></section>` : ''}
     ${weekHTML(res)}
@@ -363,6 +376,10 @@ export function runQuiz(el, opts) {
   on(el, 'click', '[data-go]', (e, t) => { clock(); st.i = +t.dataset.go; persist(); draw(); });
   on(el, 'click', '[data-flag]', () => { const id = qs[st.i].id; const on2 = !st.flags.has(id); on2 ? st.flags.add(id) : st.flags.delete(id); store.setFlag(bid, id, on2); persist(); draw(); toast(on2 ? 'Flagged. Find it under Flagged questions' : 'Flag taken off'); });
   on(el, 'click', '[data-star]', () => { const on2 = store.toggleStar(bid, qs[st.i].id); toast(on2 ? 'Starred' : 'Removed from starred'); draw(); });
+  on(el, 'click', '[data-askai]', () => {
+    const q = qs[st.i]; const a = st.ans[q.id]; const k = q.short ? q.key : `${letter(q)}. ${(q.ch.find((c) => c[0] === letter(q)) || [, ''])[1]}`;
+    document.dispatchEvent(new CustomEvent('b15:ask', { detail: { lec: q.lec.split(' + ')[0], q: `Explain this question simply, in a few short points: why the answer is right${a && a !== letter(q) && !q.short ? `, and why ${a} (which I picked) is wrong` : ', and why the other choices are wrong'}.\n\n${q.stem}\n${q.ch.map(([l, t]) => `${l}. ${t}`).join('\n')}\n\nAnswer: ${k}` } }));
+  });
   on(el, 'click', '[data-reveal]', () => { st.revealed[qs[st.i].id] = true; draw(); });
   on(el, 'click', '[data-self]', (e, t) => { const q = qs[st.i]; st.ans[q.id] = t.dataset.self; store.recordAnswer(bid, q.id, t.dataset.self === '1'); logOne(q, t.dataset.self === '1'); move(1); });
   on(el, 'click', '[data-submit]', () => submit());

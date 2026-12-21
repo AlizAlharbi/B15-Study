@@ -4,6 +4,7 @@
 import * as D from '../data.js';
 import * as store from '../store.js';
 import { html, mount, icon, on, $, fmtDay, esc, raw, shuffle, pct } from '../ui.js';
+import { foldSections } from '../fold.js';
 import { block } from './common.js';
 import { runQuiz } from './quiz.js';
 import { openViewer } from './viewer.js';
@@ -81,9 +82,10 @@ export async function render(el, params = []) {
     const list = d.notes.filter((n) => (!st.subj || n.subj === st.subj) && (!st.tag || n.tags.includes(st.tag))
       && (!q || [n.title, n.lec, n.lecture, n.lab, n.lecturer, ...n.parts.map((p) => p.text + ' ' + p.by + ' ' + p.imgs.map((i) => i.alt).join(' ')), ...n.check].join(' ').toLowerCase().includes(q)));
     const groups = d.subjects.map((s) => [s, list.filter((n) => n.subj === s.id)]).filter(([, l]) => l.length);
-    mount($('#tl', el), list.length ? html`${groups.map(([s, l]) => html`<section class="section"><h2 style="display:flex;gap:10px;align-items:center"><span class="tndot" style="background:${s.c}"></span>${s.t} <span class="count-pill">${l.length}</span></h2>
+    mount($('#tl', el), list.length ? html`${groups.map(([s, l]) => html`<section class="section" data-fold="${s.id}"><h2 style="display:flex;gap:10px;align-items:center"><span class="tndot" style="background:${s.c}"></span>${s.t} <span class="count-pill">${l.length}</span></h2>
       <div class="tngrid">${l.map((n) => noteCard(d, n, qOf(n.id).length))}</div></section>`)}`
       : html`<div class="empty"><h3>No note matches</h3><p>Try another word, or clear the filters.</p></div>`);
+    $('#tl', el).classList.toggle('fold-all', !!(q || st.subj || st.tag)); foldSections($('#tl', el), { key: 'inotes' });
     D.hydrate(el);
   }
   draw(); bindPics(el, d);

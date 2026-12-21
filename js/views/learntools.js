@@ -8,6 +8,7 @@
 //   mindmap    - one map per lecture from its notes (sections → slides → one line)
 import * as store from '../store.js';
 import { html, mount, icon, on, shuffle, rich, esc, pct, raw } from '../ui.js';
+import { foldSections } from '../fold.js';
 import { block } from './common.js';
 import * as D from '../data.js';
 import { link3D } from '../lab3d/specfind.js';
@@ -213,9 +214,10 @@ function muscles(el, M, bid) {
       const by = new Map(); for (const m of ms) { const k = (m.n || 'Not given').replace(/\s*\(.*\)$/, ''); if (!by.has(k)) by.set(k, []); by.get(k).push(m); }
       return html`<div class="mnerve">${[...by].sort((x, y) => y[1].length - x[1].length).map(([n, L]) => html`<section class="card"><h3>${n} <span class="count-pill">${L.length}</span></h3><div class="nvchips">${L.map((m) => html`<span title="${m.a || ''}">${m.name}</span>`)}</div></section>`)}</div>`;
     }
-    if (tab === 'table') return html`<div class="scroll"><table class="small mtable"><thead><tr><th>Muscle</th><th>Origin</th><th>Insertion</th><th>Nerve</th><th>Action</th><th></th></tr></thead><tbody>${ms.map((m) => html`<tr><td><b>${m.name}</b></td><td>${val(m, 'o')}</td><td>${val(m, 'i')}</td><td>${val(m, 'n')}</td><td>${val(m, 'a')}</td><td>${src(m.lec, m.s)}</td></tr>`)}</tbody></table></div>`;
-    return html`<div class="mcards">${ms.map((m) => html`<article class="mcard ${known(m) ? 'got' : ''}" style="--k:${rcol(m.region)}"><div class="spread"><h3>${m.name}</h3>${known(m) ? html`<span class="small ok">${icon('check')}</span>` : ''}</div><span class="small muted">${m.region}</span>
+    if (tab === 'table') return html`<div class="scroll" tabindex="0"><table class="small mtable"><thead><tr><th>Muscle</th><th>Origin</th><th>Insertion</th><th>Nerve</th><th>Action</th><th></th></tr></thead><tbody>${ms.map((m) => html`<tr><td><b>${m.name}</b></td><td>${val(m, 'o')}</td><td>${val(m, 'i')}</td><td>${val(m, 'n')}</td><td>${val(m, 'a')}</td><td>${src(m.lec, m.s)}</td></tr>`)}</tbody></table></div>`;
+    const cards = (l) => html`<div class="mcards">${l.map((m) => html`<article class="mcard ${known(m) ? 'got' : ''}" style="--k:${rcol(m.region)}"><div class="spread"><h3>${m.name}</h3>${known(m) ? html`<span class="small ok">${icon('check')}</span>` : ''}</div><span class="small muted">${m.region}</span>
       <dl>${['o', 'i', 'n', 'a'].map((k) => html`<div><dt>${F[k]}</dt><dd>${val(m, k)}</dd></div>`)}</dl><p class="small" style="margin:8px 0 0">${src(m.lec, m.s)}</p><span data-m3d="${m.name}" data-cls="btn sm ghost" data-label="See it on" class="m3dlink"></span></article>`)}</div>`;
+    return reg !== 'all' || f ? cards(ms) : html`${regions.map((r) => { const l = ms.filter((m) => m.region === r); return html`<section class="section" data-fold="${r}"><h2>${r} <span class="count-pill">${l.filter(known).length}/${l.length} known</span></h2>${cards(l)}</section>`; })}`;
   };
   const list = () => {
     el.onclick = null;
@@ -234,6 +236,7 @@ function muscles(el, M, bid) {
       <div class="spread section" style="gap:10px"><label class="field" style="margin:0;flex:1;max-width:360px"><span class="sr">Find</span><input id="mf" type="search" placeholder="Find a muscle, bone or nerve…" value="${f}" autocomplete="off"></label>
         <span class="row"><div class="seg" role="group" aria-label="View">${[['cards', 'Cards'], ['nerve', 'By nerve'], ['table', 'Table']].map(([k, t]) => html`<button data-tab="${k}" aria-pressed="${tab === k}">${t}</button>`)}</div>${tab !== 'nerve' ? html`<button class="btn ${cover ? 'primary' : ''}" data-cover aria-pressed="${cover}">${icon('eye')} Cover</button>` : ''}</span></div>
       <div id="mbody" class="section">${body()}</div>`);
+    foldSections(el, { key: 'muscles' });
     link3D(el);
   };
   const drill = (k0) => {
@@ -268,7 +271,7 @@ function muscles(el, M, bid) {
   on(el, 'click', '[data-tab]', (e, t) => { tab = t.dataset.tab; store.set('ui:mtab', tab); list(); });
   on(el, 'click', '[data-cover]', () => { cover = !cover; list(); });
   on(el, 'click', '[data-flip]', (e, t) => t.classList.toggle('hid'));
-  on(el, 'input', '#mf', (e) => { f = e.target.value.trim().toLowerCase(); mount(el.querySelector('#mbody'), body()); link3D(el); });
+  on(el, 'input', '#mf', (e) => { f = e.target.value.trim().toLowerCase(); mount(el.querySelector('#mbody'), body()); foldSections(el, { key: 'muscles', bar: false }); link3D(el); });
   on(el, 'click', '[data-drill]', (e, t) => drill(t.dataset.drill));
   on(el, 'click', '[data-flash]', () => flash());
   on(el, 'click', '[data-mback]', () => list());
@@ -490,7 +493,7 @@ function pwQuiz(P, kind, only) {
 }
 function pathways(el, P, which, bid) {
   const KEY = 'learn'; const sc = () => store.getMap(KEY, bid);
-  const explain = (x) => html`${x.why || ''} <span class="small">${src(x.lec, x.s)}</span>`;
+  const explain = (x) => html`${rich(x.why || '')} <span class="small">${src(x.lec, x.s)}</span>`;
   const quiz = (name, qs, back) => runMini(el, name, qs, explain, back);
   const one = (p) => { let k = 0; let mode = 'walk'; let order = []; let done = []; let miss = 0; let bad = null;
     const start = () => { order = shuffle(p.steps.map((x, i) => i)); done = []; miss = 0; bad = null; };

@@ -70,7 +70,7 @@ async function lecture(el, code, slideNo) {
     ${n ? html`<section class="section" id="notes"><div class="spread"><h2 style="margin:0">${icon('book')} Study notes (slide by slide)</h2><span class="row noprint"><button class="btn sm" data-allnotes>Open all</button>${pics.length ? html`<button class="btn sm" data-picson aria-pressed="${showPics()}">${icon('image')} Slide pictures</button>` : ''}</span></div><p class="muted small">From the annotated lecture “${n.source.replace(/_/g, ' ')}” (slides first; tags show anything added from textbooks).</p>
       <div class="stack ${showPics() ? '' : 'nopics'}" id="nlist">${n.slides.map((s) => { const im = slideImg(code, s.s); return html`<details class="card slide-note" id="slide-${s.s}" ${s.s <= 2 || String(s.s) === slideNo ? 'open' : ''}><summary><b>Slide ${s.s} · ${rich(s.t)}</b></summary><div class="snbody"><div class="rich">
         <ul>${s.b.map((x) => html`<li>${rich(x)}</li>`)}</ul>
-        ${s.table ? html`<div class="scroll"><table><thead><tr>${s.table[0].map((c) => html`<th>${rich(c)}</th>`)}</tr></thead><tbody>${s.table[1].map((r) => html`<tr>${r.map((c) => html`<td>${rich(c)}</td>`)}</tr>`)}</tbody></table></div>` : ''}
+        ${s.table ? html`<div class="scroll" tabindex="0"><table><thead><tr>${s.table[0].map((c) => html`<th>${rich(c)}</th>`)}</tr></thead><tbody>${s.table[1].map((r) => html`<tr>${r.map((c) => html`<td>${rich(c)}</td>`)}</tr>`)}</tbody></table></div>` : ''}
         ${s.one ? html`<p class="small"><b>In one line:</b> ${rich(s.one)}</p>` : ''}
         ${s.hack ? html`<div class="hack small"><b>Memory hack:</b> ${rich(s.hack)}</div>` : ''}
         ${s.clin ? html`<div class="clin small" style="margin-top:8px"><b>Clinical link:</b> ${rich(s.clin)}</div>` : ''}

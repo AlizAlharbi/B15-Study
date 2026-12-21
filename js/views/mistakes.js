@@ -3,6 +3,7 @@
 // It leaves the notebook when it is answered right at those checks. The rules live in store.js (noteMistake).
 import * as store from '../store.js';
 import { html, rich, mount, icon, on, fmtDay, localISO, confirmBox, toast } from '../ui.js';
+import { foldSections } from '../fold.js';
 import { block, allQuestions as questions, qFoot, reportMistake, emptyState, tierOf } from './common.js';
 import { runQuiz } from './quiz.js';
 
@@ -32,14 +33,15 @@ export async function render(el, params) {
       </div>
       ${all.length ? html`<div class="row section">
           ${due.length ? html`<button class="btn primary" data-go="due">${icon('redo')} Re-test the ${due.length} due now</button>` : html`<span class="note ok" style="margin:0">Nothing is due today. ${all.length === 1 ? 'The question below comes back on its day.' : `The ${all.length} questions below come back on their days.`}</span>`}
-          <button class="btn" data-go="all">${icon('quiz')} Practise all ${all.length} (does not count as a re-test)</button></div>
-        ${[...groups.values()].sort((x, y) => y.items.length - x.items.length).map((g) => html`<section class="section"><h2 style="font-size:1.15rem">${g.lec.startsWith('Case') || g.lec === 'APP' ? '' : g.lec + ' '}${g.title} <span class="count-pill">${g.items.length}</span></h2>
+          <button class="btn" data-go="all">${icon('quiz')} Practise all ${all.length}</button></div><p class="small muted" style="margin:8px 0 0">Practising early does not count as a re-test.</p>
+        ${[...groups.values()].sort((x, y) => y.items.length - x.items.length).map((g) => html`<section class="section" data-fold="${g.lec}"><h2 style="font-size:1.15rem">${g.lec.startsWith('Case') || g.lec === 'APP' ? '' : g.lec + ' '}${g.title} <span class="count-pill">${g.items.length}</span></h2>
           <div class="stack" style="gap:10px">${g.items.map((x) => { const q = x.q; const need = x.n >= 3 ? 3 : 2;
             return html`<details class="card mis"><summary><span class="mis-s">${q.stem}</span><span class="row small" style="margin-top:8px">${when(x)}<span class="pill ${x.n >= 3 ? 'bad' : x.n === 2 ? 'warn' : ''}">missed ${x.n}×</span><span class="pill">${x.step || 0} of ${need} re-tests right</span>${q.ai ? html`<span class="pill aiq">✦ AI practice</span>` : html`<span class="pill ${tierOf(q.n)[1]}">asked ${q.n}× in exams</span>`}</span></summary>
               <div style="margin-top:12px">${q.ch.map((c) => html`<div class="${c[0] === q.key[0] && !q.short ? 'pill ok' : ''}" style="margin:4px 0;${c[0] === q.key[0] && !q.short ? 'display:block;border-radius:10px;padding:8px 10px' : 'padding:2px 10px'}"><b>${c[0]}.</b> ${c[1]}</div>`)}${q.short ? html`<p><b>Answer:</b> ${q.key}</p>` : ''}
                 <p class="small"><b>Why:</b> ${rich(q.why || '—')}</p><p class="muted small">${q.papers.join(' · ')}</p>
                 ${qFoot(q)}<p style="margin:10px 0 0"><button class="btn ghost sm" data-drop="${q.id}">${icon('check')} I know this now, remove it</button></p></div></details>`; })}</div></section>`)}`
       : html`<div class="section">${emptyState(done ? 'The notebook is empty' : 'No mistakes yet', done ? `You cleared ${done} ${done === 1 ? 'question' : 'questions'}. New wrong answers will show up here.` : 'Answer questions in the question bank or an exam. The ones you get wrong are collected here by themselves.')}<p style="text-align:center"><a class="btn primary" href="#/practice">${icon('quiz')} Open the question bank</a></p></div>`}`);
+    foldSections(el, { key: 'mistakes' });
   }
   on(el, 'click', '[data-go]', (e, t) => { const today = localISO(); const all = entries().sort((x, y) => y.n - x.n || y.q.n - x.q.n);
     if (t.dataset.go === 'due') review(all.filter((x) => x.due <= today), 'My mistakes · re-test'); else review(all, 'My mistakes · practice'); });
