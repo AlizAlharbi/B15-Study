@@ -2103,10 +2103,39 @@ body.sbig-on main.fade-in, body.sbig-on .main > main { transform: none !importan
 .viewer .vbox { position: relative; min-height: 0; overflow: hidden; }
 .viewer .vbox .stage { position: absolute; inset: 0; display: block; place-items: normal; justify-items: start; align-content: normal; overflow: auto; touch-action: pan-x pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
 .viewer .vbox .stage::-webkit-scrollbar { display: none; }
-.viewer .vwrap { width: 100%; height: 100%; }
+.viewer .vwrap { position: relative; width: 100%; height: 100%; }
 .viewer .vwrap img { display: block; width: 100%; height: 100%; max-width: none; max-height: none; object-fit: contain; transform: none; touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; }
 .viewer .vbox .stage.zoomed { cursor: grab; }
 .viewer .vnav { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(0,0,0,.45); color: #fff; border: 0; }
 .viewer .vhelp { color: rgba(255,255,255,.55); }
-@media (hover: hover) { .viewer .vhelp { display: none; } }
 .viewer .vbox .stage.loading::after { content: 'Loading the picture…'; position: absolute; inset: auto 0 50% 0; text-align: center; color: rgba(255,255,255,.75); font-size: .9rem; }
+/* viewer: covers on each label of a lab photo, numbered pins on plates (inside the zoomed box, so they follow the picture) */
+.viewer .vov { position: absolute; inset: 0; pointer-events: none; }
+.viewer .vwrap:not(.ready) .vov { visibility: hidden; }
+.viewer .vov > * { pointer-events: auto; }
+.viewer .vov svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.viewer .vov svg line { stroke: #10202a; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.viewer .lcov { position: absolute; margin: 0; padding: 0; border: 1px solid #c3ccd3; border-radius: 4px; background: #eef2f5; box-shadow: 0 1px 2px rgba(0,0,0,.18); cursor: pointer; color: #334; font: 650 .8rem/1.2 var(--font); transition: background .15s, border-color .15s; -webkit-tap-highlight-color: transparent; }
+.viewer .lcov:hover { background: #e2ebf0; }
+.viewer .lcov.open { background: transparent; border: 1.5px dashed #12a37e; box-shadow: none; }
+.viewer .lcov.ref { display: grid; place-items: center; text-align: center; background: rgba(238,242,245,.98); }
+.viewer .lcov.ref.open span { display: none; }
+.viewer .vstrip { position: absolute; top: 0; bottom: 0; background: rgba(245,247,248,.97); display: grid; place-items: center; color: #334; font-weight: 650; cursor: pointer; }
+.viewer .vpin { position: absolute; transform: translate(-50%, -50%); min-width: 26px; height: 26px; padding: 0 5px; border-radius: 13px; border: 1.5px solid #10202a; background: #fff; color: #10202a; font: 700 .75rem/1 var(--font); display: grid; place-items: center; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,.35); -webkit-tap-highlight-color: transparent; }
+.viewer .vpin.deep { border-style: dashed; }
+.viewer .vpin.sel { background: #7CF2D6; z-index: 2; min-width: 32px; height: 32px; border-radius: 16px; font-size: .85rem; }
+.viewer .cap .btn { background: rgba(255,255,255,.12); border-color: transparent; color: #fff; }
+.viewer .vcovbar, .viewer .vpinbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.viewer .vcovbar span { flex: 1 1 200px; }
+.viewer .vpinname { flex: 1; min-width: 0; font-size: 1.05rem; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.viewer .vpinname > b { background: #7CF2D6; color: #10202a; border-radius: 13px; min-width: 30px; padding: 3px 8px; text-align: center; }
+.viewer .vpinname.muted { color: rgba(255,255,255,.7); font-size: .95rem; }
+/* atlas of the lab models: the plate opens big; the tapped number's name shows right under it */
+.aplate-im[data-big] { cursor: zoom-in; }
+.aplate-big { position: absolute; right: 8px; bottom: 8px; width: 30px; height: 30px; border-radius: 15px; background: rgba(16,32,42,.75); color: #fff; display: grid; place-items: center; pointer-events: none; }
+.aplate-big svg { width: 16px; height: 16px; }
+.aplate-sel { min-height: 44px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 4px 0; font-size: 1.02rem; }
+.aplate-n { background: #7CF2D6; color: #10202a; border-radius: 13px; min-width: 30px; padding: 3px 8px; text-align: center; font-size: .85rem; }
+.viewer .vnavrow { display: none; gap: 10px; align-items: center; justify-content: space-between; margin-top: 8px; }
+.viewer .vnavrow span { color: rgba(255,255,255,.7); font-size: .85rem; }
+@media (max-width: 700px), (hover: none) { .viewer .vnav { display: none; } .viewer .vnavrow { display: flex; } }
