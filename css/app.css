@@ -1013,7 +1013,7 @@ dialog.aidlg .slidetext { max-height: 52vh; overflow: auto; }
 .game-claim { font-size: 1.15rem; font-weight: 650; margin: 10px 0 0; }
 .btn.big { padding: 14px 26px; font-size: 1.05rem; }
 .btn.ok { background: var(--ok-bg); } .btn.bad { background: var(--bad-bg); }
-.blank { display: inline-block; min-width: 70px; border-bottom: 2px solid currentColor; color: transparent; }
+.blank { display: inline-block; min-width: 70px; border-bottom: 2px solid var(--cat, var(--ink)); color: transparent; }
 .opt.muted { opacity: .55; }
 .qotd-card { display: block; text-decoration: none; color: inherit; }
 /* all tools directory */
@@ -2286,3 +2286,41 @@ a.chip { text-decoration: none; display: inline-flex; align-items: center; gap: 
   .seg button { padding-inline: 12px; }
   .specintro:not(.open) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 }
+
+/* ---- 21 Dec: OSCE trainer: buttons and clock stay in view */
+.osce-bar { display: flex; align-items: center; gap: 8px; } .osce-bar > .muted { margin-inline-end: auto; } .osce-bar:has([data-play]) > .muted { margin-inline: auto; }
+.osce-ticks { margin-top: 0; } .osce-ph { margin: 14px 0 0; } .osce-ticks .osce-step { align-items: center; }
+.osce-std + .osce-std, .osce-std + .osce-circ { margin-top: 14px; }
+.osce-tlist .osce-step > .muted.small { display: none; }
+@media (max-width: 640px) {
+  .osce-step > .muted.small { display: none; }
+  .osce-ord .osce-step { grid-template-columns: 30px minmax(0, 1fr) auto; }
+  .osce-bar .btn { padding-inline: 12px; } .osce-bar .btn.primary { flex: 1; }
+}
+
+/* ---- 21 Dec: flashcards: the card grows with its text, the ratings stay in one row in view */
+.flash .inner { display: grid; }
+.flash .face { position: relative; inset: auto; grid-area: 1 / 1; min-width: 0; }
+.fcbar { margin-bottom: 10px; flex-wrap: nowrap; }
+.fcch { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: .98rem; } .fcch b { display: inline-block; min-width: 1.4em; color: var(--muted); }
+.fcrate { display: flex; justify-content: center; gap: 10px; }
+.fcrate .btn.primary .kbd { color: inherit; background: transparent; border-color: currentColor; opacity: .8; }
+@media (hover: none), (max-width: 640px) { .fcrate .kbd { display: none; } }
+@media (max-width: 640px) {
+  .flash .face { padding: 20px 18px; min-height: 260px; } .flash .face .big { font-size: 1.14rem; }
+  .fcrate .btn { flex: 1; } .fcrate.four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .fcrate .fcg { min-width: 0; padding-inline: 4px; }
+  .fcgo { margin-inline-start: 0; width: 100%; }
+}
+
+/* ---- 21 Dec: Teach me: the way forward stays in view while you read a long slide */
+.teach-card { scroll-margin-top: calc(var(--toph, 64px) + 12px); }
+.teach-go { position: sticky; bottom: 0; z-index: 4; padding: 10px 0; background: linear-gradient(transparent, var(--paper) 22%); }
+@media (max-width: 900px) { .teach-go { bottom: calc(60px + env(safe-area-inset-bottom)); } }
+@media (max-width: 640px) { .teach-go { flex-wrap: nowrap; gap: 8px; margin-top: 12px; } .teach-go .btn { padding-inline: 12px; } .teach-go .btn.primary { flex: 1; } .teach-go a.btn.ghost { display: none; } }
+
+/* ---- 21 Dec: quizzes and games: the next button stays in view on small screens */
+@media (hover: none) { .keyhint { display: none; } }
+@media (max-width: 900px) {
+  .adq article > .row.end, .picard > .row.end, #mx > .row.end, .game > .row.end { position: sticky; bottom: calc(60px + env(safe-area-inset-bottom)); z-index: 4; padding: 10px 0; background: linear-gradient(transparent, var(--paper) 22%); }
+}
+@media (max-width: 640px) { .adq article > .row.end .btn, .picard > .row.end .btn, #mx > .row.end .btn, .game > .row.end .btn { flex: 1; } }

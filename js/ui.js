@@ -18,11 +18,15 @@ export function html(strings, ...vals) {
   return new Safe(out);
 }
 /** Text with **bold** marks (from our own study data) -> safe HTML. */
-export const rich = (s) => raw(esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>'));
+export const rich = (s) => raw(esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/&lt;(\/?)i&gt;/g, '<$1i>').replace(/\n/g, '<br>'));
 
 export function mount(el, content) { el.innerHTML = content instanceof Safe ? content.s : esc(content); return el; }
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+/** A new question or game screen starts at its top, not where the last tap was. */
+export const toTop = () => { if (window.scrollY > 0) window.scrollTo({ top: 0 }); };
+/** Brings an answer or a Next button into view when it lands below the fold. */
+export const reveal = (node) => node?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
 export function on(root, type, sel, fn) {
   root.addEventListener(type, (e) => { const t = e.target.closest(sel); if (t && root.contains(t)) fn(e, t); });
 }

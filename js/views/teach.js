@@ -18,7 +18,7 @@
 // the slides that are due, mixed across lectures. Progress per lecture in teach:<bid>.
 import * as D from '../data.js';
 import * as store from '../store.js';
-import { html, mount, icon, on, rich, shuffle, localISO, fmtDay, fmtSize } from '../ui.js';
+import { html, mount, icon, on, rich, shuffle, localISO, parseDay, fmtDay, fmtSize } from '../ui.js';
 import { block, aiQuestions, questions } from './common.js';
 import * as cont from '../cont.js';
 import { contStrip } from './continue.js';
@@ -41,6 +41,7 @@ const partsOf = (code) => String(code).split('+').map((x) => x.trim());
 const addDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return localISO(d); };
 const stepCount = (n) => n * 2 + Math.ceil(n / CH) * 3 + 2;
 
+let EVE = null; // the day before the final written exam: no review is put off past it
 // ----- the spaced-review deck: "<code>|<slide>" -> { l: level, due: 'YYYY-MM-DD', n: reviews done, at }
 export function deck(bid) { const m = store.get(RKEY(bid), {}); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; }
 /** review = true: a spaced review (right moves the slide up a level). false: a check while learning, which only
@@ -50,7 +51,7 @@ function grade(bid, code, s, ok, review = false) {
   store.update(RKEY(bid), {}, (m) => {
     if (!m || typeof m !== 'object' || Array.isArray(m)) m = {};
     const id = `${code}|${s}`; const had = m[id]; const c = had ? { ...had } : { l: 0, due: addDays(1), n: 0 };
-    if (review) { c.n = (c.n || 0) + 1; if (ok) { c.l = Math.min(INT.length - 1, (c.l || 0) + 1); c.due = addDays(INT[c.l]); } else { c.l = 0; c.due = addDays(1); } }
+    if (review) { c.n = (c.n || 0) + 1; if (ok) { c.l = Math.min(INT.length - 1, (c.l || 0) + 1); c.due = addDays(INT[c.l]); if (EVE && c.due > EVE && addDays(1) <= EVE) c.due = EVE; } else { c.l = 0; c.due = addDays(1); } }
     else if (!ok) { c.l = 0; if (!c.due || c.due > addDays(1)) c.due = addDays(1); }
     c.at = Date.now(); m[id] = c; return m;
   });
@@ -72,9 +73,24 @@ function kit(notes, ai, bid) {
   const qOf = (code, s) => { const p = partsOf(code); return ai.filter((q) => p.includes(q.lec) && q.src?.s === s.s); };
   // an AI question you have not answered anywhere yet, then one you missed last time, then any; never one in `avoid`
   const pickQ = (code, s, avoid = []) => { const all = qOf(code, s).filter((q) => !avoid.includes(q.id)); if (!all.length) return null; const qst = store.qstat(bid); const fresh = all.filter((q) => !qst[q.id]?.a); const wrong = all.filter((q) => qst[q.id]?.wrongLast); const p = fresh.length ? fresh : wrong.length ? wrong : all; return p[Math.floor(Math.random() * p.length)]; };
+  // A key word is only taken out of a line that still says enough to work it out, never a heading ("5. **Management**: …"),
+  // and the other choices look like the answer (numbers with numbers, similar length), so shape alone does not give it away.
+  const FILLER = /^(verb|noun|definitions?|within|and|or|not|no|yes|all|both|only|slide|note|example|main|other|same)$/i;
   const gapOf = (code, s) => {
-    const lines = shuffle([s.one, ...(s.b || [])].filter((x) => bolds(x).length));
-    for (const line of lines) { const w = bolds(line).sort((x, y) => y.length - x.length)[0]; const pl = pool(code).filter((x) => x.toLowerCase() !== w.toLowerCase() && !line.toLowerCase().includes(x.toLowerCase())); if (pl.length >= 3) return { line: line.replace(`**${w}**`, '▁▁▁▁▁'), ans: w, ch: shuffle([w, ...shuffle(pl).slice(0, 3)]) }; }
+    const found = [];
+    for (const line of [s.one, ...(s.b || [])].filter(Boolean)) for (const w of bolds(line)) {
+      const [pre, post = ''] = line.split(`**${w}**`); const rest = plain(pre + ' ' + post);
+      if (w.length < 3 || FILLER.test(w.trim()) || (/^\W*\d*\W*$/.test(plain(pre)) && /^\s*[:=–—-]/.test(post))) continue;
+      if ((rest.match(/[A-Za-z]{3,}/g) || []).length < 4 || rest.toLowerCase().includes(w.toLowerCase())) continue;
+      found.push([line, w]);
+    }
+    const dig = (x) => /\d/.test(x); const wc = (x) => x.trim().split(/\s+/).length;
+    for (const [line, w] of shuffle(found)) {
+      const lw = w.toLowerCase(); const text = plain(line).toLowerCase();
+      const pl = pool(code).filter((x) => { const lx = x.toLowerCase(); return x.length > 2 && !FILLER.test(x) && !lx.includes(lw) && !lw.includes(lx) && !text.includes(lx); })
+        .map((x) => [x, (dig(x) !== dig(w) ? 6 : 0) + Math.abs(wc(x) - wc(w)) * 2 + Math.abs(x.length - w.length) / 6 + Math.random()]).sort((a, c) => a[1] - c[1]).slice(0, 3).map((x) => x[0]);
+      if (pl.length >= 3) return { line: line.replace(`**${w}**`, '▁▁▁▁▁'), ans: w, ch: shuffle([w, ...pl]) };
+    }
     return null;
   };
   /** forms = the order to try: q (AI question), self (the slide's own question), gap, recall (say the key line) */
@@ -131,6 +147,8 @@ export async function render(el, params) {
   const [b, notes, ai, bank] = await Promise.all([block(), D.data('notes'), aiQuestions(), questions()]);
   const bid = b.block.id; const lecs = b.lectures.filter((l) => usable(notes, l.code).some((s) => s.b?.length || s.one));
   const prog = store.get(KEY(bid), {});
+  const fin = b.block.exams.find((e) => e.id === 'final' && e.date)?.date; EVE = null;
+  if (fin) { const d = parseDay(fin); d.setDate(d.getDate() - 1); EVE = localISO(d); }
   if (params[0] === 'review') return review(el, b, lecs, notes, ai);
   const code = params[0] && lecs.some((l) => l.code === params[0]) ? params[0] : null;
   if (!code) return chooser(el, b, lecs, notes, prog);
@@ -203,7 +221,7 @@ export async function render(el, params) {
   const aiOK = D.aiShown();
   const teachBack = (s) => {
     const pts = [...(s.b || []), ...(s.one && !(s.b || []).includes(s.one) ? [s.one] : [])];
-    return html`<details class="teach-back" ${tb.open ? 'open' : ''}><summary>${icon('pen')} <b>Teach it back</b> <span class="small muted">say this slide in your own words: the surest way to find what you have not understood yet</span></summary>
+    return html`<details class="teach-back" ${tb.open ? 'open' : ''}><summary>${icon('pen')} <b>Teach it back</b> <span class="small muted">Say this slide in your own words: the surest way to find what you have not understood yet</span></summary>
       <textarea class="input" rows="4" data-tbtext placeholder="Explain this slide as if to a friend who missed the lecture…">${tb.text}</textarea>
       <div class="row"><button class="btn" data-tbcmp>${icon('check')} Compare with the slide</button>${aiOK ? html`<button class="btn" data-tbai ${tb.busy ? 'disabled' : ''}>${icon('spark')} ${tb.busy ? 'B15 AI is reading…' : 'Let B15 AI check it'}</button>` : ''}</div>
       ${tb.cmp ? html`<div class="teach-cmp"><p class="small muted">Did you say each of these? Anything you left out is what to read again.</p><ul>${pts.map((p) => html`<li><label><input type="checkbox"> <span>${rich(p)}</span></label></li>`)}</ul></div>` : ''}
@@ -304,7 +322,7 @@ export async function render(el, params) {
     if (step.t === 'learn' && slideFile) { const nx = slides[slides.indexOf(step.s) + 1]; sharpen(step.s.s, nx?.s); }
     if (step.t === 'learn' && tb.open) el.querySelector('[data-tbtext]')?.focus({ preventScroll: true });
   };
-  const go = (i) => { u = null; shown = 1; tb = { open: false, text: '', cmp: false, ai: '', busy: false, err: '' }; rc = new Map(); rq = null; st.i = Math.max(0, Math.min(steps.length - 1, i)); save(); draw(); el.querySelector('.teach-card')?.scrollIntoView({ block: 'nearest' }); };
+  const go = (i) => { u = null; shown = 1; tb = { open: false, text: '', cmp: false, ai: '', busy: false, err: '' }; rc = new Map(); rq = null; st.i = Math.max(0, Math.min(steps.length - 1, i)); save(); draw(); { const c = el.querySelector('.teach-card'); if (c && c.getBoundingClientRect().top < 0) c.scrollIntoView({ block: 'start' }); } };
   const next = () => {
     const step = steps[st.i];
     if (step.t === 'retry') st.miss = [];
@@ -434,7 +452,7 @@ function review(el, b, lecs, notes, ai) {
   };
   answerHandlers(el, () => u, (x) => { const c = queue[0]; const ok = isRight(x); record(bid, x);
     if (!first.has(c.id)) { first.set(c.id, ok); if (ok) right++; grade(bid, c.code, c.s, ok && x.conf !== 'guess', true); } }, () => draw());
-  on(el, 'click', '[data-rvnext]', () => { const c = queue.shift(); if (!isRight(u) && !c.again) queue.push({ ...c, again: true, n: (c.n || 0) + 1 }); u = null; draw(); el.querySelector('.teach-card')?.scrollIntoView({ block: 'nearest' }); });
+  on(el, 'click', '[data-rvnext]', () => { const c = queue.shift(); if (!isRight(u) && !c.again) queue.push({ ...c, again: true, n: (c.n || 0) + 1 }); u = null; draw(); { const c = el.querySelector('.teach-card'); if (c && c.getBoundingClientRect().top < 0) c.scrollIntoView({ block: 'start' }); } });
   on(el, 'click', '[data-again]', (e) => { e.preventDefault(); queue = dueCards(bid, notes).slice(0, 20); first = new Map(); right = 0; u = null; draw(); });
   const key = (e) => { if (/^[1-4]$/.test(e.key) || e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') { if (e.target.closest('input,textarea,select') || document.querySelector('dialog[open]')) return; if (/^[1-4]$/.test(e.key)) { const b2 = el.querySelectorAll('.teach-opt:not([disabled])')[+e.key - 1]; if (b2) { e.preventDefault(); b2.click(); } return; } if (e.target.closest('button,a') && e.key !== 'ArrowRight') return; const b2 = el.querySelector('[data-rvnext]'); if (b2) { e.preventDefault(); b2.click(); } } };
   document.addEventListener('keydown', key);

@@ -9,7 +9,7 @@
 // The next question is the one nearest your current level, spread over lectures and subjects so one topic can't
 // decide the result.
 import * as store from '../store.js';
-import { html, mount, icon, on, raw, rich, fmtTime } from '../ui.js';
+import { html, mount, icon, on, raw, rich, fmtTime, toTop, reveal } from '../ui.js';
 import { block, questions, aiQuestions, flagPills, qFoot, reportMistake } from './common.js';
 import { batchStats, fillBatch } from '../batch.js';
 
@@ -97,7 +97,7 @@ export async function render(el) {
     if (saved) {
       Object.assign(st, { ids: saved.ids || [], picks: saved.picks || [], ok: saved.ok || [], ds: saved.ds || [], tr: saved.tr || [], secs: saved.secs || [] });
       const keep = st.ids.map((id) => QS.has(id)); for (const k of ['ids', 'picks', 'ok', 'ds', 'tr', 'secs']) st[k] = st[k].filter((_, i) => keep[i]);
-      if (saved.cur && QS.has(saved.cur) && !st.ids.includes(saved.cur)) { st.cur = QS.get(saved.cur); st.t0 = Date.now(); draw(); return; }
+      if (saved.cur && QS.has(saved.cur) && !st.ids.includes(saved.cur)) { st.cur = QS.get(saved.cur); st.t0 = Date.now(); toTop(); draw(); return; }
     }
     next();
   }
@@ -117,7 +117,7 @@ export async function render(el) {
     }
     return best;
   }
-  function next() { st.cur = finished() ? null : pickNext(); st.picked = null; st.t0 = Date.now(); if (!st.cur) return end(); persist(); draw(); }
+  function next() { toTop(); st.cur = finished() ? null : pickNext(); st.picked = null; st.t0 = Date.now(); if (!st.cur) return end(); persist(); draw(); }
   function draw() {
     const q = st.cur; const n = st.ids.length + (st.picked ? 0 : 1); const auto = st.cfg.len === 'auto'; const lv = level(theta());
     const right = st.picked && st.picked === q.key[0]; const d = D(q); const [hw, hc] = hardness(d); const bs = stats[q.id];
@@ -132,7 +132,7 @@ export async function render(el) {
         ${st.picked ? html`<div class="why note ${right ? 'ok' : 'bad'}"><b>${right ? 'Correct.' : `Answer: ${q.key[0]}.`}</b> ${rich(q.why || '')}</div>
           <p class="small muted adhow">This question: <span class="pill ${hc}">${hw}</span> ${bs && bs.t >= 8 ? `· ${Math.round((bs.r / bs.t) * 100)}% of ${bs.t} students got it right` : '· judged from the question, the batch has not answered it enough yet'} · your level now ${dots(level(theta()))}</p>
           ${qFoot(q)}<div class="row end" style="margin-top:12px"><button class="btn primary" data-n>${finished() ? 'See my estimate' : 'Next'} ${icon('right')}</button></div>` : ''}</article>
-      <div class="row adq-foot"><button class="btn ghost sm" data-quit>${icon('left')} Leave (saved)</button>${st.ids.length >= 8 && !finished() ? html`<button class="btn sm" data-stop>${icon('target')} Stop and see my estimate</button>` : ''}<span class="muted small">Keys: A–E to answer, Enter for next</span></div></div>`);
+      <div class="row adq-foot"><button class="btn ghost sm" data-quit>${icon('left')} Leave (saved)</button>${st.ids.length >= 8 && !finished() ? html`<button class="btn sm" data-stop>${icon('target')} Stop and see my estimate</button>` : ''}<span class="muted small keyhint">Keys: A–E to answer, Enter for next</span></div></div>`);
     fillBatch(el, bid).catch(() => {});
   }
   function answer(l) {
@@ -142,7 +142,7 @@ export async function render(el) {
     store.recordAnswer(bid, q.id, ok); store.logAnswer(bid, { q: q.id, ok, conf: null, neg: store.isNegative(q.stem), chg: false, secs, lec: q.lec });
     if (!q.ai) import('../batch.js').then((m) => m.sendAnswer(bid, q.id, ok)).catch(() => {});
     store.set('adaptive:active', { cfg: st.cfg, ids: st.ids, picks: st.picks, ok: st.ok, ds: st.ds, tr: st.tr, secs: st.secs, cur: null, at: Date.now() });
-    draw();
+    draw(); reveal(el.querySelector('.why'));
   }
   function end() {
     if (!st || !st.ids.length) { store.del('adaptive:active'); st = null; return home(); }
