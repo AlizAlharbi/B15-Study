@@ -312,7 +312,7 @@ function shell() {
         <footer class="site"><span>Made with <span class="heart" aria-label="love">♥</span> by A A · B15/11</span><span><a href="#/privacy">Privacy</a> · <a href="#/about">About</a> · <a href="#/settings">Settings</a></span></footer>
       </div>
     </div>
-    <div class="aifabw" id="aifabw" hidden><button type="button" class="aifab" id="aifab" aria-controls="aidrawer">${icon('spark')}<span>Ask B15 AI</span></button><button type="button" class="aifabx" id="aifabx" aria-label="Hide the Ask B15 AI button" title="Hide (a small AI tab stays at the edge)">${icon('x')}</button></div>
+    <div class="aifabw" id="aifabw" hidden><button type="button" class="aifab" id="aifab" aria-label="Ask B15 AI" aria-controls="aidrawer">${icon('spark')}<span>Ask B15 AI</span></button><button type="button" class="aifabx" id="aifabx" aria-label="Hide the Ask B15 AI button" title="Hide (a small AI tab stays at the edge)">${icon('x')}</button></div>
     <button type="button" class="aifabmini" id="aifabmini" hidden aria-label="Show the Ask B15 AI button" title="Ask B15 AI">${icon('spark')}<span>AI</span></button>
     <aside class="aidrawer" id="aidrawer" aria-label="B15 AI" hidden><div class="aidhead"><b>${icon('spark')} B15 AI</b><span class="small muted" id="aidctx"></span><button type="button" class="btn ghost icon-btn" id="aidclose" aria-label="Close">${icon('x')}</button></div><div class="aidbody" id="aidbody"></div></aside>
     <nav class="tabbar" aria-label="Quick sections">${NAV.filter((n) => n.tab).map((n) => html`<a href="#/${n.r}" data-r="${n.r}" data-cat="${n.cat}">${icon(n.i)}<span>${n.tab}</span></a>`)}<button type="button" id="morebtn" aria-controls="side">${icon('menu')}<span>More</span></button></nav>
@@ -347,6 +347,8 @@ function shell() {
   closeSide = close;
   $('#blocksel').addEventListener('change', (e) => { store.saveSettings({ block: e.target.value }); shell(); route(); });
   mountPrayer($('#pray'));
+  // bars that stick under the top bar need its height (it changes with the screen and the text size)
+  new ResizeObserver(([x]) => document.documentElement.style.setProperty('--toph', Math.round(x.target.offsetHeight) + 'px')).observe($('header.top'));
   $('#lockbtn').addEventListener('click', askLogout);
 }
 // The free code: one page (Files, with the free files), no menu.
@@ -404,7 +406,7 @@ async function route() {
   const main = $('#main'); if (!main) return;
   const navItem = NAV.find((n) => n.r === view);
   const cat = navItem?.cat || 'learn';
-  $('#ptitle').textContent = navItem?.t || (view === 'lecture' ? 'Lecture' : '');
+  $('#ptitle').textContent = navItem?.t || ({ lecture: 'Lecture', read: 'Reader' }[view] || '');
   $('#pcat').textContent = free ? 'B15 Study' : CATS[cat];
   document.documentElement.dataset.cat = cat;
   document.title = (navItem?.t ? navItem.t + ' · ' : '') + 'B15 Study';

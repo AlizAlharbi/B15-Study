@@ -68,7 +68,7 @@ export async function render(el, params) {
   function qcard(q, withLec) {
     const l = withLec ? lecOf(q) : null; const st = status(q);
     return html`<div class="card hy-q ${test ? 'cover' : ''}" data-q="${q.id}"><div class="spread" style="align-items:flex-start;gap:12px"><span>${l ? html`<a class="src" href="#/highyield/${encodeURIComponent(l.code)}">${l.code}</a> ` : ''}${q.stem}</span><span class="row" style="flex:none;gap:6px">${st !== 'new' ? html`<span class="hydot ${st}" title="${st === 'right' ? 'You got it right last time' : 'You missed it last time'}"></span>` : ''}<span class="pill ${tierOf(q.n)[1]}">${tierOf(q.n)[0]}</span></span></div>
-      <button class="hyans" data-reveal ${test ? '' : 'tabindex="-1"'}><b>${ansOf(q)}</b>${q.why ? html`<span class="small muted">${q.why}</span>` : ''}</button></div>`;
+      <button class="hyans" data-reveal ${test ? '' : 'tabindex="-1"'}><b>${ansOf(q)}</b>${q.why ? html`<span class="small muted">${rich(q.why)}</span>` : ''}</button></div>`;
   }
   function modeBar() {
     return html`<div class="seg noprint" role="group" aria-label="Mode"><button data-mode="0" aria-pressed="${!test}">${icon('book')} Read</button><button data-mode="1" aria-pressed="${test}">${icon('eye')} Test me</button></div>`;

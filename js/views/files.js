@@ -7,6 +7,7 @@ import { makeZip } from '../zip.js';
 import { html, mount, icon, on, $, $$, fmtSize, toast, debounce, dialog } from '../ui.js';
 import { emptyState, block, TYPE_COLOR } from './common.js';
 import * as S from '../slides.js';
+import { saveName, openURL, shareable, iosApp, isPdf } from '../filelink.js';
 import { lfMount, lfMatch } from '../lecfilter.js';
 
 const pretty = (n) => n.replace(/\.[^.]+$/, '').replace(/_/g, ' ');
@@ -123,7 +124,7 @@ function zipDialog(fs) {
       txt.textContent = `${k + 1} of ${fs.length}: ${f.name}`;
       const data = await fetchPlain(f.id, { gz: f.gz, onProgress: (g) => { bar.style.width = Math.min(100, Math.round(((done + g) / total) * 100)) + '%'; } });
       done += f.size; bar.style.width = Math.round((done / total) * 100) + '%';
-      out.push({ name: `${f.cat.replace(/[\\/:*?"<>|]/g, '-')}/${f.name}`, data });
+      out.push({ name: `${f.cat.replace(/[\\/:*?"<>|]/g, '-')}/${saveName(f)}`, data });
     }
     if (stop) return;
     const url = zipUrl = URL.createObjectURL(makeZip(out));
@@ -146,9 +147,12 @@ export function preview(f, thumbSrc, { page = null, text = '', ocr = false, unit
   d.querySelector('[data-x]').addEventListener('click', () => d.close());
   const bar = d.querySelector('#fp > i');
   D.fileURL(f, (got, total) => { bar.style.width = (total ? Math.min(100, Math.round((got / total) * 100)) : 40) + '%'; })
-    .then((url) => {
+    .then(async (url) => {
+      const pdf = isPdf(f); const app = iosApp(); const at = await openURL(f, url); const file = app ? await shareable(f).catch(() => null) : null;
       bar.style.width = '100%'; setTimeout(() => { d.querySelector('#fp').hidden = true; }, 300);
-      mount(d.querySelector('#facts'), html`${/pdf/i.test(f.mime || '') || /\.pdf$/i.test(f.name) ? html`<a class="btn primary" href="#/read/${f.id}${page ? '/' + page : ''}" data-rd>${icon('pen')} Read & highlight</a>` : ''}<a class="btn ${/pdf/i.test(f.mime || '') || /\.pdf$/i.test(f.name) ? '' : 'primary'}" href="${page ? `${url}#page=${page}` : url}" target="_blank" rel="noopener">${icon('eye')} ${page ? `Open at ${unit.toLowerCase()} ${page}` : 'Open'}</a><a class="btn" href="${url}" download="${f.name}">${icon('dl')} Download</a>${page ? html`<p class="small muted" style="margin:0;flex-basis:100%">Slide ${page} is page ${page} of this file. If it opens on the first page (iPad and iPhone do), go to page ${page}.</p>` : ''}`);
+      // in the installed app on iPhone / iPad there are no tabs: PDFs open in the reader, and saving goes through the share sheet
+      mount(d.querySelector('#facts'), html`${pdf ? html`<a class="btn primary" href="#/read/${f.id}${page ? '/' + page : ''}" data-rd>${icon('pen')} Read & highlight</a>` : ''}${pdf && app ? '' : html`<a class="btn ${pdf ? '' : 'primary'}" href="${page ? `${at}#page=${page}` : at}" target="_blank" rel="noopener">${icon('eye')} ${page ? `Open at ${unit.toLowerCase()} ${page}` : 'Open'}</a>`}<a class="btn" href="${url}" download="${saveName(f)}" data-save>${icon('dl')} Download</a><p class="small muted" style="margin:0;flex-basis:100%;overflow-wrap:anywhere">Saves as <b>${saveName(f)}</b>${page && !app ? html`<br>Slide ${page} is page ${page} of this file. If it opens on the first page (iPad and iPhone do), go to page ${page}.` : ''}</p>`);
+      if (file) d.querySelector('[data-save]').addEventListener('click', (e) => { e.preventDefault(); navigator.share({ files: [file] }).catch((x) => { if (x?.name !== 'AbortError') toast('Could not open the share sheet. Open the site in Safari to download this file.', 5000); }); });
     })
     .catch((ex) => { mount(d.querySelector('#facts'), html`<span class="small" style="color:var(--bad)">Could not unlock this file (${ex.message}). Check your connection and try again.</span>`); toast('File failed to load'); });
 }
