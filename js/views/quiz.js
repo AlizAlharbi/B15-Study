@@ -30,6 +30,7 @@ export function runQuiz(el, opts) {
     const c = cont.quiz(bid);
     if (c && c.sig === sig) { st.i = Math.max(0, Math.min(qs.length - 1, c.i || 0)); st.ans = c.ans && typeof c.ans === 'object' ? { ...c.ans } : {}; kept = true; }
     else if (opts.startAt > 0) st.i = Math.min(qs.length - 1, opts.startAt);
+    if (opts.goTo >= 0) st.i = Math.min(qs.length - 1, opts.goTo); // a question picked by hand: open that one, keep the answers
   }
   const saveCont = () => { if (!track || st.done) return; if (!kept && !Object.keys(st.ans).length) return; kept = true; cont.saveQuiz(bid, { sig, ids: qs.map((q) => q.id), i: st.i, ans: st.ans, title: opts.title || '', from, fromT }); };
   if (opts.review) { const v = opts.review; Object.assign(st, { ans: v.ans || {}, flags: new Set(v.flags || []), tq: v.tq || {}, chg: v.chg || {}, first: v.first || {}, conf: v.conf || {}, done: true }); }
