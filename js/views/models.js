@@ -9,6 +9,7 @@ import { html, mount, icon, on, $, $$, shuffle, rich, dialog, toast } from '../u
 import { webglOK } from '../lab3d/engine.js';
 import { createSpecStage, colourOf, KNAME } from '../lab3d/specstage.js';
 import { INFO } from '../lab3d/body.info.js';
+import { ANAT, ANAT_SRC } from '../lab3d/partfacts.js';
 import { uniqQs } from '../lab3d/specfind.js';
 import { openViewer } from './viewer.js';
 
@@ -116,7 +117,17 @@ async function specPage(el, specs, s, start, arg) {
 
   // ---- shared pieces
   const pill = (p) => html`<span class="pill" style="background:${colourOf(p)};color:${light(p.k) ? '#fff' : '#111'}">${p.k === 'muscle' ? (GNAME[p.g] || 'Muscle') : KONE[p.k]}</span>${p.dr ? html` <span class="pill" title="Not in the scan: drawn along its course on the scanned parts">drawn</span>` : ''}${p.za ? html` <span class="pill" title="Not in the scan: a real model from the open atlas Z-Anatomy (CC BY-SA 4.0), fitted onto the scan">Z-Anatomy</span>` : ''}`;
-  const factsHTML = (p, short = false) => { const f = factsOf(p); if (!f) return ''; const rows = short ? (f.rows || []).slice(0, 2) : f.rows || []; return html`${rows.length ? html`<dl style="margin:10px 0 0">${rows.map(([h, t]) => html`<dt class="small muted">${h}</dt><dd style="margin:0 0 8px">${rich(t)}</dd>`)}</dl>` : ''}${!short && f.note ? html`<p class="small" style="margin:8px 0 0">${rich(f.note)}</p>` : ''}${!short && f.lec ? html`<p class="small" style="margin:10px 0 0"><a href="#/lecture/${f.lec}${f.s ? '/' + f.s : ''}">Lecture ${f.lec}${f.s ? `, slide ${f.s}` : ''}</a></p>` : ''}`; };
+  // what the lecture says first, then the anatomy rows (course, nerve and roots, blood supply, clinical) from the block's references
+  const idOf = new Map(Object.entries(P).map(([k, v]) => [v, k]));
+  const SHORT = ['Nerve (roots)', 'Course', 'Action', 'Arises from', 'Attachments', 'Function', 'Supplies', 'Ends in', 'Parts and landmarks', 'Position and parts'];
+  const anatRows = (p, f) => { const a = ANAT[idOf.get(p)] || []; const have = new Set((f?.rows || []).map((r) => r[0])); return a.filter(([h]) => !have.has(h)); };
+  const dl = (rows) => html`<dl class="sfacts">${rows.map(([h, t]) => html`<dt>${h}</dt><dd>${rich(t)}</dd>`)}</dl>`;
+  const factsHTML = (p, short = false) => {
+    const f = factsOf(p); const a = anatRows(p, f);
+    if (short) { const rows = (f?.rows || []).slice(0, 2); const more = rows.length ? [] : SHORT.map((h) => a.find((r) => r[0] === h)).filter(Boolean).slice(0, 2); return rows.length || more.length ? dl([...rows, ...more]) : ''; }
+    return html`${f ? html`${a.length ? html`<h3 class="sfacts-h">From the lecture</h3>` : ''}${f.rows?.length ? dl(f.rows) : ''}${f.note ? html`<p class="small" style="margin:8px 0 0">${rich(f.note)}</p>` : ''}${f.lec ? html`<p class="small" style="margin:10px 0 0"><a href="#/lecture/${f.lec}${f.s ? '/' + f.s : ''}">Lecture ${f.lec}${f.s ? `, slide ${f.s}` : ''}</a></p>` : ''}` : ''}
+      ${a.length ? html`<h3 class="sfacts-h">${f ? 'More anatomy' : 'Anatomy'}</h3>${dl(a)}<p class="small muted" style="margin:6px 0 0">From ${ANAT_SRC}.${f ? ' Where they differ, go by the lecture.' : ''}</p>` : ''}`;
+  };
   const noteLine = (what) => { const t = noteOf(s.id, what); return t ? html`<div class="mnote"><span class="small muted">${icon('note')} My note</span><p>${t}</p></div>` : ''; };
   const partBlock = (id, label) => { const p = P[id]; return html`<div class="spart">${label !== false && p.n !== label ? html`<p class="small" style="margin:6px 0 4px"><b>${p.n}</b></p>` : ''}${pill(p)}${asked.has(id) ? html` ${OSPE}` : ''}${factsHTML(p, true)}${noteLine('p:' + id)}
     <div class="row" style="margin-top:8px;gap:6px"><button class="btn sm" data-more="${id}">${icon('info')} More info</button><button class="btn sm ghost" data-note="p:${id}">${icon('note')} ${noteOf(s.id, 'p:' + id) ? 'Edit note' : 'Add a note'}</button></div></div>`; };
@@ -186,7 +197,7 @@ async function specPage(el, specs, s, start, arg) {
   function explorePanel() {
     if (sel && P[sel]) { const p = P[sel]; panel(html`<h2 style="margin:0 0 6px;font-size:1.1rem">${p.n}</h2>${pill(p)}${asked.has(sel) ? html` ${OSPE}` : ''}<div class="row" style="margin-top:10px;gap:6px"><button class="btn sm primary" data-act="remove">${icon('x')} Remove</button><button class="btn sm" data-act="iso">${iso === p.g ? 'Show the rest' : 'Only its group'}</button><button class="btn sm" data-more="${sel}">${icon('info')} More info</button><button class="btn sm ghost" data-act="close" aria-label="Close">${icon('x')}</button></div>`,
       html`${factsHTML(p)}${noteLine('p:' + sel)}<p style="margin:12px 0 0"><button class="btn sm ghost" data-note="p:${sel}">${icon('note')} ${noteOf(s.id, 'p:' + sel) ? 'Edit my note' : 'Add a note'}</button></p>${removedHTML()}`); return; }
-    panel(html`<h2 style="margin:0;font-size:1.1rem">Take it apart</h2>`, html`<ul class="tips"><li><b>Tap</b> any part to see its name${ids.some((id) => factsOf(P[id])) ? ' and what the lectures say about it' : ''}.</li><li><b>Remove</b> it to see what lies under it. Everything you remove stays listed here and on the model’s bar: tap it to put it back.</li><li>Switch a whole layer off with the buttons under the model, or type a name in the box above the model to go straight to it.</li></ul>${removedHTML()}`);
+    panel(html`<h2 style="margin:0;font-size:1.1rem">Take it apart</h2>`, html`<ul class="tips"><li><b>Tap</b> any part to see its name${ids.some((id) => factsOf(P[id]) || ANAT[id]) ? ', its course, nerve supply and the rest (More info has everything)' : ''}.</li><li><b>Remove</b> it to see what lies under it. Everything you remove stays listed here and on the model’s bar: tap it to put it back.</li><li>Switch a whole layer off with the buttons under the model, or type a name in the box above the model to go straight to it.</li></ul>${removedHTML()}`);
   }
   function select(id, fly) {
     sel = id && P[id] ? id : null; ghost = !!(fly && sel && P[sel].k !== 'bone');
@@ -270,7 +281,8 @@ async function specPage(el, specs, s, start, arg) {
     const qn = asked.get(id) || [];
     const d = dialog(html`<div class="spread"><h2 style="margin:0">${p.n}</h2><button class="btn ghost icon-btn" data-x aria-label="Close">${icon('x')}</button></div>
       <p style="margin:8px 0 0">${pill(p)}${qn.length ? html` ${OSPE}` : ''}</p>
-      ${f ? factsHTML(p) : html`<p class="small muted">The lectures on the site say nothing more about this part.</p>`}
+      ${f || ANAT[id] ? factsHTML(p) : html`<p class="small muted">Nothing more is written about this part yet.</p>`}
+      ${!f?.lec && p.k === 'nerve' ? html`<div class="row" style="margin-top:12px;gap:6px"><a class="btn sm" href="#/nerves">${icon('nerve')} Nerve injuries</a></div>` : ''}
       ${f?.lec ? html`<div class="row" style="margin-top:12px;gap:6px"><a class="btn sm" href="#/lecture/${f.lec}${f.s ? '/' + f.s : ''}">${icon('book')} The slide</a><a class="btn sm" href="#/teach/${f.lec}${f.s ? '/' + f.s : ''}">${icon('present')} Teach me this</a>${D.aiUsable() ? html`<a class="btn sm" href="#/ai/${encodeURIComponent(f.lec)}/${encodeURIComponent(`Explain the ${p.n} simply in a few short points (where it is, what it does, its nerve and what happens if it is hurt). Use only what the lecture says.`)}">${icon('spark')} Ask B15 AI</a>` : ''}${p.k === 'nerve' ? html`<a class="btn sm" href="#/nerves">${icon('nerve')} Nerve injuries</a>` : ''}${p.k === 'muscle' ? html`<a class="btn sm" href="#/muscles">${icon('muscle')} Muscle drill</a>` : ''}</div>` : ''}
       ${where.length ? html`<h3 class="small muted" style="margin:16px 0 6px">Labelled on the lab views of ${s.code} (${where.length})</h3><div class="chips wrap">${where.slice(0, 12).map((w) => html`<button class="chip" data-go="${w.a}:${w.b}">${w.t}</button>`)}</div>` : html`<p class="small muted" style="margin-top:14px">Not labelled on the lab photos of ${s.code}.</p>`}
       ${qn.length ? html`<h3 class="small muted" style="margin:16px 0 6px">Asked in past OSPEs (${qn.length})</h3><div class="chips wrap">${qn.map((i) => html`<button class="chip" data-goq="${i}">${qs[i].q.length > 70 ? qs[i].q.slice(0, 68) + '…' : qs[i].q}</button>`)}</div>` : ''}
