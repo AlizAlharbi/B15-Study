@@ -2386,3 +2386,8 @@ body.pl-dragging, body.pl-dragging * { cursor: grabbing !important; user-select:
   .pl-picking .ck-row.pl-row { grid-template-columns: 22px minmax(0, 1fr) auto; }
   .mdlg .pl-dc { padding-inline: 10px; }
 }
+/* lab models: facts about a part (lecture, then anatomy references) */
+.sfacts { margin: 8px 0 0; }
+.sfacts dt { font-size: .78rem; font-weight: 650; color: var(--muted); text-transform: none; margin-top: 8px; }
+.sfacts dd { margin: 2px 0 0; line-height: 1.45; }
+.sfacts-h { font-size: .8rem; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin: 16px 0 0; }
