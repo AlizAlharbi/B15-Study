@@ -35,7 +35,7 @@ export const tierOf = (n) => (n >= 4 ? ['×' + n, 'bad'] : n === 3 ? ['×3', 'wa
 export function emptyState(title, body) { return html`<div class="empty"><h3>${title}</h3><p>${body}</p></div>`; }
 
 /** The number shown under every question, and the button that opens the report form. */
-export const qFoot = (q) => html`<div class="qfoot"><button class="btn sm" data-more="${q.id}" aria-expanded="false">${icon('book')} More explanation</button><span class="qfoot-r"><span data-bstat="${q.id}"></span><span class="muted small">Question ${q.id}</span><button class="btn ghost sm" data-report="${q.id}">${icon('flag')} Report a mistake</button></span></div><div class="more" id="more-${q.id}" hidden></div>`;
+export const qFoot = (q) => html`<div class="qfoot"><button class="btn sm" data-qmore="${q.id}" aria-expanded="false">${icon('book')} More explanation</button><span class="qfoot-r"><span data-bstat="${q.id}"></span><span class="muted small">Question ${q.id}</span><button class="btn ghost sm" data-report="${q.id}">${icon('flag')} Report a mistake</button></span></div><div class="more" id="more-${q.id}" hidden></div>`;
 
 /**
  * "More explanation": why the answer is right, where it is in the lecture (slide number = page of the lecture file),
@@ -82,11 +82,12 @@ async function moreHTML(q) {
       <p class="small muted" style="margin:6px 0 0">These lines are quoted from the lecture so you can see what each other choice really is.</p>` : ''}`;
 }
 // One listener for every page that shows questions: the button opens the panel under its question.
+// It is data-qmore, not data-more: pages use data-more for their own "Show all" buttons, which redraw the list.
 if (typeof document !== 'undefined' && !window.b15More) {
   window.b15More = true;
   document.addEventListener('click', async (ev) => {
-    const b = ev.target.closest?.('[data-more], [data-openslide], [data-slidepic], [data-notepic]'); if (!b) return;
-    const qid = b.dataset.more || b.dataset.openslide || b.dataset.slidepic || b.dataset.notepic; const q = (await allQuestions()).find((x) => x.id === qid); if (!q) return;
+    const b = ev.target.closest?.('[data-qmore], [data-openslide], [data-slidepic], [data-notepic]'); if (!b) return;
+    const qid = b.dataset.qmore || b.dataset.openslide || b.dataset.slidepic || b.dataset.notepic; const q = (await allQuestions()).find((x) => x.id === qid); if (!q) return;
     if (b.dataset.notepic) {
       const { openViewer } = await import('./viewer.js');
       openViewer([{ src: () => D.imgURL(q.pic), cap: q.papers.join(' · '), alt: 'The question as asked in class' }], { title: 'As asked in class' });
