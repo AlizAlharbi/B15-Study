@@ -791,8 +791,8 @@ details.sres > summary { cursor: pointer; line-height: 1.5; }
 
 /* ---- more explanation under a question */
 .qfoot-r { display: inline-flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.qfoot [data-more] { color: var(--ink); }
-.qfoot [data-more][aria-expanded="true"] { background: var(--soft); }
+.qfoot [data-qmore] { color: var(--ink); }
+.qfoot [data-qmore][aria-expanded="true"] { background: var(--soft); }
 .more { margin-top: 12px; padding: 16px 18px; border-radius: 14px; background: color-mix(in srgb, var(--block) 6%, var(--paper)); border: 1px solid var(--line); text-align: start; }
 .more h4 { margin: 18px 0 6px; font-size: .78rem; letter-spacing: .07em; text-transform: uppercase; color: var(--block-ink, var(--block)); }
 .more h4:first-child { margin-top: 0; }
