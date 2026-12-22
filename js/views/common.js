@@ -30,7 +30,16 @@ export async function topics() {
   const rank = (c) => order.has(c) ? order.get(c) : (c.startsWith('Case') ? 500 + parseInt(c.slice(5)) : c === 'APP' ? 900 : 800);
   return [...m.values()].sort((a, b) => rank(a.code) - rank(b.code));
 }
-export const flagPills = (q) => html`${q.tn ? html`<span class="pill tnq" title="Written from a note the batch shared in the Important Notes group, checked against the slides. Not a past exam question.">✎ From the important notes</span>` : ''}${q.ai ? html`<span class="pill aiq" title="Written by AI from the lecture slides, in the doctors' style. Not a past exam question.">✦ AI practice question</span>` : ''}${q.flags.includes('ai') ? html`<span class="pill info" title="The bank kept only the answer; the other choices were written in the bank's style">◆ AI-written choices</span>` : ''}${q.flags.includes('wrong') ? html`<span class="pill bad" title="The bank's printed key disagrees with the slides/textbook">⚠ Bank key corrected</span>` : ''}${q.flags.includes('disputed') ? html`<span class="pill warn">⚑ Disputed — read the explanation</span>` : ''}${q.flags.includes('nokey') ? html`<span class="pill">No key in bank — answered from the lecture</span>` : ''}${q.own ? html`<span class="pill block">Our midterm B15/11</span>` : ''}`;
+/** Why an AI question is in the "Most likely" set, in one line: the past papers asked the same point, not this question. */
+export const topWhy = (t) => { const n = (k, w) => (k ? `${k} past ${w}${k > 1 ? 's' : ''}` : ''); const p = [n(t.f, 'final'), n(t.m, 'midterm')].filter(Boolean).join(' and '); return p ? `Same point in ${p}${t.tn ? ', and in the important notes' : ''}` : 'Named in the important notes'; };
+async function topHTML(q) {
+  if (!q.top) return ''; const bank = new Map((await questions()).map((x) => [x.id, x])); const past = (q.top.q || []).map((i) => bank.get(i)).filter(Boolean);
+  const ans = (x) => (x.short || !x.ch?.length ? x.key : (x.ch.find((c) => c[0] === x.key[0]) || [, x.key])[1]);
+  return html`<h4>Why it is in the Most likely set</h4><p style="margin:0">Number ${q.top.r}. ${topWhy(q.top)}.${q.top.tn ? html` <a href="#/inotes/n/${q.top.tn}">Read the note</a>` : ''}</p>
+    ${past.length ? html`<p class="small muted" style="margin:8px 0 4px">What the past papers asked:</p><ul class="others">${past.map((x) => html`<li>${x.stem}<br><span class="small"><b>${ans(x)}</b> <span class="muted">· ${x.papers.join(', ')}</span></span></li>`)}</ul>` : ''}
+    ${q.top.note ? html`<div class="note warn small" style="margin-top:8px"><b>Past paper and slide differ.</b> ${q.top.note}</div>` : ''}`;
+}
+export const flagPills = (q) => html`${q.top ? html`<span class="pill mlkp" title="${topWhy(q.top)}. AI-written, not a past exam question.">${icon('target')} Most likely</span>` : ''}${q.tn ? html`<span class="pill tnq" title="Written from a note the batch shared in the Important Notes group, checked against the slides. Not a past exam question.">✎ From the important notes</span>` : ''}${q.ai ? html`<span class="pill aiq" title="Written by AI from the lecture slides, in the doctors' style. Not a past exam question.">✦ AI practice question</span>` : ''}${q.flags.includes('ai') ? html`<span class="pill info" title="The bank kept only the answer; the other choices were written in the bank's style">◆ AI-written choices</span>` : ''}${q.flags.includes('wrong') ? html`<span class="pill bad" title="The bank's printed key disagrees with the slides/textbook">⚠ Bank key corrected</span>` : ''}${q.flags.includes('disputed') ? html`<span class="pill warn">⚑ Disputed — read the explanation</span>` : ''}${q.flags.includes('nokey') ? html`<span class="pill">No key in bank — answered from the lecture</span>` : ''}${q.own ? html`<span class="pill block">Our midterm B15/11</span>` : ''}`;
 export const tierOf = (n) => (n >= 4 ? ['×' + n, 'bad'] : n === 3 ? ['×3', 'warn'] : n === 2 ? ['×2', 'info'] : ['×1', '']);
 export function emptyState(title, body) { return html`<div class="empty"><h3>${title}</h3><p>${body}</p></div>`; }
 
@@ -72,6 +81,7 @@ async function moreHTML(q) {
     <h4>Where it is in the slides</h4>${where}${fromNote}`;
   if (q.ai && !q.short) return html`<h4>Every choice, explained</h4>
     <div class="exch">${q.ch.map(([l, t]) => { const right = l === q.key[0]; const w = right ? q.why : q.wrong?.[l]; return html`<div class="exch-row ${right ? 'ok' : ''}"><div class="exch-c"><b>${l}.</b> ${t} ${right ? html`<span class="pill ok">✓ correct</span>` : html`<span class="pill">✗</span>`}</div>${w ? html`<div class="exch-w">${rich(w)}</div>` : ''}</div>`; })}</div>
+    ${await topHTML(q)}
     <h4>Where it is in the slides</h4>${where}`;
   return html`<h4>Why the answer is ${ans}</h4>
     <p style="margin:0">${q.why ? rich(q.why) : 'The bank gives no explanation for this question.'}</p>
