@@ -85,7 +85,7 @@ async function moreHTML(q) {
     <h4>Where it is in the slides</h4>${where}`;
   return html`<h4>Why the answer is ${ans}</h4>
     <p style="margin:0">${q.why ? rich(q.why) : 'The bank gives no explanation for this question.'}</p>
-    ${q.flags?.includes('wrong') ? html`<p class="small" style="margin:8px 0 0"><b>About the key:</b> the bank's printed key is different and is most likely wrong. The answer shown here follows the lecture.</p>` : ''}
+    ${q.flags?.includes('wrong') ? html`<p class="small" style="margin:8px 0 0"><b>About the key:</b> the bank's printed key is different and is most likely wrong. The answer shown here follows the lecture, or the source named above when the slides do not cover it.</p>` : ''}
     <h4>Where it is in the slides</h4>${where}
     ${others.length ? html`<h4>The other choices, in the lecture's words</h4>
       <ul class="others">${others.map((c) => { const o = e.others[c[0]]; return html`<li><b>${c[0]}. ${c[1]}</b> <span class="muted small">· slide ${o.s}</span>${o.x ? html`<br><span class="oq">${rich(o.x)}</span>` : html`<br><span class="muted small">Named on that slide. Open it to see what it is.</span>`}</li>`; })}</ul>
