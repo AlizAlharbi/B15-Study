@@ -39,7 +39,7 @@ async function topHTML(q) {
     ${past.length ? html`<p class="small muted" style="margin:8px 0 4px">What the past papers asked:</p><ul class="others">${past.map((x) => html`<li>${x.stem}<br><span class="small"><b>${ans(x)}</b> <span class="muted">· ${x.papers.join(', ')}</span></span></li>`)}</ul>` : ''}
     ${q.top.note ? html`<div class="note warn small" style="margin-top:8px"><b>Past paper and slide differ.</b> ${q.top.note}</div>` : ''}`;
 }
-export const flagPills = (q) => html`${q.top ? html`<span class="pill mlkp" title="${topWhy(q.top)}. AI-written, not a past exam question.">${icon('target')} Most likely</span>` : ''}${q.tn ? html`<span class="pill tnq" title="Written from a note the batch shared in the Important Notes group, checked against the slides. Not a past exam question.">✎ From the important notes</span>` : ''}${q.ai ? html`<span class="pill aiq" title="Written by AI from the lecture slides, in the doctors' style. Not a past exam question.">✦ AI practice question</span>` : ''}${q.flags.includes('ai') ? html`<span class="pill info" title="The bank kept only the answer; the other choices were written in the bank's style">◆ AI-written choices</span>` : ''}${q.flags.includes('wrong') ? html`<span class="pill bad" title="The bank's printed key disagrees with the slides/textbook">⚠ Bank key corrected</span>` : ''}${q.flags.includes('disputed') ? html`<span class="pill warn">⚑ Disputed — read the explanation</span>` : ''}${q.flags.includes('nokey') ? html`<span class="pill">No key in bank — answered from the lecture</span>` : ''}${q.own ? html`<span class="pill block">Our midterm B15/11</span>` : ''}`;
+export const flagPills = (q) => html`${q.top ? html`<span class="pill mlkp" title="${topWhy(q.top)}. AI-written, not a past exam question.">${icon('target')} Most likely</span>` : ''}${q.tn ? html`<span class="pill tnq" title="Written from a note the batch shared in the Important Notes group, checked against the slides. Not a past exam question.">✎ From the important notes</span>` : ''}${q.ai ? html`<span class="pill aiq" title="Written by AI from the lecture slides, in the doctors' style. Not a past exam question.">✦ AI practice question</span>` : ''}${q.flags.includes('ai') ? html`<span class="pill info" title="The bank kept only the answer; the other choices were written in the bank's style">◆ AI-written choices</span>` : ''}${q.flags.includes('wrong') ? html`<span class="pill bad" title="The bank's printed key disagrees with the slides/textbook">⚠ Bank key corrected</span>` : ''}${q.flags.includes('disputed') ? html`<span class="pill warn">⚑ Disputed — read the explanation</span>` : ''}${q.flags.includes('nokey') ? html`<span class="pill">No key in bank: answer checked by us</span>` : ''}${q.own ? html`<span class="pill block">Our midterm B15/11</span>` : ''}`;
 export const tierOf = (n) => (n >= 4 ? ['×' + n, 'bad'] : n === 3 ? ['×3', 'warn'] : n === 2 ? ['×2', 'info'] : ['×1', '']);
 export function emptyState(title, body) { return html`<div class="empty"><h3>${title}</h3><p>${body}</p></div>`; }
 
@@ -48,18 +48,20 @@ export const qFoot = (q) => html`<div class="qfoot"><button class="btn sm" data-
 
 /**
  * "More explanation": why the answer is right, where it is in the lecture (slide number = page of the lecture file),
- * the full study note of that slide, and what the lecture says about each of the other choices.
- * Everything comes from the lecture (explain.json is built from the annotated lecture files), nothing is made up here.
+ * the full study note of that slide, and why each of the other choices is wrong (q.wrong, written after checking every
+ * answer against the slides). A question without q.wrong shows what the lecture says about the other choices instead.
  */
 async function moreHTML(q) {
   const [ex, notes] = await Promise.all([D.data('explain').catch(() => null), D.data('notes').catch(() => null)]);
-  const e = (q.ai || q.tn || q.pq) ? q.src : ex?.[q.id]; const codes = q.lec.split(' + ');
+  const e = (q.ai || q.tn || q.pq) ? q.src : ex?.[q.id]; const codes = (e?.lec || q.lec).split(' + ');
+  // A PBL or older question can be answered by a slide of a lecture (e.lec): name that lecture, not the question's own section.
+  const from = e?.lec ? `${e.lec} ${(await block().catch(() => null))?.lectures.find((l) => l.code === e.lec)?.title || ''}` : `${q.lec} ${q.lecture}`;
   const ans = q.short ? q.key : `${q.key[0]}. ${(q.ch.find((c) => c[0] === q.key[0]) || [, ''])[1]}`;
   const slide = e?.s && !q.ai && !q.pq ? codes.map((c) => notes?.[c]?.slides.find((s) => s.s === e.s)).find(Boolean) : null;
   const pblN = /^Case (\d+)$/.exec(q.lec)?.[1];
-  const where = e?.s ? html`<p style="margin:0 0 8px"><b>${q.lec} ${q.lecture}</b> · slide <b>${e.s}</b>${e.of ? ` of ${e.of}` : ''} <span class="pill">page ${e.p || e.s} of the lecture file</span>${q.ai ? html` <span class="pill aiq" title="This question was written from this slide">written from this slide</span>` : ''}${e.how === 'near' ? html` <span class="pill warn" title="This question is not printed beside a slide in the annotated lecture, so the slide was found by matching the answer to the slide text">closest slide, matched by text</span>` : ''}</p>
+  const where = e?.s ? html`<p style="margin:0 0 8px"><b>${from}</b> · slide <b>${e.s}</b>${e.of ? ` of ${e.of}` : ''} <span class="pill">page ${e.p || e.s} of the lecture file</span>${q.ai ? html` <span class="pill aiq" title="This question was written from this slide">written from this slide</span>` : ''}${e.how === 'near' ? html` <span class="pill warn" title="This question is not printed beside a slide in the annotated lecture, so the slide was found by matching the answer to the slide text">closest slide, matched by text</span>` : ''}</p>
       <p style="margin:0 0 10px"><button class="btn sm" data-openslide="${q.id}">${icon('eye')} Open the ${q.pq ? 'slides' : 'lecture'} at slide ${e.s}</button></p>
-      ${e.img ? html`<button class="slidepic" data-slidepic="${q.id}" aria-label="Open slide ${e.s} full screen"><img data-img="${e.img}" alt="Slide ${e.s} of ${q.lecture}"><span>${icon('zoom')} Slide ${e.s}</span></button>` : ''}
+      ${e.img ? html`<button class="slidepic" data-slidepic="${q.id}" aria-label="Open slide ${e.s} full screen"><img data-img="${e.img}" alt="Slide ${e.s} of ${from}"><span>${icon('zoom')} Slide ${e.s}</span></button>` : ''}
       ${slide ? html`<div class="slidenote rich"><p style="margin:0 0 6px"><b>Slide ${slide.s} · ${rich(slide.t)}</b></p>
         <ul>${slide.b.map((x) => html`<li>${rich(x.replace(/^[•–]\s*/, ''))}</li>`)}</ul>
         ${slide.table ? html`<div class="scroll" tabindex="0"><table><thead><tr>${slide.table[0].map((c) => html`<th>${rich(c)}</th>`)}</tr></thead><tbody>${slide.table[1].map((r) => html`<tr>${r.map((c) => html`<td>${rich(c)}</td>`)}</tr>`)}</tbody></table></div>` : ''}
@@ -70,24 +72,27 @@ async function moreHTML(q) {
     : q.tn ? html`<p style="margin:0">This question comes from the slide picture in the note below.</p>`
     : pblN ? html`<p style="margin:0">This is a PBL question, so it has no lecture slide. Its case summary is on the <a href="#/pbl/${pblN}">PBL case ${pblN} page</a>.</p>`
     : q.lec === 'APP' ? html`<p style="margin:0">This question is from older papers outside this year's lectures, so there is no slide to point to.</p>`
+    : q.lec.startsWith('EBM') ? html`<p style="margin:0">This question belongs to the EBM, PPD and CDT sessions, so it has no lecture slide. Their files are in the <a href="#/files">EBM, CDT, PPD group of Files</a>.</p>`
     : html`<p style="margin:0">The lecture file for <b>${q.lecture}</b> is not on the site yet. The slide number will show here as soon as the file is added.</p>`;
   const others = e ? q.ch.filter((c) => c[0] !== q.key[0] && e.others?.[c[0]]) : [];
-  // AI questions: every choice in turn, as in the exam simulator's review: the right one in green with why it is
-  // right, each other one with why it is wrong.
+  // Every choice in turn, as in the exam simulator's review: the right one in green with why it is right, each other
+  // one with why it is wrong (q.wrong). Used for the AI questions and for the bank questions.
+  const every = () => html`<h4>Every choice, explained</h4>
+    <div class="exch">${q.ch.map(([l, t]) => { const right = l === q.key[0]; const w = right ? q.why : q.wrong?.[l]; return html`<div class="exch-row ${right ? 'ok' : ''}"><div class="exch-c"><b>${l}.</b> ${t} ${right ? html`<span class="pill ok">✓ correct</span>` : html`<span class="pill">✗</span>`}</div>${w ? html`<div class="exch-w">${rich(w)}</div>` : ''}</div>`; })}</div>`;
   const fromNote = q.tn ? html`<h4>From the important notes</h4>${q.pic ? html`<button class="slidepic" data-notepic="${q.id}" aria-label="Open the quiz picture full screen"><img data-img="${q.pic}" alt="The question as asked in class"><span>${icon('zoom')} As asked in class</span></button>` : ''}<p style="margin:0">${q.papers.join(' · ')} · <a href="#/inotes/n/${q.tn}">Read the note</a></p>` : '';
   if (q.pq) return html`<h4>Why the answer is ${ans}</h4><p style="margin:0">${rich(q.why)}</p>
     <h4>Where it is in the slides</h4>${where}<p class="small muted" style="margin:8px 0 0">${q.papers.join(' · ')}. The answer is the one the presenters gave on slide ${q.src.as}.</p>`;
   if (q.tn && !q.short) return html`<h4>Why the answer is ${ans}</h4><p style="margin:0">${rich(q.why)}</p>
     <h4>Where it is in the slides</h4>${where}${fromNote}`;
-  if (q.ai && !q.short) return html`<h4>Every choice, explained</h4>
-    <div class="exch">${q.ch.map(([l, t]) => { const right = l === q.key[0]; const w = right ? q.why : q.wrong?.[l]; return html`<div class="exch-row ${right ? 'ok' : ''}"><div class="exch-c"><b>${l}.</b> ${t} ${right ? html`<span class="pill ok">✓ correct</span>` : html`<span class="pill">✗</span>`}</div>${w ? html`<div class="exch-w">${rich(w)}</div>` : ''}</div>`; })}</div>
+  if (q.ai && !q.short) return html`${every()}
     ${await topHTML(q)}
     <h4>Where it is in the slides</h4>${where}`;
-  return html`<h4>Why the answer is ${ans}</h4>
-    <p style="margin:0">${q.why ? rich(q.why) : 'The bank gives no explanation for this question.'}</p>
+  const all = !q.short && q.wrong && q.why;
+  return html`${all ? every() : html`<h4>Why the answer is ${ans}</h4>
+    <p style="margin:0">${q.why ? rich(q.why) : 'The bank gives no explanation for this question.'}</p>`}
     ${q.flags?.includes('wrong') ? html`<p class="small" style="margin:8px 0 0"><b>About the key:</b> the bank's printed key is different and is most likely wrong. The answer shown here follows the lecture, or the source named above when the slides do not cover it.</p>` : ''}
     <h4>Where it is in the slides</h4>${where}
-    ${others.length ? html`<h4>The other choices, in the lecture's words</h4>
+    ${others.length && !all ? html`<h4>The other choices, in the lecture's words</h4>
       <ul class="others">${others.map((c) => { const o = e.others[c[0]]; return html`<li><b>${c[0]}. ${c[1]}</b> <span class="muted small">· slide ${o.s}</span>${o.x ? html`<br><span class="oq">${rich(o.x)}</span>` : html`<br><span class="muted small">Named on that slide. Open it to see what it is.</span>`}</li>`; })}</ul>
       <p class="small muted" style="margin:6px 0 0">These lines are quoted from the lecture so you can see what each other choice really is.</p>` : ''}`;
 }
@@ -106,7 +111,7 @@ if (typeof document !== 'undefined' && !window.b15More) {
     if (b.dataset.slidepic) {
       const e = (q.ai || q.tn || q.pq) ? q.src : (await D.data('explain').catch(() => null))?.[qid]; if (!e?.img) return;
       const { openViewer } = await import('./viewer.js');
-      openViewer([{ src: () => D.imgURL(e.img), cap: `${q.lec} ${q.lecture} · slide ${e.s}`, alt: `Slide ${e.s} of ${q.lecture}` }], { title: `Slide ${e.s}` });
+      openViewer([{ src: () => D.imgURL(e.img), cap: `${e.lec || `${q.lec} ${q.lecture}`} · slide ${e.s}`, alt: `Slide ${e.s} of ${q.lecture}` }], { title: `Slide ${e.s}` });
       return;
     }
     if (b.dataset.openslide && q.tn) { if (q.src?.s) location.hash = `#/lecture/${encodeURIComponent(q.lec.split(' + ').pop())}/${q.src.s}`; return; }
