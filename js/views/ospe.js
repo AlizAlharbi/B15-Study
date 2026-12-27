@@ -10,7 +10,7 @@ export async function render(el) {
   const [b, labs, past, slides] = await Promise.all([block(), D.data('ospe_labs'), D.data('past'), D.need('ospe_slides')]);
   const bid = b.block.id; let tab = store.get('ospe:tab', 'batch'); let stop = null;
   const stations = labs.flatMap((l) => l.stations.map((s, k) => ({ ...s, lab: l.lab, labTitle: l.title, key: `${l.lab}:${k}` })));
-  const toRun = (s) => ({ img: s.img, note: s.note, src: s.src, tag: `Lab ${s.lab} · ${s.name}`, qs: s.qs, mk: ['ospe', s.key] });
+  const toRun = (s) => ({ img: s.img, pins: s.pins, note: s.note, src: s.src, tag: `Lab ${s.lab} · ${s.name}`, qs: s.qs, mk: ['ospe', s.key] });
   const missed = () => missedOf(stations.map(toRun), marks());
   function run(list, o) { const box = document.createElement('div'); el.replaceChildren(box); window.scrollTo({ top: 0 }); stop = runStations(box, list, { bid, page: 'ospe', onDone: () => { home(); window.scrollTo({ top: 0 }); }, ...o }); }
   const marks = () => store.get(`ospe:${bid}`, {});

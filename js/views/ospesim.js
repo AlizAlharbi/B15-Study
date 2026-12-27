@@ -38,14 +38,15 @@ export const missedOf = (stations, marks) => stations.map((s) => {
 /**
  * stations: [{ img: [names], note, src, tag, qs: [{ q, a, why, ch?, cap? }], mk?: [map, key], js?: [question numbers] }]
  * A station can hold `pin` instead of pictures: { img, w, h, alt, pts: [{ x, y, t }] } = a lab photo with lettered arrows (OSPE pin
- * drill); a question's `alt` lists every accepted name.
+ * drill); a question's `alt` lists every accepted name. `pins` = the same for each picture of a past station (null = plain picture).
  * mk names where each answer's mark goes: map `ospe`/`ospes`, entry `<key>:<question>`.
  */
 export function runStations(el, stations, { secs = 120, bid, title = 'OSPE', page = 'ospe', onDone, from = null } = {}) {
   let i = from?.i || 0; let left = from?.left ?? secs; let timer = null; const typed = from?.typed || {}; const res = from?.res || {};
   let used = from?.used || 0; let closeView = null; let leave = false; let shut = false; let stages = [];
   const noStage = () => { stages.forEach((x) => x.destroy()); stages = []; };
-  const putPin = (host, pin, small) => { const st = pinStage(host, pin, small ? { tools: false } : {}); st.arrows(pin.pts, { near: !small, ring: !small }); stages.push(st); };
+  const putPin = (host, pin, small) => { const st = pinStage(host, pin, small ? { tools: false } : {}); st.arrows(pin.pts, { near: !small && !pin.whole, ring: !small }); stages.push(st); };
+  const pinsOf = (s) => (s.pin ? [s.pin] : (s.pins || []).filter(Boolean)); const plain = (s) => s.img.map((im, j) => [im, j]).filter(([, j]) => !s.pins?.[j]); // the pictures that have no arrows of their own
   const vocab = vocabOf(stations.flatMap((s) => s.qs.map((q) => q.a)));
   const box = document.createElement('div'); el.replaceChildren(box);
   const keep = (marking = false) => store.set(KEPT, { page, title, secs, stations, i, left, typed, res, used, marking, at: Date.now() });
@@ -61,13 +62,13 @@ export function runStations(el, stations, { secs = 120, bid, title = 'OSPE', pag
       <article class="card sim fade-in">
         ${s.tag ? html`<span class="pill block">${s.tag}</span>` : ''}
         ${s.note && !ABOUT.test(s.note) ? html`<p style="margin:10px 0 0">${s.note}</p>` : ''}
-        ${s.pin ? html`<div class="simpin"></div>` : ''}${s.img.length ? html`<div class="simimgs">${s.img.map((im, j) => html`<button class="qimg" data-z="${j}" aria-label="Enlarge picture ${j + 1}"><img data-img="${im}" alt="Station picture ${j + 1}"></button>`)}</div>` : ''}
+        ${pinsOf(s).map(() => html`<div class="simpin"></div>`)}${plain(s).length ? html`<div class="simimgs">${plain(s).map(([im, j]) => html`<button class="qimg" data-z="${j}" aria-label="Enlarge picture ${j + 1}"><img data-img="${im}" alt="Station picture ${j + 1}"></button>`)}</div>` : ''}
         ${s.qs.map((q, j) => (q.ch?.length
           ? html`<fieldset class="simch"><legend>${q.q}</legend>${q.ch.map(([a, t]) => html`<button class="opt" data-pick="${j}" data-l="${a}" aria-pressed="${typed[i + ':' + j] === a}"><span class="l">${a}</span><span>${t}</span></button>`)}</fieldset>`
           : html`<label class="field" style="margin-top:14px">${q.q}<input data-ty="${j}" autocomplete="off" autocapitalize="sentences" autocorrect="off" spellcheck="false" enterkeyhint="${j < s.qs.length - 1 ? 'next' : 'done'}" value="${typed[i + ':' + j] || ''}"></label>`))}
         ${s.note && ABOUT.test(s.note) ? html`<p class="muted small" style="margin:16px 0 0">${s.note}</p>` : ''}
       </article>`);
-    D.hydrate(box); if (s.pin) putPin($('.simpin', box), s.pin);
+    D.hydrate(box); box.querySelectorAll('.simpin').forEach((h, j) => putPin(h, pinsOf(s)[j]));
     if (matchMedia('(hover: hover)').matches) box.querySelector('input[data-ty]')?.focus({ preventScroll: true }); // no keyboard over the picture on touch screens
     if (fresh) window.scrollTo({ top: 0 });
     let last = Date.now();
@@ -95,11 +96,11 @@ export function runStations(el, stations, { secs = 120, bid, title = 'OSPE', pag
     const c0 = count();
     mount(box, html`<h1>Mark yourself</h1><p class="muted" style="max-width:66ch">${c0.todo ? html`Answers that match the key and empty ones are already marked. <b>${c0.todo}</b> ${c0.todo === 1 ? 'needs' : 'need'} your decision.` : 'Every answer is already marked against the key.'} Change any mark you disagree with. Be strict: in the real exam a wrong name or side is wrong.</p>
       <div class="stack">${stations.map((s, si) => html`<article class="card"><div class="spread"><b>Station ${si + 1}${s.tag ? ` · ${s.tag}` : ''}</b><span class="muted small">${s.src || ''}</span></div>
-        ${s.pin ? html`<div class="simpin small" data-pn="${si}"></div>` : ''}${s.img.length ? html`<div class="simimgs small">${s.img.map((im, j) => html`<button class="qimg" data-rz="${si}:${j}" aria-label="Enlarge picture ${j + 1}"><img data-img="${im}" alt=""></button>`)}</div>` : ''}
+        ${pinsOf(s).map((_, j) => html`<div class="simpin small" data-pn="${si}:${j}"></div>`)}${plain(s).length ? html`<div class="simimgs small">${plain(s).map(([im, j]) => html`<button class="qimg" data-rz="${si}:${j}" aria-label="Enlarge picture ${j + 1}"><img data-img="${im}" alt=""></button>`)}</div>` : ''}
         ${s.qs.map((q, j) => { const k = si + ':' + j; const v = (typed[k] || '').trim(); const [cls, say] = SAY[look(q, v)]; return html`<div class="simq" data-q="${k}"><p style="margin:0"><b>${q.q}</b></p><p style="margin:6px 0" class="small">You wrote: <b>${said(q, v)}</b> <span class="pill ${cls}">${say}</span></p><div class="note ok small"><b>${q.a}</b>${q.why ? html`<br>${rich(q.why)}` : ''}</div>
           <div class="row" style="margin-top:8px"><button class="btn sm mk-ok" data-sm="${k}:1" aria-pressed="${res[k] === 1}">${icon('check')} Right</button><button class="btn sm mk-no" data-sm="${k}:0" aria-pressed="${res[k] === 0}">${icon('x')} Wrong</button></div></div>`; })}</article>`)}</div>
       <div class="card section spread simscore"><div><b id="score"></b> <span class="muted small" id="todo"></span></div><div class="row"><button class="btn sm" data-nexttodo>Next to mark</button><button class="btn primary" data-save>${icon('check')} Save result</button></div></div>`);
-    D.hydrate(box); box.querySelectorAll('[data-pn]').forEach((h) => putPin(h, stations[+h.dataset.pn].pin, true)); window.scrollTo({ top: 0 });
+    D.hydrate(box); box.querySelectorAll('[data-pn]').forEach((h) => { const [k, j] = h.dataset.pn.split(':'); putPin(h, pinsOf(stations[+k])[+j], true); }); window.scrollTo({ top: 0 });
     const paint = () => { const c = count(); $('#score', box).textContent = `${c.right} / ${total} right`; $('#todo', box).textContent = c.todo ? `${c.todo} still to mark` : 'All marked'; $('[data-nexttodo]', box).hidden = !c.todo; };
     paint();
     on(box, 'click', '[data-sm]', (e, t) => { const [si, j, v] = t.dataset.sm.split(':'); res[si + ':' + j] = +v; t.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === t)); paint(); keep(true); });

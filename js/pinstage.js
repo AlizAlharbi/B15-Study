@@ -74,11 +74,12 @@ export function pinStage(host, photo, opts = {}) {
     const x = p.x * W; const y = p.y * H; const inView = x > vx0 && x < vx1 && y > vy0 && y < vy1;
     const near = [...(opts.others || []), ...arrows.filter((a) => a !== p)].map((o) => [o.x * W, o.y * H]).filter(([a, b]) => Math.hypot(a - x, b - y) > 7);
     let best = null;
+    const own = p.a == null ? null : p.a * Math.PI / 180; // a photo with a full background: the side was chosen by hand
     for (let i = 0; i < 32; i++) {
       const t = (i / 32) * Math.PI * 2; const dx = Math.cos(t); const dy = Math.sin(t);
       const out = map ? outTo(map, p.x * map.w, p.y * map.h, dx, dy) * (W / map.w) : 60;
-      const len = out < 120 ? Math.max(58, out + 34) : 84; const ex = x + dx * len; const ey = y + dy * len;
-      let cost = Math.min(out, 130) + Math.abs(Math.sin(t) + 0.5) * 3;
+      const len = own != null ? Math.max(62, Math.min(96, base.w * 0.16)) : out < 120 ? Math.max(58, out + 34) : 84; const ex = x + dx * len; const ey = y + dy * len;
+      let cost = own != null ? Math.abs(Math.atan2(Math.sin(t - own), Math.cos(t - own))) * 40 : Math.min(out, 130) + Math.abs(Math.sin(t) + 0.5) * 3;
       if (inView && (ex < vx0 || ex > vx1 || ey < vy0 || ey > vy1)) cost += 160;
       for (const [a, b] of near) { const k = Math.max(0, Math.min(len, (a - x) * dx + (b - y) * dy)); const d = Math.hypot(a - x - dx * k, b - y - dy * k); if (d < 11) cost += (11 - d) * 4; }
       if (!best || cost < best.cost) best = { cost, dx, dy, len };
