@@ -26,7 +26,7 @@ export async function render(el) {
   function home() {
     stop?.(); stop = null; const ms = missed();
     mount(el, html`<p class="eyebrow">Practicals · computer OSPE</p><h1>OSPE slides</h1>
-      <p class="muted" style="max-width:62ch">The pictures the computer stations are built from: histology, bone and joint pathology, healing, nerve and the physiology lab. This block has no dissection exam, so the computer slides carry the whole OSPE 15%, at <b>2 minutes per station</b> (block book).</p>
+      <p class="muted" style="max-width:62ch">The pictures the computer stations are built from: histology, bone, joint and skin pathology, healing, nerve and the physiology lab. This block has no dissection exam, so the computer slides carry the whole OSPE 15%, at <b>2 minutes per station</b> (block book).</p>
       ${resumeCard('slides')}${ms.length ? html`<section class="card simkept miss"><div><b>${ms.reduce((a, s) => a + s.qs.length, 0)} answers you missed</b><p class="muted small" style="margin:4px 0 0">From past stations and photos. Answer them again until none is left.</p></div><button class="btn" data-missed>${icon('refresh')} Try them again</button></section>` : ''}
       <div class="seg" role="group" aria-label="View" style="margin:18px 0 8px">${TABS.map(([k, t]) => html`<button data-tab="${k}" aria-pressed="${tab === k}">${t}</button>`)}</div>
       <div id="tb"></div>`);
