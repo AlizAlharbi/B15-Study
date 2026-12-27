@@ -31,8 +31,10 @@ export async function render(el, rest = []) {
   const S = Object.fromEntries(stations.map((s) => [s.key, s])); const stVocab = vocabOf(stations.flatMap((s) => s.qs.map((q) => q.a)));
   const nq = (L) => L.reduce((a, s) => a + s.qs.length, 0);
   let set = { ...DEF, ...store.get(SET, {}) }; const saveSet = () => store.set(SET, set);
-  let stage = null; let stop = null; let keys = null; let clock = null;
-  const clean = () => { stage?.destroy(); stage = null; stop?.(); stop = null; clearInterval(clock); clock = null; if (keys) { document.removeEventListener('keydown', keys.d); document.removeEventListener('keyup', keys.u); keys = null; } };
+  let stage = null; let stages = []; let stop = null; // stages: a past station can have two photos
+  const noStage = () => { stages.forEach((x) => x.destroy()); if (!stages.includes(stage)) stage?.destroy(); stages = []; stage = null; };
+  let keys = null; let clock = null;
+  const clean = () => { noStage(); stop?.(); stop = null; clearInterval(clock); clock = null; if (keys) { document.removeEventListener('keydown', keys.d); document.removeEventListener('keyup', keys.u); keys = null; } };
   const listen = (d, u = () => {}) => { keys = { d, u }; document.addEventListener('keydown', d); document.addEventListener('keyup', u); };
 
   // ---------------- progress
@@ -65,6 +67,10 @@ export async function render(el, rest = []) {
       if (o.src === 'all') { // everything: the two banks run through each other evenly, about one past station in four
         const st = a.filter((x) => x.s); const pn = [...a.filter((x) => !x.s), ...b]; const want = Math.min(st.length, o.n ? Math.max(1, Math.round(N / 4)) : st.length); const all = [...st.slice(0, want), ...pn.slice(0, Math.max(0, N - want))]; L = shuffle(all);
       } else L = [...a, ...b];
+    } else if (o.order === 'weak' || o.order === 'new') { // weakest first: missed, then new, then right once, then known; not seen first: new, missed, right once, known
+      const m = learn(); const k = marks(); const seen = new Set(); const late = (x) => { const id = x.s || x.n; const r = seen.has(id) ? 10 : 0; seen.add(id); return r; };
+      const level = (x) => { if (!x.s) return lvl(m, x.p, x.j); const v = S[x.s].qs.map((_, j) => k[`${x.s}:${j}`]); return v.includes(0) ? 1 : v.every((z) => z === 1) ? 3 : v.some((z) => z === 1) ? 2 : 0; };
+      const rank = o.order === 'weak' ? [1, 0, 2, 3] : [0, 1, 2, 3]; L = shuffle(L).map((x) => [x, rank[level(x)] + late(x)]).sort((a, b) => a[1] - b[1]).map(([x]) => x);
     } else L.sort((x, y) => (x.s ? 1 : 0) - (y.s ? 1 : 0));
     return L.slice(0, N);
   }
@@ -83,10 +89,11 @@ export async function render(el, rest = []) {
         ${set.src === 'bank' ? html`<div class="pdrow"><span class="pdlab">Batch</span><div class="chips wrap"><button class="chip" data-set="batch:" aria-pressed="${!set.batch}">All batches</button>${BATCHES.map(([b]) => html`<button class="chip" data-set="batch:${b}" aria-pressed="${set.batch === b}">${b}</button>`)}</div></div>` : html`<div class="pdrow"><span class="pdlab">Structures</span><div class="chips wrap">${Object.entries(KIND).map(([k, t]) => html`<button class="chip" data-tog="kinds:${k}" aria-pressed="${set.kinds.includes(k)}">${t}</button>`)}</div></div>`}
         <div class="pdrow"><span class="pdlab">Which</span><div class="chips wrap">${[['all', 'All'], ['new', 'Not answered yet'], ['miss', `Missed (${missed})`], ...(set.src === 'bank' ? [] : [['star', '★ Asked in past papers']])].map(([k, t]) => html`<button class="chip" data-set="which:${k}" aria-pressed="${set.which === k}">${t}</button>`)}</div></div>
         ${set.src === 'bank' ? '' : html`<div class="pdrow"><span class="pdlab">Answer</span><div class="pdmodes" role="radiogroup" aria-label="How to answer">${MODES.map(([k, t, d]) => html`<button role="radio" data-set="mode:${k}" aria-checked="${set.mode === k}"><b>${t}</b><span class="small muted">${d}</span></button>`)}</div></div>`}
-        <div class="pdrow"><span class="pdlab">Length</span><div class="row"><label class="field">Questions<select data-sel="n">${[10, 20, 30, 50, 100, 0].map((n) => html`<option value="${n}" ${set.n === n ? 'selected' : ''}>${n || 'All of them'}</option>`)}</select></label><label class="field">Time for each<select data-sel="t">${[[0, 'No timer'], [20, '20 seconds'], [30, '30 seconds'], [60, '1 minute'], [120, '2 minutes (exam)']].map(([n, t]) => html`<option value="${n}" ${set.t === n ? 'selected' : ''}>${t}</option>`)}</select></label><label class="field">Order<select data-sel="order">${[['mix', 'Shuffled'], ['model', 'Photo by photo']].map(([n, t]) => html`<option value="${n}" ${set.order === n ? 'selected' : ''}>${t}</option>`)}</select></label></div></div>
+        <div class="pdrow"><span class="pdlab">Length</span><div class="row"><label class="field">Questions<select data-sel="n">${[10, 20, 30, 50, 100, 0].map((n) => html`<option value="${n}" ${set.n === n ? 'selected' : ''}>${n || 'All of them'}</option>`)}</select></label><label class="field">Time for each<select data-sel="t">${[[0, 'No timer'], [20, '20 seconds'], [30, '30 seconds'], [60, '1 minute'], [120, '2 minutes (exam)']].map(([n, t]) => html`<option value="${n}" ${set.t === n ? 'selected' : ''}>${t}</option>`)}</select></label><label class="field">Order<select data-sel="order">${[['mix', 'Shuffled'], ['weak', 'Weakest first'], ['new', 'Not seen first'], ['model', 'Photo by photo']].map(([n, t]) => html`<option value="${n}" ${set.order === n ? 'selected' : ''}>${t}</option>`)}</select></label></div></div>
         ${set.src === 'bank' ? '' : html`<label class="check"><input type="checkbox" data-more ${set.more ? 'checked' : ''}><span>Then ask one more thing about it (nerve, action, attachment, damage), as the exam does</span></label>`}
         <div class="pdstart"><button class="btn primary" data-go="start">${icon('play')} <span id="pdgo"></span></button><p class="muted small" id="pdnone" hidden>Nothing matches these choices. Pick another part, or change “Which”.</p></div>
-      </section>`);
+      </section>
+      ${pp.seen + sp.r + sp.w ? html`<p class="pdzero"><button class="btn ghost sm" data-go="zero">${icon('refresh')} Reset my progress</button></p>` : ''}`);
     count();
   }
   function count() {
@@ -133,7 +140,7 @@ export async function render(el, rest = []) {
     const timeOn = (secs) => { const c = $('#pdc', el); c.hidden = !secs; left = secs; if (secs) { c.classList.remove('low'); c.querySelector('.timer').textContent = fmtTime(secs); c.querySelector('i').style.width = '100%'; } };
     clock = setInterval(() => { const now = Date.now(); const d = Math.min(5, Math.round((now - tick) / 1000)); if (d < 1) return; tick = now; if (document.hidden) return; st.used += d; if (!left || !step?.open) return; left = Math.max(0, left - d); const c = $('#pdc', el); c.querySelector('.timer').textContent = fmtTime(left); c.querySelector('i').style.width = pct(left, step.secs) + '%'; c.classList.toggle('low', left <= 8); if (!left) { toast('Time'); step.timeUp(); } }, 500);
     function next() { st.i++; keep(); if (st.i >= st.q.length) finish(); else show(); }
-    function show() { stage?.destroy(); stage = null; head(); toTop(); const x = st.q[st.i]; if (x.s) station(x); else pin(x); }
+    function show() { noStage(); head(); toTop(); const x = st.q[st.i]; if (x.s) station(x); else pin(x); }
 
     // ---- a pin on a lab photo
     function pin(x) {
@@ -205,9 +212,11 @@ export async function render(el, rest = []) {
     // ---- a past station: its own photo and questions
     function station(x) {
       const s = S[x.s]; const js = x.js || s.qs.map((_, j) => j); const r = { k: 's', s: x.s, r: 0, n: js.length, v: {} }; st.res[st.i] = r; let done = false; const typed = {}; const pick = {};
-      mount(Q, html`<div class="pdq st"><div class="pdphoto shots n${Math.min(2, s.img.length)}">${s.img.map((im, i) => html`<button class="qimg" data-z="${i}" aria-label="Enlarge the station photo"><img data-img="${im}" alt="Past station photo"></button>`)}</div><div class="pdside"><p class="pdsrcline small muted">${s.batch ? 'Past station' : 'Past paper'} · ${REG[s.reg]}</p><form id="pda" autocomplete="off">
+      mount(Q, html`<div class="pdq st"><div class="pdphoto shots n${Math.min(2, s.img.length)}">${s.img.map((im, i) => (s.pins?.[i] ? html`<div class="pdpst" data-pt="${i}"></div>` : html`<button class="qimg" data-z="${i}" aria-label="Enlarge the station photo"><img data-img="${im}" alt="Past station photo"></button>`))}</div><div class="pdside"><p class="pdsrcline small muted">${s.batch ? 'Past station' : 'Past paper'} · ${REG[s.reg]}</p><form id="pda" autocomplete="off">
         ${js.map((j) => { const q = s.qs[j]; return q.ch?.length ? html`<fieldset class="simch"><legend>${q.q}</legend>${q.ch.map(([a, t]) => html`<button type="button" class="opt" data-pk="${j}:${a}"><span class="l">${a}</span><span>${t}</span></button>`)}</fieldset><div data-ans="${j}"></div>` : html`<div class="pdstq"><label class="field">${q.q}<input class="pdin" data-ty="${j}" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="${j === js.at(-1) ? 'done' : 'next'}"></label><div data-ans="${j}"></div></div>`; })}
         <div class="row pdbtns" id="pdck"><button class="btn primary">${icon('check')} Check answers</button></div></form><div class="pdnext" id="pdnx" hidden><button class="btn primary" data-a="next">${st.i + 1 < st.q.length ? 'Next' : 'Finish'} ${icon('right')}</button></div></div></div>`);
+      stages = [...Q.querySelectorAll('[data-pt]')].map((h) => { const p = s.pins[+h.dataset.pt]; const z = pinStage(h, { ...p, alt: 'Past station photo' }, { others: p.pts, word: p.pts.length > 1 ? 'arrows' : 'arrow' }); z.arrows(p.pts, { ring: true }); return z; });
+      stage = stages.length ? { toggle: (v) => stages.forEach((z) => z.toggle(v)), whole: () => stages.forEach((z) => z.whole()), arrowOn: () => stages[0].arrowOn(), destroy() {} } : null;
       D.hydrate(Q); if (matchMedia('(hover: hover)').matches) $('.pdin', Q)?.focus({ preventScroll: true });
       step = { open: true, secs: o.t ? Math.max(o.t, 30) * js.length : 0, timeUp: check, key: () => false }; timeOn(step.secs);
       $('form', Q).addEventListener('submit', (e) => { e.preventDefault(); check(); });
@@ -277,7 +286,7 @@ export async function render(el, rest = []) {
   function sim(list, secs, from = null) { clean(); el.onclick = null; const box = document.createElement('div'); el.replaceChildren(box); toTop(); stop = runStations(box, list, { bid, page: 'pindrill', title: 'Mock OSPE', secs, from, onDone: () => { stop = null; mockPage(); toTop(); } }); }
   function mock(src) {
     const ul = Math.random() < 0.5 ? 5 : 4; const want = shuffle([...Array(ul).fill('ul'), ...Array(9 - ul).fill('ll')]); want.splice(Math.floor(Math.random() * 10), 0, 'back'); const used = new Set(); const names = new Set(); const out = [];
-    const past = (reg) => { const s = shuffle(stations.filter((x) => x.reg === reg && !used.has(x.key) && x.qs.length > 1))[0]; if (!s) return null; used.add(s.key); return { img: s.img, note: '', src: s.src, tag: REG[reg], qs: s.qs, mk: ['ospe', s.key] }; };
+    const past = (reg) => { const s = shuffle(stations.filter((x) => x.reg === reg && !used.has(x.key) && x.qs.length > 1))[0]; if (!s) return null; used.add(s.key); return { img: s.img, pins: s.pins, note: '', src: s.src, tag: REG[reg], qs: s.qs, mk: ['ospe', s.key] }; };
     const fresh = (reg) => {
       for (const pl of shuffle(plates.filter((p) => p.reg === reg && !used.has(p.id)))) {
         const L = shuffle(pl.pins.map((q, j) => ({ ...q, j, reg, pl: pl.id })).filter((q) => !q.s && !names.has(q.n))); const a = L[0]; if (!a) continue;
@@ -343,6 +352,9 @@ export async function render(el, rest = []) {
   on(el, 'click', '[data-go]', (e, t) => {
     const k = t.dataset.go; if (k === 'start') start(build(), { all: 'Everything', models: 'Lab models', bank: set.batch ? `Batch ${set.batch}` : 'Test banks' }[set.src]);
     else if (k === 'resume') { const r = store.get(RUN, null); if (r) drillRun({ ...r, res: r.res.slice(0, r.i) }); } else if (k === 'drop') { store.del(RUN); home(); }
+    else if (k === 'zero') confirmBox('Reset your progress here?', 'Every pin and every past station goes back to “not answered yet”, on this page and on the OSPE anatomy page. This cannot be undone.', { ok: 'Reset' }).then((yes) => {
+      if (!yes) return; Object.keys(learn()).filter((x) => x.startsWith('pd:')).forEach((x) => store.setIn('learn', bid, x, null)); const mk = marks(); stations.forEach((s) => s.qs.forEach((_, j) => { if (mk[`${s.key}:${j}`] != null) store.setIn('ospe', bid, `${s.key}:${j}`, null); })); store.del(RUN); home(); toast('Progress reset');
+    });
   });
   const [a, b, c] = rest; if (a === 'models') models(); else if (a === 'm') model(b, c); else if (a === 'bank') bank(b); else if (a === 'mock') mockPage(); else home();
   return clean;

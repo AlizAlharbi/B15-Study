@@ -140,7 +140,7 @@ async function ospeday(el, bid) {
   const [{ runStations, resumeCard, wireResume }, slides, labs] = await Promise.all([import('./ospesim.js'), D.need('ospe_slides'), D.need('ospe_labs')]);
   const comp = slides.stations.map((s) => ({ img: s.img, note: s.stem, src: s.src, tag: 'Computer station · ' + s.src, qs: s.qs, mk: ['ospes', s.id] }));
   const gal = slides.gallery.flatMap((t) => t.items.map((it) => ({ img: [it.img], src: t.title, tag: t.title, qs: [{ q: 'Identify what is shown (structure, tissue, lesion or finding).', a: it.cap, cap: 1 }], mk: ['ospes', 'g/' + it.img] })));
-  const lab = labs.flatMap((l) => l.stations.map((s, k) => ({ img: s.img || [], note: s.note, src: s.src, tag: `Lab ${l.lab} · ${l.title}`, qs: s.qs, mk: ['ospe', `${l.lab}:${k}`] })));
+  const lab = labs.flatMap((l) => l.stations.map((s, k) => ({ img: s.img || [], pins: s.pins, note: s.note, src: s.src, tag: `Lab ${l.lab} · ${l.title}`, qs: s.qs, mk: ['ospe', `${l.lab}:${k}`] })));
   const hist = store.get(`ospeday:${bid}`, []);
   let stop = null;
   const home = () => {
