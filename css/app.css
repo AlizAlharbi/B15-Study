@@ -2404,3 +2404,57 @@ body.pl-dragging, body.pl-dragging * { cursor: grabbing !important; user-select:
 .mlkl button { display: grid; grid-template-columns: 2.4em minmax(0, 1fr) auto; gap: 10px; align-items: start; width: 100%; padding: 12px 4px; border: 0; background: none; font: inherit; color: var(--ink); text-align: start; cursor: pointer; }
 .mlkl button:hover { background: color-mix(in srgb, var(--block) 6%, transparent); }
 .mlkr { font-weight: 700; color: var(--block-ink); font-variant-numeric: tabular-nums; } .mlks small { display: block; margin-top: 3px; color: var(--muted); }
+
+/* OSPE pin drill: the photo with its arrow (js/pinstage.js) */
+.pst { position: relative; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: #fff; }
+.pst-box { position: relative; flex: 1 1 auto; height: min(41vh, 430px); overflow: hidden; background: #fff; touch-action: pan-y; outline-offset: -3px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; scrollbar-width: none; }
+.pst-box::-webkit-scrollbar { display: none; }
+.pst-box.zoomed { overflow: auto; touch-action: pan-x pan-y; overscroll-behavior: contain; cursor: grab; } .pst-box.zoomed:active { cursor: grabbing; }
+.pst-wrap { position: relative; }
+.pst-wrap img { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .18s; pointer-events: none; } .pst.ready img { opacity: 1; } .pst.off img { opacity: 0; }
+svg.pst-ov[aria-hidden] { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.pst-l { fill: #fff; font: 700 14px/1 var(--font, system-ui), sans-serif; } .pst-n { fill: #fff; font: 650 13px/1 var(--font, system-ui), sans-serif; }
+.pst-p { fill: none; stroke: #0B57FF; stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: pst-ring 1s var(--ease, ease-out) 2 both; }
+@keyframes pst-ring { from { transform: scale(2.1); opacity: 0; } 35% { opacity: .9; } to { transform: scale(.45); opacity: 0; } }
+.pst-d { fill: #0B57FF; stroke: #fff; stroke-width: 2; } .pst-d.seen { fill: #0E8A5F; } .pst-d.on { fill: #0B57FF; }
+.pst-k { fill: #10151A; font: 700 11.5px/1 var(--font, system-ui), sans-serif; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
+.pst-off { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; color: #444; }
+.pst-tools { display: flex; gap: 8px; align-items: center; padding: 8px; background: var(--paper); border-top: 1px solid var(--line); } .pst-tools .btn { min-height: 40px; } .pst-z { display: flex; gap: 6px; margin-inline-start: auto; } .pst-z .btn { min-width: 40px; padding: 0; justify-content: center; }
+@media (prefers-reduced-motion: reduce) { .pst-p { animation: none; opacity: 0; } }
+.simpin { margin: 14px 0 6px; } .simpin .pst-box { height: min(56vh, 560px); } .simpin.small { max-width: 460px; } .simpin.small .pst-box { height: 240px; }
+
+/* OSPE pin drill: pages (js/views/pindrill.js) */
+.pdtabs { display: flex; max-width: max-content; margin: 14px 0 0; } .pdtabs a { padding: 9px 16px; border-radius: 7px; min-height: 38px; font-weight: 600; color: var(--muted); text-decoration: none; } .pdtabs a.on { background: var(--paper); color: var(--ink); box-shadow: var(--shadow); }
+.pdsrc { display: grid; gap: 12px; margin: 18px 0; }
+.pdsrc .card { display: grid; gap: 6px; margin: 0; text-align: start; font: inherit; color: var(--ink); cursor: pointer; border: 2px solid var(--line); padding: 16px 18px; } .pdsrc .card b { font-size: 1.12rem; } .pdsrc .bar { width: 100%; margin-top: 4px; }
+.pdsrc .card[aria-checked="true"] { border-color: var(--cat); background: color-mix(in srgb, var(--cat) 8%, var(--paper)); }
+.pdset { display: grid; gap: 18px; } .pdrow { display: grid; gap: 8px; min-width: 0; } .pdlab { font-weight: 650; }
+.pdmodes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .pdmodes button { display: grid; gap: 2px; align-content: start; text-align: start; padding: 10px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink); font: inherit; cursor: pointer; } .pdmodes button[aria-checked="true"] { border-color: var(--cat); background: color-mix(in srgb, var(--cat) 8%, var(--paper)); } .pdmodes.three { margin-top: 8px; }
+.pdstart .btn { min-height: 50px; padding-inline: 24px; font-size: 1.05rem; } .pdstart p { margin: 8px 0 0; }
+.pdbar { justify-content: flex-start; margin-bottom: 8px; } .pdbar [data-end] { margin-inline-start: auto; }
+.pdtrack { height: 4px; border-radius: 9px; background: var(--line); overflow: hidden; margin: 0 0 14px; } .pdtrack i { display: block; height: 100%; background: var(--cat); transition: width .25s; }
+.pdq { display: grid; gap: 14px; align-items: start; } .pdphoto, .pdside { min-width: 0; } .pdsrcline { margin: 0 0 4px; } h1.pdask { font-size: clamp(1.15rem, 2.4vw, 1.5rem); margin: 0 0 12px; line-height: 1.25; } .pdask em { font-style: normal; color: var(--cat); }
+.pdform { display: grid; gap: 12px; } .pdin { width: 100%; min-height: 50px; padding: 10px 14px; font: inherit; font-size: 1.05rem; border: 1.5px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink); } .pdin:focus { border-color: var(--cat); outline: 2px solid color-mix(in srgb, var(--cat) 35%, transparent); }
+.pdbtns { margin-top: 12px; } .pdform .pdbtns { margin-top: 0; }
+.pdopts { display: grid; gap: 8px; } .pdopts .opt { min-height: 50px; padding: 8px 12px; grid-template-columns: 32px minmax(0, 1fr); } .pdopts .opt:disabled { cursor: default; opacity: 1; color: var(--ink); }
+.pdans, .pdex { scroll-margin-top: calc(var(--toph, 66px) + 80px); } .pdans { padding: 14px 16px; border-radius: 14px; background: var(--soft); border: 1px solid var(--line); } .pdans.ok { background: var(--ok-bg); border-color: color-mix(in srgb, var(--ok) 40%, transparent); } .pdans.no { background: var(--bad-bg); border-color: color-mix(in srgb, var(--bad) 35%, transparent); } .pdopts + div .pdans { margin-top: 12px; }
+.pdans h2 { margin: 6px 0 0; font-size: 1.3rem; } .pdans p { margin: 6px 0 0; } .pdans .pdbtns { margin-top: 10px; }
+.pdstar { font-weight: 600; color: #8A5A00; } :root[data-theme="dark"] .pdstar { color: #F0C36A; } @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pdstar { color: #F0C36A; } }
+.pdex { margin-top: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); } .pdex p { margin: 0 0 10px; } .pdex .pdform .btn { justify-self: start; } .pdfact { margin: 14px 0 0; line-height: 1.55; }
+.pdmore { margin-top: 12px; } .pdmore summary { cursor: pointer; font-weight: 600; padding: 8px 0; } .pdmore dl { margin: 0; } .pdmore dt { font-size: .82rem; font-weight: 650; color: var(--muted); margin-top: 8px; } .pdmore dd { margin: 2px 0 0; line-height: 1.5; }
+.pdnext { margin-top: 14px; } .pdnext .btn { min-height: 48px; padding-inline: 26px; }
+.shots { display: grid; gap: 10px; } .shots .qimg { max-width: none; width: 100%; } .shots .qimg img { max-height: min(48vh, 620px); background: #fff; }
+.pdstq { margin-bottom: 14px; } .pdstq .pdin { margin-top: 6px; } .pdkey { margin: 8px 0 14px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--soft); } .pdkey.ok { background: var(--ok-bg); } .pdkey.no { background: var(--bad-bg); } .pdkey.mid { background: var(--warn-bg); } .pdkey p { margin: 4px 0 0; } .pdkey .row { margin-top: 10px; }
+.pdby { display: grid; gap: 10px; max-width: 620px; } .pdby > div { display: grid; grid-template-columns: minmax(8em, 13em) 1fr auto; gap: 12px; align-items: center; }
+.pdrev { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); } .pdrev .card { margin: 0; } .pdrev h3 { margin: 4px 0; } .pdrev .btn { margin-top: 10px; }
+.pdgal { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(46%, 210px), 1fr)); } .pdcard { display: grid; gap: 4px; align-content: start; padding: 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); color: var(--ink); text-decoration: none; min-width: 0; } .pdcard .pic { display: block; height: 170px; background: #fff; border-radius: 10px; overflow: hidden; } .pdcard img { width: 100%; height: 100%; object-fit: contain; } .pdcard .bar { margin-top: 4px; }
+.pdhead { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; } .pdhead .row { flex-wrap: nowrap; }
+.pdlist { list-style: none; margin: 16px 0 0; padding: 0; } .pdlist button { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; min-height: 44px; padding: 6px 8px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; } .pdlist .n { font-weight: 700; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; } .pdlist button.on { background: color-mix(in srgb, var(--cat) 10%, transparent); border-radius: 10px; }
+#pdcur .pdans { margin-top: 14px; }
+.pdst { display: grid; gap: 16px; } .pdqa { padding: 8px 0; border-bottom: 1px solid var(--line); } .pdqa p { margin: 0; } .pdqa summary { cursor: pointer; color: var(--muted); padding: 8px 0; min-height: 40px; }
+@media (min-width: 700px) { .pdsrc { grid-template-columns: repeat(3, minmax(0, 1fr)); } .pdmodes { grid-template-columns: repeat(4, minmax(0, 1fr)); } .pdmodes.three { grid-template-columns: repeat(3, minmax(0, 1fr)); } .pst-box { height: min(56vh, 620px); } .pdst { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@media (min-width: 900px) {
+  .pdq { grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr); gap: 24px; } .pdq > .pdphoto { position: sticky; top: calc(var(--toph, 66px) + 86px); } .pdq.study > .pdphoto { top: calc(var(--toph, 66px) + 12px); }
+  .pdq .pst-box { height: calc(100vh - var(--toph, 66px) - 190px); min-height: 380px; max-height: 900px; } .pdq .shots .qimg img { max-height: calc(100vh - var(--toph, 66px) - 150px); } .pdq .shots.n2 .qimg img { max-height: calc(50vh - 90px); }
+}
+@media (max-width: 699px) { .pdmodes.three { grid-template-columns: 1fr; } .pdtabs a { padding: 9px 11px; } .pdnext .btn, .pdstart .btn { width: 100%; justify-content: center; } .pst-tools { gap: 6px; } .pst-tools .btn { padding-inline: 10px; white-space: nowrap; } .pst-tools .btn span { font-size: .86rem; } .pst-tools .btn:not(.icon-btn) svg { display: none; } }

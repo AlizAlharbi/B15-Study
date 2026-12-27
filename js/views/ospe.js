@@ -24,6 +24,7 @@ export async function render(el) {
     stop?.(); stop = null;
     const m = marks(); const ms = missed(); const mq = ms.reduce((a, s) => a + s.qs.length, 0);
     mount(el, html`<h1>OSPE anatomy</h1><p class="muted">Real stations from ${batchSets.length} past papers: sit a whole batch as a test, or study them by lab with answers and short explanations. In the exam you get <b>2 minutes per station</b> (block book §3.3).</p>
+      <p class="row"><a class="btn primary" href="#/pindrill">${icon('target')} OSPE pin drill</a><span class="small muted">Name the arrow on every lab model, or drill these stations one by one.</span></p>
       ${resumeCard('ospe')}${ms.length ? html`<section class="card simkept miss"><div><b>${mq} question${mq === 1 ? '' : 's'} you missed</b><p class="muted small" style="margin:4px 0 0">From ${ms.length} station${ms.length === 1 ? '' : 's'}. Answer them again until none is left.</p></div><button class="btn" data-missed>${icon('refresh')} Try them again</button></section>` : ''}
       <div class="seg" role="group" aria-label="View" style="margin:12px 0"><button data-tab="batch" aria-pressed="${tab === 'batch'}">Batch tests</button><button data-tab="labs" aria-pressed="${tab === 'labs'}">By lab</button><button data-tab="exam" aria-pressed="${tab === 'exam'}">Simulator</button><button data-tab="past" aria-pressed="${tab === 'past'}">Original past papers</button></div>
       <div id="tb"></div>`);
