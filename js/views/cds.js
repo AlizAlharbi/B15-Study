@@ -11,9 +11,10 @@ const NAMES = [
   [/low back/i, 'Examination of the low back'], [/elbow/i, 'Examination of the elbow and forearm'], [/hand/i, 'Examination of the hand and wrist'],
   [/occupational/i, 'Occupational history'], [/social/i, 'Social and musculoskeletal history in an older patient'], [/history of msk/i, 'History of musculoskeletal disorders'],
   [/cervical/i, 'Examination of the cervical spine'], [/shoulder/i, 'Examination of the shoulder'], [/ankle|foot/i, 'Examination of the foot and ankle'],
+  [/functional impairment/i, 'Functional impairment in arthritis (OA and RA)'],
 ];
 const nameOf = (d) => (NAMES.find(([re]) => re.test(d.title)) || [, d.title])[1];
-const isCS = (d) => /^(cs\b|communication)/i.test(d.title.trim());
+const isCS = (d) => /^(cs\b|communication|functional impairment)/i.test(d.title.trim());
 export const isClinical = (d) => /clinical skills/i.test(d.group || '');
 // which CDS deck goes with an OSCE checklist (used by the OSCE trainer)
 export const deckFor = (decks, exam) => { const k = { 'Hip': /hip/i, 'Knee': /knee/i, 'Elbow': /elbow/i, 'Hand & Wrist': /hand/i, 'Lower Back': /low back/i, 'Cervical': /cervical/i, 'Shoulder': /shoulder/i, 'Ankle': /ankle|foot/i }[exam]; return k ? decks.find((d) => isClinical(d) && !isCS(d) && k.test(d.title)) : null; };
@@ -37,7 +38,7 @@ export async function render(el, params) {
   }
 
   const card = (d) => html`<a class="card link deck" href="#/cds/${encodeURIComponent(d.title)}"><img data-img="${d.pages[0].img}" alt=""><span class="deckt"><b>${nameOf(d)}</b><span class="muted small">${d.pages.length} slides</span></span></a>`;
-  const groups = [['CDS · clinical examination', 'What the examiner expects at the manned OSCE stations.', decks.filter((d) => !isCS(d))], ['CS · communication skills', 'History taking sessions.', decks.filter(isCS)]];
+  const groups = [['CDS · clinical examination', 'What the examiner expects at the manned OSCE stations.', decks.filter((d) => !isCS(d))], ['CS · communication skills', 'History taking and functional impairment sessions.', decks.filter(isCS)]];
   mount(el, html`<header class="phead"><p class="eyebrow">Practicals · OSCE</p><h1>Clinical skills slides</h1>
     <p class="muted" style="max-width:66ch">The CDS and CS session slides, slide by slide. To practise the steps, use the <a href="#/osce">OSCE trainer</a>. The histology and pathology photos for the computer OSPE are in the <a href="#/slides">OSPE slides gallery</a>.</p></header>
     ${groups.filter((g) => g[2].length).map(([t, sub, ds]) => html`<section class="section"><h2>${t} <span class="count-pill">${ds.length}</span></h2><p class="muted small" style="margin-top:0">${sub}</p><div class="grid">${ds.map(card)}</div></section>`)}`);
