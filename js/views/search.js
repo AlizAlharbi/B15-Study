@@ -42,7 +42,7 @@ async function buildIndex(bid) {
   const twins = D.marginTwins(bid); // a lecture is listed once: its slides file, not the margins copy as well
   for (const f of D.files()) if (!twins.has(f.id)) add('file', f.lec && f.note ? f.note : f.name.replace(/\.[^.]+$/, '').replace(/_/g, ' '), `${f.name} ${f.cat}`, { f, sub: `${f.cat.replace(/_/g, ' ')} · ${fmtSize(f.size)}${f.pages ? ` · ${f.pages} pages` : ''}` });
   for (const t of slides?.gallery || []) for (const it of t.items) add('photo', it.cap, t.title, { img: it.img, sub: t.title });
-  for (const a of atlas || []) add('photo', `${a.region} · ${a.view}`, `model ${a.model} ${a.part} lab atlas`, { img: a.img, thumb: 't_' + a.img, sub: `Lab model ${a.model} · atlas` });
+  for (const a of atlas || []) add('photo', `${a.region} · ${a.view}`, `model ${a.model} ${a.part} ${a.title || ''} lab atlas`, { img: a.img, thumb: 't_' + a.img, sub: `${a.title || `Lab model ${a.model}`} · atlas` });
   for (const x of osce || []) for (const sec of x.sections) for (const it of sec.items) if (it.l === 0 || it.t.length > 24) add('prac', `${x.name} examination`, `${sec.h} · ${it.t}`, { href: '#/osce', sub: 'OSCE trainer' });
   for (const c of pbl || []) if (c.title) add('prac', `PBL case ${c.n} · ${c.title}`, [...c.frame.map((x) => x.t), ...c.objectives.map((o) => [o.t, ...o.more].join(' '))].join(' · '), { href: `#/pbl/${c.n}`, sub: `PBL · week ${c.week} · ${c.objectives.length} objectives` });
   for (const s of cre?.stations || []) add('prac', s.title.split(':')[0], [s.case, ...s.qs.map((q) => q.stem)].join(' · '), { href: '#/cre', sub: 'CRE station · ' + (s.batches || []).join(', ') });
