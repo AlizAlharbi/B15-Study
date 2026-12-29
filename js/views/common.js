@@ -31,7 +31,7 @@ export async function topics() {
   return [...m.values()].sort((a, b) => rank(a.code) - rank(b.code));
 }
 /** Why an AI question is in the "Most likely" set, in one line: the past papers asked the same point, not this question. */
-export const topWhy = (t) => { const n = (k, w) => (k ? `${k} past ${w}${k > 1 ? 's' : ''}` : ''); const p = [n(t.f, 'final'), n(t.m, 'midterm')].filter(Boolean).join(' and '); return p ? `Same point in ${p}${t.tn ? ', and in the important notes' : ''}` : 'Named in the important notes'; };
+export const topWhy = (t) => { const n = (k, w) => (k ? `${k} past ${w}${k > 1 ? 's' : ''}` : ''); const p = [n(t.f, 'final'), n(t.m, 'midterm')].filter(Boolean).join(' and '); return p ? `Same or a close point in ${p}${t.tn ? ', and in the important notes' : ''}` : 'Named in the important notes'; };
 async function topHTML(q) {
   if (!q.top) return ''; const bank = new Map((await questions()).map((x) => [x.id, x])); const past = (q.top.q || []).map((i) => bank.get(i)).filter(Boolean);
   const ans = (x) => (x.short || !x.ch?.length ? x.key : (x.ch.find((c) => c[0] === x.key[0]) || [, x.key])[1]);
