@@ -8,6 +8,7 @@ import { buildPlan } from '../planner.js';
 import { contStrip } from './continue.js';
 import { collect as newsList, iconOf as newsIcon } from './news.js';
 import { on } from '../ui.js';
+import { examsAt, hours, finalSittings, moment } from '../exams.js';
 
 import { NAV_LIST, favs, CATS } from '../app.js';
 // "Where to go": one tile per group of the menu, opening All tools at that group.
@@ -40,14 +41,17 @@ export async function render(el) {
       .map((e) => ({ ...e, today: e.date === day, now: e.date === day && toMin(e.start) <= min, inMin: e.date === day ? toMin(e.start) - min : null, until: e.end && toMin(e.end) > toMin(e.start) ? e.end : null }));
   };
   const upHTML = () => { const up = comingUp();
-    return up.length ? html`${up.map((e) => html`<div class="ev${e.now ? ' now' : ''}"><div class="t">${e.now ? html`<span class="nowtag"><i></i>Now</span>` : e.today ? 'Today' : fmtDay(e.date, { weekday: 'short', day: 'numeric' })}<br><span class="muted small">${e.now ? (e.until ? 'until ' + e.until : 'since ' + e.start) : e.start}</span></div><div><span class="ty" style="background:${typeColor(e.type)}"></span><b>${e.type}</b> · ${e.title}${e.who || (e.now && e.room) || (e.inMin > 0 && e.inMin <= 60) ? html`<div class="muted small">${[e.who, e.now ? e.room : null].filter(Boolean).join(' · ')}${e.inMin > 0 && e.inMin <= 60 ? html`${e.who ? ' · ' : ''}<span class="soon">starts in ${e.inMin} min</span>` : ''}</div>` : ''}</div></div>`)}`
-      : html`<p class="muted">No more sessions in the schedule. Week 9 (finals) dates are “to be announced”.</p>`; };
-  const finals = b.block.exams.filter((e) => !e.done);
-  const fw = b.block.exams.find((e) => e.id === 'final' && e.date);
-  const fwPast = fw && fw.date <= today; const fwOver = fw && fw.date < today;
+    return up.length ? html`${up.map((e) => html`<div class="ev${e.now ? ' now' : ''}"><div class="t">${e.now ? html`<span class="nowtag"><i></i>Now</span>` : e.today ? 'Today' : fmtDay(e.date, { weekday: 'short', day: 'numeric' })}<br><span class="muted small">${e.now ? (e.until ? 'until ' + e.until : 'since ' + e.start) : e.start}</span></div><div><span class="ty" style="background:${typeColor(e.type)}"></span><b>${e.type}</b> · ${e.title}${e.who || ((e.now || e.type === 'Exam') && e.room) || (e.inMin > 0 && e.inMin <= 60) ? html`<div class="muted small">${[e.who, e.now || e.type === 'Exam' ? e.room : null].filter(Boolean).join(' · ')}${e.inMin > 0 && e.inMin <= 60 ? html`${e.who ? ' · ' : ''}<span class="soon">starts in ${e.inMin} min</span>` : ''}</div>` : ''}</div></div>`)}`
+      : html`<p class="muted">No more sessions in the schedule.</p>`; };
+  // The countdown runs to the final written exam, then to each exam after it. Redrawn when one starts or ends.
+  const sits = finalSittings(b);
+  const cdNow = () => { const t = Date.now(); const e = sits.find((x) => moment(x.date, x.end) > t); return e ? { e, on: moment(e.date, e.start) <= t } : null; };
+  const cdHTML = () => { const c = cdNow(); if (!c) return html`<div class="cd-label">Final exams</div><div class="cd-done">Done. Well done for getting through them.</div>`;
+    const { e } = c; const d = daysBetween(localISO(), e.date);
+    return html`<div class="cd-label">${e.title}${c.on || (tm === 'days' && d <= 0) ? '' : ' in'}</div>
+      ${c.on ? html`<div class="cd-done">${e.noTime ? 'Today is the day. You’ve got this.' : 'On now. You’ve got this.'}</div>` : tm === 'days' ? (d <= 0 ? html`<div class="cd-done">Today is the day. You’ve got this.</div>` : html`<div class="cd-boxes"><div><b>${d}</b><span>${d === 1 ? 'day' : 'days'}</span></div></div>`) : html`<div class="cd-boxes"><div><b id="cdD">–</b><span>days</span></div><div><b id="cdH">–</b><span>hours</span></div><div><b id="cdM">–</b><span>min</span></div><div><b id="cdS">–</b><span>sec</span></div></div>`}
+      <div class="cd-sub">${fmtDay(e.date, { weekday: 'long', day: 'numeric', month: 'long' })} · ${e.noTime ? 'time to be announced' : hours(e)}${e.room ? ` · ${e.room}` : ''} · <a href="#/settings" class="cd-hide">change or hide</a></div>`; };
   const ck = store.get(`check:${b.block.id}`, {}); const studied = b.lectures.filter((l) => l.date && ck[l.code]?.s).length;
-  const win = finals[0]?.window;
-  const daysTo = win ? daysBetween(today, win[0]) : null;
   const start = parseDay(b.block.start), end = parseDay(b.block.end);
   const prog = Math.min(100, Math.max(0, Math.round(((parseDay(today) - start) / (end - start)) * 100)));
   const due = await dueCount(b.block.id).catch(() => 0);
@@ -67,9 +71,9 @@ export async function render(el) {
     <div class="stack" style="gap:8px;margin-top:12px">${items.map((g) => html`<a class="row-btn" href="#/news"><span class="sres-i">${icon(newsIcon(g))}</span><span class="sres-t"><b>${g.title}</b><small class="muted">${g.day === today ? 'Today' : fmtDay(g.day)}</small></span>${newsSince && g.at > newsSince ? html`<span class="pill block">New</span>` : ''}</a>`)}</div></section>`;
   // Exams: weight of each one from the block book grading table
   const gItems = (b.block.grading?.groups || []).flatMap((g) => g.items); const gOf = (x) => gItems.find((i) => i.id === x.id || i.id === { osce: 'cre' }[x.id]);
-  const exams = b.block.exams.map((x) => ({ ...x, w: gOf(x)?.weight ?? null })); const exSum = exams.reduce((a, x) => a + (x.w || 0), 0);
+  const exams = examsAt(b, today).map((x) => ({ ...x, w: gOf(x)?.weight ?? null })); const exSum = exams.reduce((a, x) => a + (x.w || 0), 0);
   const exOther = gItems.filter((i) => !exams.some((x) => gOf(x) === i));
-  const exNext = exams.find((x) => !x.done && x.date && x.date >= today);
+  const exNext = exams.filter((x) => !x.done && x.next).sort((x, y) => (x.next.date + (x.next.start || '')).localeCompare(y.next.date + (y.next.start || '')))[0];
   const mon = (d) => fmtDay(d, { month: 'short' }); const dnum = (d) => String(parseDay(d).getDate());
   const winTxt = (w) => (w ? (mon(w[0]) === mon(w[1]) ? `${dnum(w[0])}–${dnum(w[1])} ${mon(w[1])}` : `${dnum(w[0])} ${mon(w[0])} – ${dnum(w[1])} ${mon(w[1])}`) : '');
   const tm = s.timer || 'full';
@@ -81,10 +85,7 @@ export async function render(el) {
     <svg class="bones" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.2"><path d="M17 10c.7-.7 1.7-.6 2.4 0a2 2 0 1 0-1.4-3.4A2 2 0 1 0 14.6 5c.6.7.7 1.7 0 2.4l-7.2 7.2c-.7.7-1.7.6-2.4 0A2 2 0 1 0 6.4 18 2 2 0 1 0 9.4 19c-.6-.7-.7-1.7 0-2.4z"/></svg>
     <p class="eyebrow" style="margin:0 0 10px">${hi} · ${b.block.code}</p>
     <h1>${b.block.name}</h1>
-    ${fw && tm !== 'off' ? html`<div class="cd ${tm === 'days' ? 'cd-days' : ''}" role="timer" aria-label="Time until the final written exam">
-      <div class="cd-label">${fwPast ? 'Final written exam' : 'Final written exam in'}</div>
-      ${fwPast ? html`<div class="cd-done">${fwOver ? 'Done. Well done for getting through it.' : 'Today is the day. You’ve got this.'}</div>` : html`<div class="cd-boxes"><div><b id="cdD">–</b><span>days</span></div>${tm === 'days' ? '' : html`<div><b id="cdH">–</b><span>hours</span></div><div><b id="cdM">–</b><span>min</span></div><div><b id="cdS">–</b><span>sec</span></div>`}</div>`}
-      <div class="cd-sub">${fmtDay(fw.date, { weekday: 'long', day: 'numeric', month: 'long' })} · time to be announced · <a href="#/settings" class="cd-hide">change or hide</a></div></div>` : ''}
+    ${sits.length && tm !== 'off' ? html`<div id="cd" class="cd ${tm === 'days' ? 'cd-days' : ''}" role="timer" aria-label="Time until the next final exam">${cdHTML()}</div>` : ''}
     <div class="bar" style="background:rgba(255,255,255,.22);max-width:520px" role="img" aria-label="Block progress ${prog}%"><i style="width:${prog}%;background:#fff"></i></div>
     <p class="small" style="margin-top:6px">${prog}% of the block (${fmtDay(b.block.start, { day: 'numeric', month: 'short' })} – ${fmtDay(b.block.end, { day: 'numeric', month: 'short', year: 'numeric' })})</p>
     <div class="row" style="margin-top:14px">
@@ -119,10 +120,11 @@ export async function render(el) {
     <div class="spread"><h2 id="ex" style="margin:0">Exams</h2><a class="btn sm" href="#/grades">${icon('calc')} Grade calculator</a></div>
     ${exSum ? html`<p class="muted" style="margin:6px 0 0;max-width:80ch">These ${exams.filter((x) => x.w).length} exams are ${exSum}% of the block grade (block book).${exOther.length ? ` The other ${100 - exSum}%: ${exOther.map((i) => `${i.name} ${i.weight}%`).join(', ')}.` : ''}</p>` : ''}
     <div class="exgrid">${exams.map((x) => html`<article class="card ex ${x.done ? 'done' : ''} ${x === exNext ? 'next' : ''}">
-      <div class="ex-top"><div class="ex-d">${x.done ? html`${icon('check')}<span>Done</span>` : x.date ? html`<b>${dnum(x.date)}</b><span>${mon(x.date)}</span>` : html`<b class="tba">TBA</b><span>${winTxt(x.window)}</span>`}</div>
+      <div class="ex-top"><div class="ex-d">${x.done ? html`${icon('check')}<span>Done</span>` : x.next ? html`<b>${dnum(x.next.date)}</b><span>${mon(x.next.date)}</span>` : html`<b class="tba">TBA</b><span>${winTxt(x.window)}</span>`}</div>
         ${x.w ? html`<div class="ex-w"><b>${x.w}%</b><span>of the grade</span></div>` : ''}</div>
       <h3>${x.name}</h3>
-      ${x === exNext ? html`<p class="ex-in">${daysBetween(today, x.date) === 0 ? 'Today' : `In ${daysBetween(today, x.date)} days`} · ${fmtDay(x.date, { weekday: 'long', day: 'numeric', month: 'long' })}</p>` : ''}
+      ${x === exNext ? html`<p class="ex-in">${((d) => (d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : `In ${d} days`))(daysBetween(today, x.next.date))} · ${fmtDay(x.next.date, { weekday: 'long', day: 'numeric', month: 'long' })}</p>` : ''}
+      ${!x.done && x.sits.some((s) => s.start) ? html`<ul class="ex-s">${x.sits.map((s) => html`<li class="${s.date < today ? 'past' : ''}">${x.sits.length > 1 ? html`<b>${s.name}</b>` : ''}<span>${fmtDay(s.date, { weekday: 'short', day: 'numeric', month: 'short' })} · ${hours(s) || 'time to be announced'}</span>${s.room ? html`<small class="muted">${s.room}</small>` : ''}</li>`)}</ul>` : ''}
       ${x.facts?.length ? html`<div class="ex-f">${x.facts.map((f) => html`<span>${f}</span>`)}</div>` : html`<p class="muted small">${x.detail}</p>`}
       ${x.note ? html`<p class="muted small ex-n">${x.note}</p>` : ''}
       ${!x.done && x.go?.length ? html`<div class="ex-go">${x.go.map(([r, t]) => html`<a href="#/${r}">${t} ${icon('right')}</a>`)}</div>` : ''}
@@ -155,10 +157,12 @@ export async function render(el) {
   // keep "Coming up" true to the clock: sessions end, the next one moves up, "Now" appears
   let upSig = '';
   const timers = [setInterval(() => { const h = upHTML().toString(); if (h !== upSig) { upSig = h; const box = el.querySelector('#uplist'); if (box) box.innerHTML = h; } }, 20000)];
-  if (fw && !fwPast && tm !== 'off') {
-    const target = parseDay(fw.date).getTime();
-    const z = (n) => String(n).padStart(2, '0');
-    const tick = () => { const d = Math.max(0, target - Date.now()) / 1000; const set = (id, v) => { const e = el.querySelector(id); if (e && e.textContent !== v) e.textContent = v; };
+  if (sits.length && tm !== 'off') {
+    const z = (n) => String(n).padStart(2, '0'); const sigOf = () => { const c = cdNow(); return c ? `${sits.indexOf(c.e)}:${c.on}:${localISO()}` : 'done'; };
+    let sig = sigOf();
+    const tick = () => { const box = el.querySelector('#cd'); if (!box) return; const now = sigOf(); if (now !== sig) { sig = now; box.innerHTML = cdHTML().toString(); }
+      const c = cdNow(); if (!c || c.on) return; const d = Math.max(0, moment(c.e.date, c.e.start) - Date.now()) / 1000;
+      const set = (id, v) => { const e = box.querySelector(id); if (e && e.textContent !== v) e.textContent = v; };
       set('#cdD', String(Math.floor(d / 86400))); set('#cdH', z(Math.floor(d / 3600) % 24)); set('#cdM', z(Math.floor(d / 60) % 60)); set('#cdS', z(Math.floor(d) % 60)); };
     tick(); timers.push(setInterval(tick, 1000));
   }

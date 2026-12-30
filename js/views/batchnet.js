@@ -9,6 +9,7 @@ import * as store from '../store.js';
 import * as D from '../data.js';
 import { html, mount, icon, on, toast, shuffle, pct, localISO, fmtDay, $ } from '../ui.js';
 import { block, questions, aiQuestions, allQuestions } from './common.js';
+import { examsAt, hours } from '../exams.js';
 import { runQuiz } from './quiz.js';
 import { db, member, feed, invite, myInvite, badgeHash, myBadgeHash } from '../net.js';
 import { account } from '../sync.js';
@@ -56,11 +57,11 @@ async function calendar(el, b) {
   const f = await feed(true);
   const C = (f.cal || []).filter((c) => c.date).sort((x, y) => String(x.date + (x.time || '')).localeCompare(String(y.date + (y.time || ''))));
   const up = C.filter((c) => c.date >= today); const past = C.filter((c) => c.date < today).reverse().slice(0, 10);
-  const exams = b.block.exams.filter((x) => x.date && x.date >= today);
+  const exams = examsAt(b, today).flatMap((x) => x.sits.map((s) => ({ ...s, detail: x.detail }))).filter((s) => s.date >= today).sort((x, y) => (x.date + (x.start || '')).localeCompare(y.date + (y.start || '')));
   const KIND = { change: ['Changed', 'warn'], cancel: ['Cancelled', 'bad'], extra: ['Extra session', 'info'], exam: ['Exam', 'bad'], deadline: ['Deadline', 'warn'], event: ['Event', ''] };
   const row = (c) => html`<article class="card calrow"><div class="caldate"><b>${new Date(c.date + 'T12:00').getDate()}</b><span>${fmtDay(c.date, { month: 'short' })}</span></div><div><span class="pill ${KIND[c.kind]?.[1] || ''}">${KIND[c.kind]?.[0] || 'Note'}</span> ${c.time ? html`<span class="small muted">${c.time}</span>` : ''}<h3 style="margin:6px 0 2px">${c.title}</h3>${c.note ? html`<p class="small" style="margin:0">${c.note}</p>` : ''}</div></article>`;
   mount(el, html`<div class="phead"><h1>Batch calendar</h1><p class="muted">Changes to sessions, labs and exams as they are announced, on top of the <a href="#/schedule">block schedule</a>.</p></div>
-    ${exams.length ? html`<section class="section"><h2>Exams</h2><div class="stack">${exams.map((x) => row({ date: x.date, time: x.time, kind: 'exam', title: x.name, note: x.detail }))}</div></section>` : ''}
+    ${exams.length ? html`<section class="section"><h2>Exams</h2><div class="stack">${exams.map((x) => row({ date: x.date, time: [hours(x), x.room].filter(Boolean).join(' · '), kind: 'exam', title: x.name, note: x.detail }))}</div></section>` : ''}
     <section class="section"><h2>Coming up</h2>${up.length ? html`<div class="stack">${up.map(row)}</div>` : html`<p class="muted">No changes announced. The block schedule stands.</p>`}</section>
     ${past.length ? html`<section class="section"><h2>Earlier</h2><div class="stack" style="opacity:.75">${past.map(row)}</div></section>` : ''}
     ${f.at ? '' : offline('The batch calendar')}`);

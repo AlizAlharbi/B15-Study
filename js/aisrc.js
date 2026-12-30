@@ -6,6 +6,7 @@
 import * as D from './data.js';
 import * as S from './slides.js';
 import { todayLine } from './aiprompt.js';
+import { sittings, hours } from './exams.js';
 import { SUBJECTS, subjectsOf, examsOf } from './lecfilter.js';
 const subjNames = (b, code) => { const n = subjectsOf(b, code).map((d) => SUBJECTS.find((x) => x.id === d)?.t).filter(Boolean); return n.length ? ` · discipline: ${n.join(', ')}` : ''; };
 const examNames = (b, code) => { const x = examsOf(b, code); return x.size ? ` · exams: ${[x.has('mid') ? 'midterm' : '', x.has('final') ? 'final' : ''].filter(Boolean).join(' and ')}` : ''; };
@@ -21,6 +22,8 @@ const MO = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'Aug
 const utc = (s) => { const [y, m, d] = String(s).split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
 const longDay = (s) => { const d = utc(s); return isNaN(d) ? String(s) : `${WD[d.getUTCDay()]} ${d.getUTCDate()} ${MO[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
 const eventLine = (e) => `${e.start}–${e.end} ${e.type}: ${e.title || e.type}${e.who ? ` · ${e.who}` : ''}${e.room ? ` · room ${e.room}` : ''}`;
+// one sitting of an exam: "OSPE dissection, Tuesday 5 January 2027, 09:30–16:00, Anatomy Lab"
+const sitLine = (x, s) => [s.name === x.name ? '' : s.name, longDay(s.date), hours(s) || (x.done ? '' : 'time to be announced'), s.room].filter(Boolean).join(', ');
 
 // what a file category is called when one of its pages is handed to the AI
 const DOCKIND = { '01': 'Daily summary', '02': 'Weekly summary', '03': 'High-yield', '04': 'PBL summary', '06': 'Lab guide', '08': 'One-page summary', '09': 'Revision tool', 17: 'Block book' };
@@ -121,7 +124,7 @@ async function build(bid) {
   if (b?.lectures?.length) info({ k: `Lectures list: every ${short} lecture with its code, week, date and lecturer`, chip: 'Lectures list', title: `The ${short} lectures`, text: b.lectures.map((l) => `${l.code} ${l.title}${l.week ? ` · week ${l.week}` : ''}${l.date ? ` · ${longDay(l.date)}` : ''}${l.who ? ` · ${l.who}` : ''}${l.subject ? ` · ${l.subject}` : ''}${subjNames(b, l.code)}${examNames(b, l.code)}`).join('\n'), href: '#/lectures', go: 'Open Lectures & notes', sub: 'lectures' });
   if (b?.block) {
     const B = b.block; const L = [`${B.name} (${B.code}), ${B.batch || ''}. ${longDay(B.start)} to ${longDay(B.end)}.${B.credits ? ` ${B.credits} credits.` : ''}${B.coordinator ? ` Coordinator: ${B.coordinator}.` : ''}`];
-    for (const x of B.exams || []) L.push(`${x.name}: ${x.date ? longDay(x.date) : x.window ? `between ${longDay(x.window[0])} and ${longDay(x.window[1])}, date to be announced` : 'date to be announced'}${x.time ? `, ${x.time}` : ''}. ${x.detail || ''}${x.done ? ' (already done)' : ''}`);
+    for (const x of B.exams || []) L.push(`${x.name}: ${sittings(x).length ? sittings(x).map((s) => sitLine(x, s)).join('; ') : x.window ? `between ${longDay(x.window[0])} and ${longDay(x.window[1])}, date to be announced` : 'date to be announced'}. ${x.detail || ''}${x.done ? ' (already done)' : ''}`);
     if (B.grading) { L.push(`Grades (${B.grading.note || ''})`); for (const g of B.grading.groups || []) { L.push(`${g.name}: ${g.weight}% of the block grade`); for (const it of g.items || []) L.push(`  ${it.name}: ${it.weight}%${it.n ? `, ${it.n} MCQs` : ''}${it.hint ? `. ${it.hint}` : ''}`); } }
     if (B.attendance) L.push(`Attendance: ${B.attendance}`);
     info({ k: `Exams and grades: the ${short} exams, their format and the grade weights (from the block book)`, chip: 'Exams & grades', title: 'Exams and grade weights', text: L.join('\n'), href: '#/grades', go: 'Open the grade calculator', sub: 'exams', exams: B.exams || [] });
@@ -204,7 +207,7 @@ function nowDoc(C, now) {
   const day = (n) => iso(new Date(utc(today).getTime() + n * 86400e3));
   const L = [`Today is ${todayLine(now)}; the time in Riyadh is ${hm}.`];
   const wk = [...(b.block?.weeks || [])].reverse().find((w) => w.start <= today); if (wk) L.push(`This is week ${wk.n} of the block.`);
-  for (const x of b.block?.exams || []) { const d = x.date || x.window?.[0]; if (!d) continue; const n = Math.round((utc(d) - utc(today)) / 86400e3); L.push(`${x.name}: ${x.date ? longDay(x.date) : `from ${longDay(d)}, date to be announced`}${x.done || n < 0 ? ' (already done)' : n === 0 ? ' (today)' : `, ${n} day${n === 1 ? '' : 's'} from today`}.`); }
+  for (const x of b.block?.exams || []) for (const s of sittings(x).length ? sittings(x) : [{ date: null }]) { const d = s.date || x.window?.[0]; if (!d) continue; const n = Math.round((utc(d) - utc(today)) / 86400e3); L.push(`${x.name}: ${s.date ? sitLine(x, s) : `from ${longDay(d)}, date to be announced`}${x.done || n < 0 ? ' (already done)' : n === 0 ? ' (today)' : `, ${n} day${n === 1 ? '' : 's'} from today`}.`); }
   const from = day(-1); const to = day(10); const days = new Map();
   for (const e of b.events || []) if (e.date >= from && e.date <= to) { if (!days.has(e.date)) days.set(e.date, []); days.get(e.date).push(e); }
   if (!days.size) L.push('Nothing is on the schedule from yesterday to ten days from now.');
