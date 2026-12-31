@@ -11,8 +11,8 @@ export async function render(el, params, ctx) {
   const b = await block();
   const bid = b.block.id; const G = b.block.grading;
   const items = G.groups.flatMap((g) => g.items);
-  // PBL participation comes out as one total for all sessions, 12 points each (block book §2.1)
-  const pblTotal = (it) => it.total || (b.events.filter((e) => e.type === 'PBL').length || 14) * 12;
+  // Parts that come out as one mark out of a fixed total: PBL (all sessions, 12 points each), theme (sessions attended)
+  const totalOf = (it) => it.total || (it.kind === 'pbl' ? (b.events.filter((e) => e.type === 'PBL').length || 14) * 12 : 0);
   const key = `grades:${bid}`;
   const st = store.get(key, {});
   for (const it of items) {
@@ -31,23 +31,23 @@ export async function render(el, params, ctx) {
       const cc = Math.min(Math.max(0, Number(c)), n);
       return { done: true, earned: (cc / n) * it.weight, per: it.weight / n, frac: cc / n };
     }
-    if (it.kind === 'pbl') {
-      const T = pblTotal(it);
+    const T = totalOf(it);
+    if (T) {
       if (v.t !== '' && v.t != null && !isNaN(v.t)) {
         const t = Math.min(T, Math.max(0, Number(v.t)));
         return { done: true, earned: (t / T) * it.weight, frac: t / T };
       }
       // Session scores (/12) typed before the total came out: used as an estimate until the total is entered
       const filled = (Array.isArray(v.s) ? v.s : []).filter((x) => x !== '' && x != null && !isNaN(x));
-      if (!filled.length) return { done: false };
+      if (!filled.length) return v.p === '' || v.p == null || isNaN(v.p) ? { done: false } : { done: false, partial: true, ...ofPct(it, v.p), est: 'percentage' };
       const avg = filled.reduce((a, x) => a + Math.min(12, Math.max(0, Number(x))), 0) / filled.length;
-      return { done: false, partial: true, earned: (avg / 12) * it.weight, frac: avg / 12, est: filled.length };
+      return { done: false, partial: true, earned: (avg / 12) * it.weight, frac: avg / 12, est: filled.length > 1 ? `${filled.length} session scores` : 'session score' };
     }
     const p = v.p;
     if (p === '' || p == null || isNaN(p)) return { done: false };
-    const pp = Math.min(100, Math.max(0, Number(p)));
-    return { done: true, earned: (pp / 100) * it.weight, frac: pp / 100 };
+    return { done: true, ...ofPct(it, p) };
   }
+  function ofPct(it, p) { const f = Math.min(100, Math.max(0, Number(p))) / 100; return { earned: f * it.weight, frac: f }; }
 
   function itemHTML(it) {
     const v = st[it.id];
@@ -59,10 +59,10 @@ export async function render(el, params, ctx) {
         <label class="field" style="width:110px">Questions<input type="number" inputmode="numeric" min="1" max="300" step="1" data-k="n" data-id="${it.id}" value="${v.n}"></label>
         <span class="muted small" style="padding-bottom:12px" data-per="${it.id}"></span>
       </div>`;
-    } else if (it.kind === 'pbl') {
+    } else if (totalOf(it)) {
       inputs = html`<div class="row" style="align-items:end">
-        <label class="field" style="width:120px">Your total<input type="number" inputmode="decimal" min="0" max="${pblTotal(it)}" step="any" data-k="t" data-id="${it.id}" value="${v.t ?? ''}" placeholder="—"></label>
-        <span style="padding-bottom:12px">out of ${pblTotal(it)}</span>
+        <label class="field" style="width:120px">${it.ask || 'Your total'}<input type="number" inputmode="decimal" min="0" max="${totalOf(it)}" step="any" data-k="t" data-id="${it.id}" value="${v.t ?? ''}" placeholder="—"></label>
+        <span style="padding-bottom:12px">out of ${totalOf(it)}</span>
       </div>`;
     } else {
       inputs = html`<label class="field" style="width:140px">Your score (%)<input type="number" inputmode="decimal" min="0" max="100" step="0.5" data-k="p" data-id="${it.id}" value="${v.p ?? ''}" placeholder="—"></label>`;
@@ -93,7 +93,7 @@ export async function render(el, params, ctx) {
           <p class="small muted" style="margin-top:12px">${G.note} The block book gives the weights but not the letter-grade cut-offs, so set the target you want; ask the block coordinator for the official cut-offs.</p>
         </section>
         <section class="card" style="margin-top:12px"><h3 style="margin-top:0">How it is counted</h3>
-          <table><tbody>${items.map((it) => html`<tr><td>${it.name}</td><td style="text-align:right">${it.weight}%</td><td class="muted small" style="text-align:right">${it.kind === 'mcq' ? `${fmt(it.weight / it.n)}% / Q` : it.kind === 'pbl' ? `out of ${pblTotal(it)}` : '%'}</td></tr>`)}</tbody></table>
+          <table><tbody>${items.map((it) => html`<tr><td>${it.name}</td><td style="text-align:right">${it.weight}%</td><td class="muted small" style="text-align:right">${it.kind === 'mcq' ? `${fmt(it.weight / it.n)}% / Q` : totalOf(it) ? `out of ${totalOf(it)}` : '%'}</td></tr>`)}</tbody></table>
           <p class="small muted" style="margin-top:8px">${b.block.attendance}</p>
         </section>
       </aside>
@@ -109,7 +109,7 @@ export async function render(el, params, ctx) {
         earned += s.earned; s.done ? (doneW += it.weight) : (partialW += it.weight);
         out.innerHTML = '';
         out.append(Object.assign(document.createElement('b'), { textContent: `${fmt(s.earned)} / ${it.weight}%` }),
-          document.createTextNode(` · ${Math.round(s.frac * 100)}%${s.est ? ` (estimate from the ${s.est} session score${s.est > 1 ? 's' : ''} you typed before; enter your total)` : ''}`));
+          document.createTextNode(` · ${Math.round(s.frac * 100)}%${s.est ? ` (estimate from the ${s.est} you typed before; enter your mark out of ${totalOf(it)})` : ''}`));
       } else out.textContent = 'Not entered yet';
     }
     const known = doneW + partialW; const remaining = 100 - doneW - partialW;
@@ -127,7 +127,7 @@ export async function render(el, params, ctx) {
       const avg = need / remaining;
       const rows = items.filter((it) => { const s = score(it); return !s.done && !s.partial; }).map((it) => {
         const pts = avg * it.weight;
-        const extra = it.kind === 'mcq' ? ` ≈ ${Math.ceil(avg * (Number(st[it.id].n) || it.n))}/${Number(st[it.id].n) || it.n} correct` : it.kind === 'pbl' ? ` ≈ ${Math.ceil(avg * pblTotal(it))}/${pblTotal(it)}` : '';
+        const extra = it.kind === 'mcq' ? ` ≈ ${Math.ceil(avg * (Number(st[it.id].n) || it.n))}/${Number(st[it.id].n) || it.n} correct` : totalOf(it) ? ` ≈ ${Math.ceil(avg * totalOf(it))}/${totalOf(it)}` : '';
         return `<li>${esc2(it.name)}: <b>${fmt(pts)}/${it.weight}%</b>${extra}</li>`;
       }).join('');
       plan.innerHTML = `<div class="note info">You need <b>${fmt(need)}%</b> more from the remaining ${remaining}%, an average of <b>${Math.round(avg * 100)}%</b> in each part:<ul style="margin:6px 0 0;padding-left:18px">${rows}</ul></div>`;
