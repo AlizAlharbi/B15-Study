@@ -12,7 +12,11 @@ export async function render(el, params, ctx) {
   const bid = b.block.id; const G = b.block.grading;
   const items = G.groups.flatMap((g) => g.items);
   // Parts that come out as one mark out of a fixed total: PBL (all sessions, 12 points each), theme (sessions attended)
-  const totalOf = (it) => it.total || (it.kind === 'pbl' ? (b.events.filter((e) => e.type === 'PBL').length || 14) * 12 : 0);
+  const fullOf = (it) => it.total || (it.kind === 'pbl' ? (b.events.filter((e) => e.type === 'PBL').length || 14) * 12 : 0);
+  // An excused PBL absence is not a zero: its 12 points are shared over the other sessions, so the total drops by 12
+  const excMax = (it) => fullOf(it) / 12 - 1;
+  const excOf = (it) => (it.kind === 'pbl' ? Math.min(excMax(it), Math.max(0, Math.floor(Number(st[it.id].x) || 0))) : 0);
+  const totalOf = (it) => fullOf(it) - 12 * excOf(it);
   const key = `grades:${bid}`;
   const st = store.get(key, {});
   for (const it of items) {
@@ -62,7 +66,8 @@ export async function render(el, params, ctx) {
     } else if (totalOf(it)) {
       inputs = html`<div class="row" style="align-items:end">
         <label class="field" style="width:120px">${it.ask || 'Your total'}<input type="number" inputmode="decimal" min="0" max="${totalOf(it)}" step="any" data-k="t" data-id="${it.id}" value="${v.t ?? ''}" placeholder="—"></label>
-        <span style="padding-bottom:12px">out of ${totalOf(it)}</span>
+        <span style="padding-bottom:12px" data-of="${it.id}">out of ${totalOf(it)}</span>
+        ${it.kind === 'pbl' ? html`<label class="field" style="width:160px">Excused absences<input type="number" inputmode="numeric" min="0" max="${excMax(it)}" step="1" data-k="x" data-id="${it.id}" value="${v.x ?? ''}" placeholder="optional"></label>` : ''}
       </div>`;
     } else {
       inputs = html`<label class="field" style="width:140px">Your score (%)<input type="number" inputmode="decimal" min="0" max="100" step="0.5" data-k="p" data-id="${it.id}" value="${v.p ?? ''}" placeholder="—"></label>`;
@@ -93,7 +98,7 @@ export async function render(el, params, ctx) {
           <p class="small muted" style="margin-top:12px">${G.note} The block book gives the weights but not the letter-grade cut-offs, so set the target you want; ask the block coordinator for the official cut-offs.</p>
         </section>
         <section class="card" style="margin-top:12px"><h3 style="margin-top:0">How it is counted</h3>
-          <table><tbody>${items.map((it) => html`<tr><td>${it.name}</td><td style="text-align:right">${it.weight}%</td><td class="muted small" style="text-align:right">${it.kind === 'mcq' ? `${fmt(it.weight / it.n)}% / Q` : totalOf(it) ? `out of ${totalOf(it)}` : '%'}</td></tr>`)}</tbody></table>
+          <table><tbody>${items.map((it) => html`<tr><td>${it.name}</td><td style="text-align:right">${it.weight}%</td><td class="muted small" style="text-align:right">${it.kind === 'mcq' ? `${fmt(it.weight / it.n)}% / Q` : totalOf(it) ? `out of ${fullOf(it)}` : '%'}</td></tr>`)}</tbody></table>
           <p class="small muted" style="margin-top:8px">${b.block.attendance}</p>
         </section>
       </aside>
@@ -109,7 +114,7 @@ export async function render(el, params, ctx) {
         earned += s.earned; s.done ? (doneW += it.weight) : (partialW += it.weight);
         out.innerHTML = '';
         out.append(Object.assign(document.createElement('b'), { textContent: `${fmt(s.earned)} / ${it.weight}%` }),
-          document.createTextNode(` · ${Math.round(s.frac * 100)}%${s.est ? ` (estimate from the ${s.est} you typed before; enter your mark out of ${totalOf(it)})` : ''}`));
+          document.createTextNode(` · ${Math.round(s.frac * 100)}%${excOf(it) ? ` (${excOf(it)} excused, counted over the other ${totalOf(it) / 12} sessions)` : ''}${s.est ? ` (estimate from the ${s.est} you typed before; enter your mark out of ${totalOf(it)})` : ''}`));
       } else out.textContent = 'Not entered yet';
     }
     const known = doneW + partialW; const remaining = 100 - doneW - partialW;
@@ -140,6 +145,10 @@ export async function render(el, params, ctx) {
     const it = st[t.dataset.id]; const v = t.value === '' ? '' : Number(t.value);
     it[t.dataset.k] = v;
     if (t.dataset.k === 'n') { const c = $(`input[data-id="${t.dataset.id}"][data-k="c"]`, el); if (c) c.max = v; }
+    if (t.dataset.k === 'x') {
+      const T = totalOf(items.find((i) => i.id === t.dataset.id)); const tot = $(`input[data-id="${t.dataset.id}"][data-k="t"]`, el);
+      $(`[data-of="${t.dataset.id}"]`, el).textContent = `out of ${T}`; tot.max = T; tot.setAttribute('aria-invalid', String(tot.value !== '' && Number(tot.value) > T));
+    }
     t.setAttribute('aria-invalid', String(t.value !== '' && (Number(t.value) < Number(t.min) || (t.max && Number(t.value) > Number(t.max)))));
     save(); refresh();
   });
