@@ -55,6 +55,7 @@ export async function render(el) {
   const start = parseDay(b.block.start), end = parseDay(b.block.end);
   const prog = Math.min(100, Math.max(0, Math.round(((parseDay(today) - start) / (end - start)) * 100)));
   const due = await dueCount(b.block.id).catch(() => 0);
+  const tnRemind = await import('./inotes.js').then((m) => m.notesReminder(b.block.id, b.block.end)).catch(() => '');
   // Announcements come from the site owner (site.json). New ones sit at the top until the student taps "Got it"; all stay listed below.
   const annId = (a) => a.id || `${a.date}:${String(a.text).length}:${String(a.text).slice(0, 24)}`;
   const ann = (D.site().announcements || []).filter((a) => a && a.text && (!a.until || a.until >= today)).sort((x, y) => String(y.date).localeCompare(String(x.date)));
@@ -80,7 +81,7 @@ export async function render(el) {
   const hi = s.name ? `Hi ${s.name}` : 'Welcome back';
 
   mount(el, html`
-  ${annNew.length ? html`<div class="news" id="news">${annNew.map((a) => html`<div class="newsitem" data-news="${annId(a)}" role="status"><span class="sres-i">${icon('bell')}</span><span class="sres-t">${a.title ? html`<b>${a.title}</b>` : ''}<span>${a.text}</span><small class="muted">${fmtDay(a.date, { weekday: 'short', day: 'numeric', month: 'short' })}</small></span><button class="btn sm" data-newsok="${annId(a)}">Got it</button></div>`)}</div>` : ''}
+  ${annNew.length ? html`<div class="news" id="news">${annNew.map((a) => html`<div class="newsitem" data-news="${annId(a)}" role="status"><span class="sres-i">${icon('bell')}</span><span class="sres-t">${a.title ? html`<b>${a.title}</b>` : ''}<span>${a.text}</span><small class="muted">${fmtDay(a.date, { weekday: 'short', day: 'numeric', month: 'short' })}</small></span>${a.link ? html`<a class="btn sm primary" href="${a.link}">${a.linkText || 'Open'}</a>` : ''}<button class="btn sm" data-newsok="${annId(a)}">Got it</button></div>`)}</div>` : ''}
   <section class="hero">
     <svg class="bones" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.2"><path d="M17 10c.7-.7 1.7-.6 2.4 0a2 2 0 1 0-1.4-3.4A2 2 0 1 0 14.6 5c.6.7.7 1.7 0 2.4l-7.2 7.2c-.7.7-1.7.6-2.4 0A2 2 0 1 0 6.4 18 2 2 0 1 0 9.4 19c-.6-.7-.7-1.7 0-2.4z"/></svg>
     <p class="eyebrow" style="margin:0 0 10px">${hi} · ${b.block.code}</p>
@@ -98,6 +99,7 @@ export async function render(el) {
   ${newsNew.length ? html`<div class="newslinew"><a class="newsline" href="#/news">${icon('bell')}<span><b>${newsNew.length} new in News</b> · ${newsNew[0].title}</span>${icon('right')}</a><button type="button" class="btn ghost icon-btn newsx" data-newsx aria-label="Dismiss: mark the news as seen" title="Dismiss (marks it as seen)">${icon('x')}</button></div>` : ''}
   <h2 class="home-h">${icon('today')} Today</h2>
   ${contStrip(b.block.id)}
+  ${tnRemind}
   ${goal.gq || goal.gf ? html`<section class="card goal" aria-label="Daily goal">
       <svg viewBox="0 0 80 80" width="76" height="76" aria-hidden="true"><g class="g-q">${ring(goal.q, goal.gq, 34)}</g><g class="g-f">${goal.gf ? ring(goal.f, goal.gf, 24) : ''}</g></svg>
       <div class="sres-t"><b>${goal.met ? 'Today’s goal is done' : 'Today’s goal'}${goal.streak ? html` <span class="pill ok">${goal.streak}-day streak</span>` : ''}</b>
