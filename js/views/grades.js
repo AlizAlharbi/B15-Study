@@ -19,6 +19,8 @@ export async function render(el, params, ctx) {
   const totalOf = (it) => fullOf(it) - 12 * excOf(it);
   const key = `grades:${bid}`;
   const st = store.get(key, {});
+  // CRE / OSCE and OSPE were one line each before: a percentage typed then counts for both halves, so the grade stays the same
+  for (const [id, was] of [['osce', 'cre'], ['ospes', 'ospe'], ['ospea', 'ospe']]) if (!st[id] && st[was] && items.some((i) => i.id === id)) st[id] = { ...st[was] };
   for (const it of items) {
     st[it.id] ||= {};
     if (it.kind === 'mcq') st[it.id].n ??= it.n;
