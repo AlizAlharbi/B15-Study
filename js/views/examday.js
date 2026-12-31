@@ -3,11 +3,11 @@
 import * as store from '../store.js';
 import { html, mount, icon, localISO, fmtDay, daysBetween } from '../ui.js';
 import { block, questions } from './common.js';
-import { examsAt, hours } from '../exams.js';
+import { examsAt, hours, examWeight } from '../exams.js';
 
 export async function render(el) {
   const [b, qs] = await Promise.all([block(), questions()]); const bid = b.block.id; const today = localISO();
-  const gItems = (b.block.grading?.groups || []).flatMap((g) => g.items); const w = (id) => gItems.find((i) => i.id === id || i.id === { osce: 'cre' }[id])?.weight;
+  const w = (id) => examWeight(b, id);
   const exams = examsAt(b, today).filter((x) => !x.done);
   const wrongSure = Object.values(store.answerLog(bid)).filter((e) => !e.ok && e.conf === 'sure').length;
   const misDue = Object.entries(store.mistakes(bid)).filter(([k, x]) => k !== '_done' && x?.due <= today).length;
@@ -20,8 +20,8 @@ export async function render(el) {
       ${x.go?.length ? html`<div class="row">${x.go.map(([r, t]) => html`<a class="btn sm" href="#/${r}">${t}</a>`)}</div>` : ''}</article>`; })}</div>${exams.length ? '' : html`<div class="note ok">All the exams of this block are done. Well done for getting through them.</div>`}
     <section class="section"><h2>How long each exam takes</h2><div class="card"><ul>
       <li><b>Final written:</b> 60 MCQs × 2 min = <b>120 minutes</b>. The 6 theme MCQs (CDT, PPD, EBM) are sat with it: 6 × 2 = 12 more minutes.</li>
-      <li><b>Clinical exam:</b> 5 minutes per station; the unmanned stations are done in one 15-minute paper session. The CRE takes 2 minutes per MCQ. The Week 9 timetable puts the unmanned part and the OSPE computer slides in one session, 08:30–09:11.</li>
-      <li><b>OSPE:</b> 2 minutes per station. It has two parts this block, computer slides and dissection, and together they are 15% of the grade. The block book does not say how the 15% is split.</li></ul>
+      <li><b>Clinical exam:</b> 5 minutes per station; the unmanned stations are done in one 15-minute paper session. The CRE and the OSCE are worth 7.5% of the grade each. The CRE takes 2 minutes per MCQ. The Week 9 timetable puts the unmanned part and the OSPE computer slides in one session, 08:30–09:11.</li>
+      <li><b>OSPE:</b> 2 minutes per station. It has two parts this block, computer slides and dissection, worth 7.5% of the grade each.</li></ul>
       <p class="small muted" style="margin:0">Block book §3.1–3.3 and §5, and the Week 9 exam timetable.</p></div></section>
     <section class="section"><h2>Clinical exam rules (block book §3.2)</h2><div class="card"><ol>
       <li>Students abide by any restrictions set by the College.</li><li>No communication is allowed during the exam, in the exam room or in the waiting room.</li>

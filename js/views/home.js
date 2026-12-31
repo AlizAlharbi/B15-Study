@@ -8,7 +8,7 @@ import { buildPlan } from '../planner.js';
 import { contStrip } from './continue.js';
 import { collect as newsList, iconOf as newsIcon } from './news.js';
 import { on } from '../ui.js';
-import { examsAt, hours, finalSittings, moment } from '../exams.js';
+import { examWeight, gradeItems, examsAt, hours, finalSittings, moment } from '../exams.js';
 
 import { NAV_LIST, favs, CATS } from '../app.js';
 // "Where to go": one tile per group of the menu, opening All tools at that group.
@@ -70,9 +70,9 @@ export async function render(el) {
   const newsCard = (items) => html`<section class="card newscard" aria-labelledby="nw"><div class="spread"><h2 id="nw" style="margin:0">News${newsNew.length ? html` <span class="pill block">${newsNew.length} new</span>` : ''}</h2><a class="btn sm" href="#/news">All news</a></div>
     <div class="stack" style="gap:8px;margin-top:12px">${items.map((g) => html`<a class="row-btn" href="#/news"><span class="sres-i">${icon(newsIcon(g))}</span><span class="sres-t"><b>${g.title}</b><small class="muted">${g.day === today ? 'Today' : fmtDay(g.day)}</small></span>${newsSince && g.at > newsSince ? html`<span class="pill block">New</span>` : ''}</a>`)}</div></section>`;
   // Exams: weight of each one from the block book grading table
-  const gItems = (b.block.grading?.groups || []).flatMap((g) => g.items); const gOf = (x) => gItems.find((i) => i.id === x.id || i.id === { osce: 'cre' }[x.id]);
-  const exams = examsAt(b, today).map((x) => ({ ...x, w: gOf(x)?.weight ?? null })); const exSum = exams.reduce((a, x) => a + (x.w || 0), 0);
-  const exOther = gItems.filter((i) => !exams.some((x) => gOf(x) === i));
+  const gItems = (b.block.grading?.groups || []).flatMap((g) => g.items);
+  const exams = examsAt(b, today).map((x) => ({ ...x, w: examWeight(b, x.id) })); const exSum = exams.reduce((a, x) => a + (x.w || 0), 0);
+  const exOther = gItems.filter((i) => !exams.some((x) => gradeItems(b, x.id).includes(i)));
   const exNext = exams.filter((x) => !x.done && x.next).sort((x, y) => (x.next.date + (x.next.start || '')).localeCompare(y.next.date + (y.next.start || '')))[0];
   const mon = (d) => fmtDay(d, { month: 'short' }); const dnum = (d) => String(parseDay(d).getDate());
   const winTxt = (w) => (w ? (mon(w[0]) === mon(w[1]) ? `${dnum(w[0])}–${dnum(w[1])} ${mon(w[1])}` : `${dnum(w[0])} ${mon(w[0])} – ${dnum(w[1])} ${mon(w[1])}`) : '');

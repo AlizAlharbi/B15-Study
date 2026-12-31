@@ -5,6 +5,10 @@
 export const sittings = (x) => (x.sessions?.length ? x.sessions : x.date ? [{ name: x.name, date: x.date, start: x.start || null, end: x.end || null, room: x.room || null }] : []);
 /** "09:00–11:15", or '' while the time is not announced. */
 export const hours = (s) => (s.start ? `${s.start}${s.end ? `–${s.end}` : ''}` : '');
+/** The lines of the grading table that belong to an exam: a line names its exam (`exam`) when the exam is marked in parts. */
+export const gradeItems = (b, id) => (b.block.grading?.groups || []).flatMap((g) => g.items).filter((i) => (i.exam || i.id) === id || (i.id === 'cre' && !i.exam && id === 'osce'));
+/** What an exam is worth in % of the block grade, all its parts together; null when the table does not say. */
+export const examWeight = (b, id) => gradeItems(b, id).reduce((a, i) => a + i.weight, 0) || null;
 /** The block's exams as they stand on `today`: `next` is the sitting still to come; past its last day an exam is done. */
 export function examsAt(b, today) {
   return (b.block.exams || []).map((x) => { const s = sittings(x); const next = s.find((y) => y.date >= today) || null; return { ...x, sits: s, next, done: x.done || (s.length > 0 && !next) }; });
