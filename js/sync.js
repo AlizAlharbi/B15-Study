@@ -12,6 +12,7 @@
 // base, this device and the server item by item (a three-way merge), so answers given on the iPad and on the phone
 // between two syncs are both kept, and something deleted on one device is deleted on the other.
 import * as store from './store.js';
+import * as big from './big.js';
 import * as D from './data.js';
 import { isUnlocked } from './crypto.js';
 import * as X from './access.js';
@@ -100,13 +101,44 @@ function readLocal(extra = []) {
   for (const k of extra) if (!(k in out) && prefixOK(k)) { const v = store.rawGet(k); if (v != null) out[k] = v; }
   return out;
 }
-let baseMem = null;
-function base() {
-  if (baseMem) return baseMem;
-  try { const b = JSON.parse(store.rawGet('sync:base') || 'null'); baseMem = isObj(b) ? b : null; } catch { baseMem = null; }
-  return baseMem;
+// "base" is as large as all the student's work, so it is kept in js/big.js, not in localStorage (which is small, and
+// once full cannot take the student's answers either). Each version is a record of its own, 'base:<id>', and the tiny
+// localStorage key sync:bv names the one that fits what is saved here. It is written in the same breath as the merged
+// work, so a tab closed halfway never pairs a new base with old work, which would undo what other devices did.
+// Devices from before this, and browsers without the larger storage, have the whole base in the key sync:base.
+// careful: this base may be older than what the account already has from here, so counts must not be added up twice.
+let baseMem = null; // { v, data, ut, careful } the record last read or written by this tab
+const baseTag = () => store.rawGet('sync:base') ?? 'v' + store.rawGet('sync:bv');
+async function loadBase() {
+  const text = store.rawGet('sync:base');
+  if (text != null) {
+    let data = null; try { data = JSON.parse(text); } catch { /* unreadable: as if there were none */ }
+    const st = status(); const careful = !!st.full || (st.v !== 2 && st.state !== 'ok'); // (v 2: written by this version)
+    const b = isObj(data) ? await makeBase(data, careful ? null : st.ut, careful) : null;
+    if (b?.v && baseTag() === text) commitBase(b); // moved out of localStorage: this frees the room it took
+    return b;
+  }
+  const v = store.rawGet('sync:bv'); if (!v) return null;
+  if (baseMem?.v !== v) { const r = await big.get('base:' + v).catch(() => null); if (!isObj(r?.data)) return null; baseMem = { v, data: r.data, ut: r.ut, careful: !!r.careful }; }
+  return { ...baseMem, careful: baseMem.careful || !!status().full };
 }
-function setBase(b) { baseMem = b; if (!store.rawPut('sync:base', JSON.stringify(b))) throw new SyncError('full', 'This device has no room left to keep sync working. Free some space in the browser, then try again.'); }
+/** Writes a base without using it yet (v is null when only localStorage is there to take it). */
+async function makeBase(data, ut, careful = false) {
+  const v = Date.now().toString(36) + '-' + X.hex(crypto.getRandomValues(new Uint8Array(4)));
+  try { await big.put('base:' + v, { data, ut: ut || null, careful }); return { v, data, ut, careful }; } catch { return { v: null, data, ut, careful }; }
+}
+/** From now on this base counts. False when even that could not be saved. */
+function commitBase(b) {
+  if (!b.v) { const ok = store.tryPut('sync:base', JSON.stringify(b.data)); if (ok) store.rawPut('sync:bv', null); return ok; }
+  store.rawPut('sync:base', null);
+  if (!store.tryPut('sync:bv', b.v)) return false;
+  baseMem = b; sweepBases(b.v); return true;
+}
+// Older versions go, except very recent ones, which another open tab may be reading.
+function sweepBases(keep, age = 600000) {
+  big.keys().then((ks) => Promise.all(ks.filter((k) => String(k).startsWith('base:') && k !== 'base:' + keep && !(Date.now() - parseInt(k.slice(5), 36) < age)).map((k) => big.del(k)))).catch(() => {});
+}
+function dropBase() { baseMem = null; store.rawPut('sync:base', null); store.rawPut('sync:bv', null); sweepBases('', 0); }
 let mt = null; let mtTimer = 0;
 function times() { if (!mt) { const m = store.get('sync:mt', {}); mt = isObj(m) ? m : {}; } return mt; }
 function saveTimes() { clearTimeout(mtTimer); mtTimer = 0; if (mt) store.rawPut('sync:mt', JSON.stringify(mt)); }
@@ -159,20 +191,20 @@ function mergeList(b, l, r, path, pref, nb) {
   first.forEach(add); second.slice(i).forEach(add);
   return path[0].startsWith('results:') ? out.slice(0, 200) : out;
 }
-function mergeRaw(k, b, l, r, pref) {
+function mergeRaw(k, b, l, r, pref, careful) {
   const p = (v) => (v === undefined ? undefined : JSON.parse(v));
-  try { const m = merge3(p(b), p(l), p(r), [k], pref, b === undefined); return m === undefined ? undefined : JSON.stringify(m); }
+  try { const m = merge3(p(b), p(l), p(r), [k], pref, careful || b === undefined); return m === undefined ? undefined : JSON.stringify(m); }
   catch { return pref === 'l' ? l : r; }
 }
-/** Merges every synced item. Returns the agreed state, its change times, and what has to be written on this device. */
-export function mergeAll(B, L, R, lmt, rmt, now = Date.now()) {
+/** Merges every synced item (careful: see loadBase; the larger count is taken). Returns the agreed state, its change times, and what has to be written on this device. */
+export function mergeAll(B, L, R, lmt, rmt, now = Date.now(), careful = false) {
   const M = {}; const mtM = {}; const toLocal = {};
   for (const k of new Set([...Object.keys(B), ...Object.keys(L), ...Object.keys(R)])) {
     if (!prefixOK(k)) continue;
     const b = B[k]; const l = L[k]; const r = typeof R[k] === 'string' && R[k].length < 2e6 ? R[k] : undefined;
     const lt = l === b ? Number(lmt[k]) || 0 : Number(lmt[k]) || now; const rt = Number(rmt[k]) || 0;
     let m;
-    if (l === r) m = l; else if (b === l) m = r; else if (b === r) m = l; else m = mergeRaw(k, b, l, r, lt >= rt ? 'l' : 'r');
+    if (l === r) m = l; else if (b === l) m = r; else if (b === r) m = l; else m = mergeRaw(k, b, l, r, lt >= rt ? 'l' : 'r', careful);
     if (m !== undefined) M[k] = m;
     mtM[k] = m === l && m !== r ? lt : m === r && m !== l ? rt : Math.max(lt, rt);
     if (m !== l) toLocal[k] = m ?? null;
@@ -202,6 +234,14 @@ function fail(e) {
   if (!(e instanceof SyncError)) console.error(e);
   return { error: code, msg };
 }
+const FULL = 'Your work is sent to your account, but this browser has no room left to keep all of it on this device. To fix it, log out of this device with “Also remove my saved work from this device” ticked, then log in again.';
+const notKept = () => store.unsaved().some((k) => prefixOK(k));
+// The mark must be on this device before anything is sent. The change times (only used to settle a clash) make room for it.
+function markFull() { const s = '{"full":true,"state":"error"}'; if (store.tryPut('sync:st', s)) return true; clearTimeout(mtTimer); mtTimer = 0; store.rawPut('sync:mt', null); return store.tryPut('sync:st', s); }
+function done(fits, ut, r) {
+  if (fits) { setStatus({ ut, at: Date.now(), state: 'ok', msg: '', full: false, v: 2 }); return r; }
+  setStatus({ ut, at: Date.now(), state: 'error', msg: FULL }); return { ...r, error: 'full', sent: true, msg: FULL };
+}
 async function round({ force = false } = {}) {
   const a = account();
   if (!a || !available() || !isUnlocked()) return { off: true };
@@ -210,39 +250,51 @@ async function round({ force = false } = {}) {
   lastRound = Date.now();
   let pulled = 0; let pushed = false;
   for (let attempt = 0; attempt < 4; attempt++) {
-    const seq = changeSeq; const st = status();
+    const seq = changeSeq;
     // 1. what does the server hold? A tiny request first; the whole record only when it changed.
-    let B = base(); let R; let rmt = {}; let ut = null;
+    const tag = baseTag(); const base = await loadBase(); const was = baseTag(); const B = base?.data || {}; const careful = !!base?.careful; let R; let rmt = {}; let ut = null;
+    if (tag !== was && tag.startsWith('v')) continue; // another tab has just synced
     const h = await head(a.id);
     if (h === 'conflict') continue;
     if (!account() || account().id !== a.id) return { off: true };
     // no record any more (the owner reset or removed the account), or the password was changed on another device
     if (!h || X.fromDoc(h).moved) { const why = h ? 'moved' : (await checkAccess()).why || 'gone'; try { hooks.onSignedOut?.(why); } catch (e) { console.error(e); } return { off: true, ended: why }; }
-    if (h.updateTime !== st.ut || !B) {
+    if (!base || careful || h.updateTime !== base.ut) {
       const full = await fetchDoc(a.id);
       if (!full?.fields?.d) continue;
       const obj = await open(full.fields.d.stringValue, a);
       R = isObj(obj.data) ? obj.data : {}; rmt = isObj(obj.mt) ? obj.mt : {}; ut = full.updateTime;
     } else { R = B; ut = h.updateTime; }
-    B = B || {};
-    // 2. merge, and write on this device what the other devices changed
+    // 2. merge, and write on this device what the other devices changed. From here to the end of this step nothing waits,
+    // so an answer given meanwhile is either part of the merge or comes after it.
+    const seen = R !== B ? await makeBase(R, ut) : null;
+    if (account()?.id !== a.id) return { off: true };
+    if (baseTag() !== was) continue;
     const L = readLocal([...Object.keys(B), ...Object.keys(R)]);
-    const { M, mtM, toLocal } = mergeAll(B, L, R, times(), rmt);
+    const { M, mtM, toLocal } = mergeAll(B, L, R, times(), rmt, Date.now(), careful);
     const keys = Object.keys(toLocal);
-    if (R !== B) setBase(R); // from here on the server's state counts as seen, whatever happens to the upload
     for (const k of keys) store.rawPut(k, toLocal[k]);
-    mt = mtM; saveTimes();
+    // Everything is saved here: the server's state counts as seen, whatever happens to the upload. If something did not
+    // fit, the old base stays (marked, so the next merge is careful) and the work still goes to the account below.
+    let fits = !notKept() && (!seen || commitBase(seen));
+    if (!fits && !markFull()) throw new SyncError('full', 'This browser has no room left for this site, so nothing could be synced. Before you close this tab, open Settings and press “Back up (file)”.');
+    mt = mtM; saveTimes(); const mine = baseTag();
     if (keys.length) { pulled += keys.length; try { hooks.onRemote?.(keys); } catch (e) { console.error(e); } }
     // 3. send, unless the server already has exactly this
-    if (sameState(M, R) && X.fromDoc(h).dv?.[deviceId()] > Date.now() - 86400000) { setStatus({ ut, at: Date.now(), state: 'ok', msg: '' }); return { pulled, pushed }; }
+    if (sameState(M, R) && X.fromDoc(h).dv?.[deviceId()] > Date.now() - 86400000) return done(fits, ut, { pulled, pushed });
     const d = await seal({ v: 1, name: a.name || '', at: Date.now(), data: M, mt: mtM }, a);
     if (d.length > MAX_D) throw new SyncError('big');
     const res = await put(a.id, d, ut, devices(h));
     if (res === 'conflict' || !res) { setStatus({ ut }); continue; } // another device was faster: go round again
-    setBase(M); lastPush = Date.now(); pushed = true;
-    setStatus({ ut: res.updateTime, at: Date.now(), state: 'ok', msg: '' });
+    lastPush = Date.now(); pushed = true;
     if (seq === changeSeq) { clearTimeout(pushTimer); pushTimer = 0; }
-    return { pulled, pushed };
+    if (fits) {
+      const next = await makeBase(M, res.updateTime);
+      if (account()?.id !== a.id) return { off: true };
+      // (when another tab has synced meanwhile, its base is the newer one and stays)
+      if (baseTag() === mine) { fits = !notKept() && commitBase(next); if (!fits) markFull(); }
+    }
+    return done(fits, res.updateTime, { pulled, pushed });
   }
   throw new SyncError('busy');
 }
@@ -279,8 +331,8 @@ function claimDevice(badge) {
   store.rawPut('sync:who', badge);
 }
 function signIn(a, st) {
-  clearTimeout(pushTimer); pushTimer = 0; baseMem = null; mt = null;
-  for (const k of ['sync:base', 'sync:mt']) store.rawPut(k, null);
+  clearTimeout(pushTimer); pushTimer = 0; mt = null;
+  dropBase(); store.rawPut('sync:mt', null);
   claimDevice(a.badge);
   store.rawPut('sync:acct', JSON.stringify(a)); store.rawPut('sync:st', JSON.stringify(st || {}));
   if (a.name && !store.settings().name) store.saveSettings({ name: a.name });
@@ -345,11 +397,11 @@ export async function checkAccess() { const a = account(); if (!a) return { ok: 
 export async function logout({ wipe = false, send = true } = {}) {
   let sent = true;
   if (!send) sent = false;
-  else if (enabled() && isUnlocked() && navigator.onLine !== false) { const r = await syncNow({ force: true }); sent = !r?.error; }
+  else if (enabled() && isUnlocked() && navigator.onLine !== false) { const r = await syncNow({ force: true }); sent = !r?.error || !!r.sent; }
   clearTimeout(pushTimer); pushTimer = 0; saveTimes();
   if (wipe && sent) { for (const k of store.keys()) if (prefixOK(k)) store.rawPut(k, null); store.rawPut('sync:who', null); }
-  for (const k of ['sync:acct', 'sync:base', 'sync:mt', 'sync:st']) store.rawPut(k, null);
-  baseMem = null; mt = null;
+  for (const k of ['sync:acct', 'sync:mt', 'sync:st']) store.rawPut(k, null);
+  dropBase(); mt = null;
   store.forgetAiKey(); // an own AI key belongs to the person who was logged in
   window.dispatchEvent(new CustomEvent('b15:sync'));
   return { sent };
@@ -364,7 +416,7 @@ export async function changePassword({ current, password, again }) {
   const k = await X.deriveAccount(a.badge, inp.pw);
   if (k.id === a.id) throw new SyncError('input', 'That is the password you already use.');
   const n = { ...a, id: k.id, key: k.key };
-  const M = base() || readLocal();
+  const M = (await loadBase())?.data || readLocal();
   const d = await seal({ v: 1, name: a.name || '', at: Date.now(), data: M, mt: times() }, n);
   const res = await srv(db().commit([
     { path: `acct/${k.id}`, set: { c: a.cid, s: await seal({ kd: a.kd }, n), d, t: Date.now(), v: 1, n: a.name || '', b: a.badge, from: a.id, moved: false, to: '' }, pre: { exists: false } },

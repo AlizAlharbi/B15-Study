@@ -1,9 +1,9 @@
 // B15 AI: ask about the block in plain words. The answer is written from what the site holds (lecture slides,
 // past exam questions, notes, summaries, the schedule, exams, news), and every claim carries the piece it came
-// from, which opens with a tap. Chats are kept on this device (aichat:<block>, the last 40) and listed beside the chat.
+// from, which opens with a tap. Chats are kept on this device (js/chats.js, the last 40) and listed beside the chat.
 // The same chat opens in a side panel from any page (the "Ask B15 AI" button, js/app.js), with that page's lecture.
 import * as D from '../data.js';
-import * as store from '../store.js';
+import * as chats from '../chats.js';
 import * as S from '../slides.js';
 import * as AI from '../ai.js';
 import * as K from '../aikey.js';
@@ -11,18 +11,17 @@ import { tally } from '../aisrc.js';
 import { html, mount, icon, on, raw, esc, $, toast, dialog, confirmBox } from '../ui.js';
 import { preview } from './files.js';
 
-const chat = { bid: null, scope: null, msgs: [], left: null, id: null }; // the open chat; saved chats are in aichat:<bid>
+const chat = { bid: null, scope: null, msgs: [], left: null, id: null }; // the open chat; saved chats are in js/chats.js
 const MAXCHATS = 40;
-const saved = (bid) => store.get(`aichat:${bid}`, []);
+const saved = (bid) => chats.list(bid);
 /** Keeps the open chat (only finished answers, sources without their long text). */
 function keep(bid, decks) {
   const msgs = chat.msgs.filter((m) => m.r === 'u' || (m.done && m.t)).map((m) => (m.r === 'u' ? { r: 'u', t: m.t } : { r: 'a', t: m.t, done: true, via: m.via, own: m.own, model: m.model, src: (m.src || []).map((h) => ({ ...h, text: String(h.text || '').slice(0, 1200) })) }));
   if (!msgs.some((m) => m.r === 'a')) return;
-  const list = saved(bid).filter((c) => c.id !== chat.id);
   chat.id ||= Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const lec = decks.find((d) => d.i === chat.scope)?.lec || null;
-  list.unshift({ id: chat.id, at: Date.now(), title: msgs[0].t.slice(0, 90), lec, scope: chat.scope, msgs });
-  try { store.set(`aichat:${bid}`, list.slice(0, MAXCHATS)); } catch { store.set(`aichat:${bid}`, list.slice(0, 10)); }
+  const c = { id: chat.id, at: Date.now(), title: msgs[0].t.slice(0, 90), lec, scope: chat.scope, msgs };
+  return chats.change(bid, (list) => [c, ...list.filter((x) => x.id !== c.id)].slice(0, MAXCHATS));
 }
 let busy = null; // AbortController while an answer is being written
 
@@ -79,7 +78,7 @@ export async function render(el, params = [], ctx = {}) {
   const compact = !!ctx.compact;
   const bid = D.currentBlockId(); const short = D.blockMeta().short;
   if (chat.bid !== bid) { chat.bid = bid; chat.scope = null; chat.msgs = []; chat.id = null; }
-  const decks = await S.decks(bid).catch(() => []);
+  const [decks] = await Promise.all([S.decks(bid).catch(() => []), chats.load(bid)]);
   const lectures = decks.filter((d) => d.pages.some((p) => p.length > 25)).sort((a, b) => (a.lec || 'zz').localeCompare(b.lec || 'zz', 'en', { numeric: true }) || a.title.localeCompare(b.title));
   const keyPage = params[0] === 'key';
   if (params[0] && !keyPage) { const want = decks.find((d) => d.lec === params[0] && d.f.order.startsWith('16')) || decks.find((d) => d.lec === params[0]); if (want && chat.scope !== want.i) { chat.scope = want.i; chat.msgs = []; chat.id = null; } }
@@ -168,7 +167,7 @@ export async function render(el, params = [], ctx = {}) {
       if (!ans.t && e.name === 'AbortError') { chat.msgs.splice(i - 1, 2); ta.value = q; grow(); }
     }
     ans.done = true; busy = null; sendBtn.querySelector('span').textContent = 'Ask'; sendBtn.classList.remove('stop');
-    keep(bid, decks);
+    await keep(bid, decks);
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
     if (el.isConnected) { draw({ stick: false }); showLeft(); thread.querySelector(`.aim.a[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest' }); }
   }
@@ -211,8 +210,8 @@ export async function render(el, params = [], ctx = {}) {
   $('#ainew', el).addEventListener('click', fresh);
   on(el, 'click', '[data-newchat]', fresh);
   on(el, 'click', '[data-chat]', (e, t) => { const c = saved(bid).find((x) => x.id === t.dataset.chat); if (!c) return; if (busy) busy.abort(); chat.id = c.id; chat.msgs = c.msgs.map((m) => ({ ...m })); const dk = c.lec ? decks.find((x) => x.lec === c.lec && x.f.order.startsWith('16')) || decks.find((x) => x.lec === c.lec) : null; chat.scope = dk ? dk.i : null; $('#aiscope', el).value = chat.scope == null ? '' : String(chat.scope); draw(); });
-  on(el, 'click', '[data-delchat]', (e, t) => { store.set(`aichat:${bid}`, saved(bid).filter((c) => c.id !== t.dataset.delchat)); if (chat.id === t.dataset.delchat) chat.id = null; drawHist(); });
-  on(el, 'click', '[data-clearchats]', async () => { if (await confirmBox('Delete all your saved chats?', 'They are removed from this device. This cannot be undone.', { ok: 'Delete all', danger: true })) { store.set(`aichat:${bid}`, []); chat.id = null; drawHist(); } });
+  on(el, 'click', '[data-delchat]', async (e, t) => { await chats.change(bid, (l) => l.filter((c) => c.id !== t.dataset.delchat)); if (chat.id === t.dataset.delchat) chat.id = null; drawHist(); });
+  on(el, 'click', '[data-clearchats]', async () => { if (await confirmBox('Delete all your saved chats?', 'They are removed from this device. This cannot be undone.', { ok: 'Delete all', danger: true })) { await chats.change(bid, () => []); chat.id = null; drawHist(); } });
   on(el, 'click', '[data-start]', (e, t) => { const k = +t.dataset.start; send(scopeDeck() ? STARTERS_LEC[k][1] : STARTERS_ALL[k]); });
   on(el, 'click', '[data-copy]', (e, t) => { const m = chat.msgs[+t.dataset.copy]; if (!m) return; navigator.clipboard?.writeText(m.t.replace(/\s*\[\d+\]/g, '')).then(() => toast('Copied'), () => toast('Could not copy')); });
   on(el, 'click', '.cite', (e, t) => { const m = chat.msgs[+t.closest('.aim')?.dataset.i]; const h = m?.src?.[+t.dataset.c - 1]; if (h) openSource(h); });
