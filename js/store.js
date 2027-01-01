@@ -1,17 +1,24 @@
 // Everything a student saves lives in this browser only (localStorage), under "b15:" keys.
 // Keys are versioned by shape, never renamed: old saves must keep loading.
 const NS = 'b15:';
-const mem = new Map(); // fallback when storage is blocked (private mode on some browsers)
+// What could not be written to this device (storage blocked, or full). It stands in for the stored value, so the work
+// goes on and sync still sends it to the account; it is tried again at the next save and before every sync.
+const mem = new Map();
 let warned = false;
 
 function raw(key) {
-  try { return localStorage.getItem(NS + key); } catch { return mem.get(key) ?? null; }
+  if (mem.has(key)) return mem.get(key);
+  try { return localStorage.getItem(NS + key); } catch { return null; }
 }
+/** Writes and says whether it worked; nothing is kept aside when it did not. */
+export function tryPut(key, val) { try { localStorage.setItem(NS + key, val); mem.delete(key); return true; } catch { return false; } }
+/** Tries again to write what did not fit. Returns the keys that are still not saved on this device. */
+export function unsaved() { for (const [k, v] of [...mem]) tryPut(k, v); return [...mem.keys()]; }
 // Sync (js/sync.js) is told about every change, so it knows what to send to the student's other devices.
 let watcher = null;
 export function watch(fn) { watcher = fn; }
 function write(key, val) {
-  try { localStorage.setItem(NS + key, val); }
+  try { localStorage.setItem(NS + key, val); mem.delete(key); }
   catch (e) {
     mem.set(key, val);
     if (!warned) { warned = true; window.dispatchEvent(new CustomEvent('b15:storage-error', { detail: e })); }
@@ -31,11 +38,11 @@ export function get(key, fallback) {
 }
 export function set(key, value) { write(key, JSON.stringify(value)); window.dispatchEvent(new CustomEvent('b15:store', { detail: key })); }
 export function update(key, fallback, fn) { const v = get(key, fallback); const n = fn(v) ?? v; set(key, n); return n; }
-export function del(key) { try { localStorage.removeItem(NS + key); } catch { mem.delete(key); } watcher?.(key); }
+export function del(key) { mem.delete(key); try { localStorage.removeItem(NS + key); } catch { /* blocked */ } watcher?.(key); }
 export function keys() {
-  const out = [];
-  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(NS)) out.push(k.slice(NS.length)); } } catch { out.push(...mem.keys()); }
-  return out;
+  const out = new Set(mem.keys());
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(NS)) out.add(k.slice(NS.length)); } } catch { /* blocked */ }
+  return [...out];
 }
 
 // ----- settings
@@ -196,9 +203,10 @@ function validValue(k, v) {
   if (MAPS.test(k)) return isObj(j);
   return true;
 }
-export function exportAll() {
+export function exportAll(more = {}) {
   const out = { app: 'b15-study', v: 1, at: new Date().toISOString(), data: {} };
   for (const k of keys()) if (!deviceOnly(k)) out.data[k] = raw(k);
+  Object.assign(out.data, more);
   return JSON.stringify(out);
 }
 export function importAll(text, { merge = true, only = null } = {}) {

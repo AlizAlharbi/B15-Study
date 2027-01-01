@@ -1,5 +1,7 @@
 // Settings: look & accessibility, study defaults, this device's data (backup, move, wipe), lock.
 import * as store from '../store.js';
+import * as chats from '../chats.js';
+import * as big from '../big.js';
 import { lockNow } from '../crypto.js';
 import * as D from '../data.js';
 import { html, raw, mount, icon, on, $, $$, download, toast, confirmBox, localISO, fmtSize } from '../ui.js';
@@ -41,7 +43,7 @@ export async function render(el, params, ctx) {
   const draw = () => {
     const off = offState();
     const s = store.settings();
-    let bytes = 0; for (const k of store.keys()) bytes += (localStorage.getItem('b15:' + k) || '').length * 2;
+    let bytes = 0; for (const k of store.keys()) bytes += (store.rawGet(k) || '').length * 2;
     mount(el, html`
       <h1>Settings</h1>
       <section class="card section"><h2 style="margin-top:0">Look & accessibility</h2>
@@ -137,17 +139,17 @@ export async function render(el, params, ctx) {
   on(el, 'change', '#timertog', (e, t) => { store.saveSettings({ timer: t.value }); });
   on(el, 'change', '#praytog', (e, t) => { store.saveSettings({ prayer: t.checked }); window.dispatchEvent(new Event('b15:settings')); });
   on(el, 'change', '#nm', (e, t) => { store.saveSettings({ name: t.value.trim().slice(0, 40) }); toast('Saved'); });
-  on(el, 'click', '#exp', () => { download(store.exportAll(), `b15-study-backup-${localISO()}.json`, 'application/json'); toast('Backup downloaded'); });
+  on(el, 'click', '#exp', async () => { download(store.exportAll(await chats.backup()), `b15-study-backup-${localISO()}.json`, 'application/json'); toast('Backup downloaded'); });
   on(el, 'keydown', 'label.btn', (e, t) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); t.querySelector('input').click(); } });
   on(el, 'change', '#imp', async (e, t) => {
     const f = t.files[0]; if (!f) return;
     if (f.size > 20 * 1048576) return toast('That file is too big to be a backup.');
-    try { const n = store.importAll(await f.text(), { merge: true }); store.saveSettings({}); toast(`Restored ${n} items`); draw(); }
+    try { const n = store.importAll(await f.text(), { merge: true }); await chats.migrate(); store.saveSettings({}); toast(`Restored ${n} items`); draw(); }
     catch (ex) { toast(ex.message.includes('B15') ? ex.message : 'That file could not be read as a backup.'); }
   });
   on(el, 'click', '#wipe', async () => {
     if (!(await confirmBox('Delete everything?', 'All progress, notes, flashcards, grades and settings on this device will be deleted. You are logged out of this device first, so the copy in your account and on your other devices is kept. To erase it there too, delete your work there before you log out.', { ok: 'Delete everything', danger: true }))) return;
-    await sync.logout({ send: false }); store.wipeAll(); lockNow(); location.hash = ''; location.reload();
+    await sync.logout({ send: false }); store.wipeAll(); await big.wipe().catch(() => {}); lockNow(); location.hash = ''; location.reload();
   });
   on(el, 'click', '#lock', () => document.dispatchEvent(new CustomEvent('b15:logout')));
   return () => saving?.abort();

@@ -4,6 +4,7 @@ import * as updater from './updater.js';
 import * as sync from './sync.js';
 import { mountPrayer } from './praybar.js';
 import * as store from './store.js';
+import * as chats from './chats.js';
 import * as D from './data.js';
 import { DESC } from './views/tools.js';
 import { html, raw, mount, icon, toast, dialog, $, esc } from './ui.js';
@@ -471,7 +472,7 @@ async function start() {
   shell(); route();
   if (orBack) toast(orBack.ok ? 'OpenRouter is connected. B15 AI is ready.' : orBack.why);
   updater.startUpdater({ loadAllViews, beforeReload: endView });
-  sync.start({ onRemote: syncArrived, onSignedOut: signedOut });
+  chats.migrate().catch(() => {}).then(() => sync.start({ onRemote: syncArrived, onSignedOut: signedOut }));
   verify();
   if (sync.enabled()) import('./net.js').then((m) => { m.pingUse().catch(() => {}); m.watchFeed(); m.watchDuels(); }).catch(() => {});
   if (!verifyTimer) { verifyTimer = setInterval(verify, 1800000); document.addEventListener('visibilitychange', () => { if (!document.hidden) verify(); }); }
@@ -496,7 +497,7 @@ document.addEventListener('click', (e) => {
   if (!t.hasAttribute('tabindex')) t.setAttribute('tabindex', '-1');
   t.focus({ preventScroll: true });
 });
-window.addEventListener('b15:storage-error', () => toast('This browser is not saving data (private mode?). Progress will be lost when you close the tab.', 5000));
+window.addEventListener('b15:storage-error', () => toast('This browser could not save your last change on this device. Before you close this tab, open My account and press Sync now, so that it reaches your account.', 9000));
 
 (async function init() {
   if (!window.crypto?.subtle) return mount(app, html`<div class="lock"><div class="card"><h1>Secure context needed</h1><p>Open the site through its https:// address.</p></div></div>`);
